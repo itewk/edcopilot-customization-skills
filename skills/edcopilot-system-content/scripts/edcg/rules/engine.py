@@ -9,8 +9,8 @@ import tomllib
 from pathlib import Path
 from typing import Any, cast
 
-# The assets folder sits beside the skill's scripts/ directory.
-_ASSETS_DIR = Path(__file__).resolve().parents[3] / "assets"
+# Rule data ships beside the engine as package data.
+RULE_DATA_DIR = Path(__file__).resolve().parent / "data"
 
 # Lazy-loaded cached resources
 _base_rules: dict[str, Any] | None = None
@@ -18,9 +18,9 @@ _build_types: dict[str, Any] | None = None
 _raven_config: dict[str, Any] | None = None
 
 
-def _load_toml_asset(filename: str) -> dict[str, Any]:
-    """Load a TOML file from the skill's assets folder."""
-    with (_ASSETS_DIR / filename).open("rb") as f:
+def _load_toml_data(filename: str) -> dict[str, Any]:
+    """Load a TOML file from the rule data directory."""
+    with (RULE_DATA_DIR / filename).open("rb") as f:
         return tomllib.load(f)
 
 
@@ -28,7 +28,7 @@ def get_base_rules() -> dict[str, Any]:
     """Get base rules (base.toml) - cached after first load."""
     global _base_rules
     if _base_rules is None:
-        _base_rules = _load_toml_asset("base.toml")
+        _base_rules = _load_toml_data("base.toml")
     return _base_rules
 
 
@@ -36,7 +36,7 @@ def get_build_types() -> dict[str, Any]:
     """Get build types catalogue (build_types.toml) - cached after first load."""
     global _build_types
     if _build_types is None:
-        _build_types = _load_toml_asset("build_types.toml")
+        _build_types = _load_toml_data("build_types.toml")
     return _build_types
 
 
@@ -44,7 +44,7 @@ def get_raven_config() -> dict[str, Any]:
     """Get Raven Colonial API config (raven.toml) - cached after first load."""
     global _raven_config
     if _raven_config is None:
-        _raven_config = _load_toml_asset("raven.toml")
+        _raven_config = _load_toml_data("raven.toml")
     return _raven_config
 
 
@@ -170,22 +170,6 @@ def merge_rules(base: dict[str, Any], house: dict[str, Any], system: dict[str, A
     return merged
 
 
-def get_template(template_name: str) -> str:
-    """Get a template's text from the skill's assets folder.
-
-    Args:
-        template_name: File name inside the assets folder, e.g.
-            "dossier-template.md".
-
-    Returns:
-        The file's text, read as UTF-8.
-
-    Raises:
-        FileNotFoundError: When no such asset exists.
-    """
-    return (_ASSETS_DIR / template_name).read_text(encoding="utf-8")
-
-
 __all__ = [
     "get_base_rules",
     "get_build_types",
@@ -201,5 +185,4 @@ __all__ = [
     "load_system_rules",
     "load_house_rules",
     "merge_rules",
-    "get_template",
 ]
