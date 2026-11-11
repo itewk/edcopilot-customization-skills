@@ -92,11 +92,21 @@ class InaraClient:
         await self.close()
 
     async def _ensure_client(self) -> httpx.AsyncClient:
-        """Ensure the HTTP client is created."""
+        """Ensure the HTTP client is created.
+
+        Redirects are deliberately not followed. The old package followed them,
+        but this client POSTs a JSON body carrying the Inara API key: replaying
+        that body cross-origin on a 307/308 is an unnecessary exposure, and a
+        redirect from the API endpoint signals a configuration problem rather
+        than a legitimate move. A redirect therefore reaches the caller
+        unfollowed: the 3xx body is usually HTML, so parsing it fails and the
+        request surfaces as ``InaraAPIError("Invalid JSON response")`` rather
+        than a successful response.
+        """
         if self._client is None:
             self._client = httpx.AsyncClient(
                 timeout=httpx.Timeout(self.timeout),
-                follow_redirects=True,
+                follow_redirects=False,
             )
         return self._client
 

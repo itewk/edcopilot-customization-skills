@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from edcg import cli
+from edcg import __version__, cli
 from edcg.content.custom_file import CUSTOM_FILE_NAME, VERSION
 from edcg.facts.facts import LandableStation, SystemFacts
 from edcg.facts.raven import RavenSystem
@@ -174,9 +174,13 @@ def test_unknown_command_is_a_usage_error():
     assert result.returncode == 2
 
 
-def test_version_prints_the_version_string(capsys):
+def test_version_prints_the_release_version(capsys):
     assert cli.main(["version"]) == 0
-    assert capsys.readouterr().out.strip() == VERSION
+    assert capsys.readouterr().out.strip() == __version__
+    assert __version__ == "1.0.0"
+    # The provenance string written into the custom file stays pinned to the
+    # old package version and is deliberately distinct from the release.
+    assert VERSION == "0.1.0"
 
 
 def test_get_template_prints_the_dossier_template(capsys):
@@ -403,6 +407,69 @@ def test_markdb_add_marks_the_tag(monkeypatch, tmp_path, capsys):
     assert lines[:2] == [tag, "UPDATEDB"]
 
 
+def test_markdb_add_warns_on_a_tag_that_matched_nothing(
+    monkeypatch, tmp_path, capsys
+):
+    """A mistyped tag stays a no-op, but the no-op is made observable."""
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    tag = "@SystemGreeting<~>Test System"
+    typo = "@StationGreeting<~>Test System<~>Misspelt Station"
+    (runtime / CUSTOM_FILE_NAME).write_text(
+        f"{tag}\nHello.\n", encoding="utf-8"
+    )
+    monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
+    monkeypatch.setenv("EDCG_AUTO_COMMIT", "false")
+
+    assert cli.main(["markdb", "add", "--tag", tag, "--tag", typo]) == 0
+    captured = capsys.readouterr()
+    data = json.loads(captured.out)
+    assert data["modified_tags"] == [tag]
+    assert "warning" in captured.err.lower()
+    assert typo in captured.err
+    assert tag not in captured.err
+    assert "matched no authored content" in captured.err
+
+
+def test_markdb_remove_warns_on_a_tag_that_matched_nothing(
+    monkeypatch, tmp_path, capsys
+):
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    tag = "@SystemGreeting<~>Test System"
+    typo = "@StationChatter<~>Test System<~>Misspelt Station"
+    (runtime / CUSTOM_FILE_NAME).write_text(
+        f"{tag}\nUPDATEDB\nHello.\n", encoding="utf-8"
+    )
+    monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
+    monkeypatch.setenv("EDCG_AUTO_COMMIT", "false")
+
+    assert cli.main(["markdb", "remove", "--tag", tag, "--tag", typo]) == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out)["modified_tags"] == [tag]
+    assert typo in captured.err
+    assert "matched no authored content" in captured.err
+
+
+def test_markdb_add_with_no_custom_file_does_not_warn_per_tag(
+    monkeypatch, tmp_path, capsys
+):
+    """A missing custom file is not reported as a per-tag mismatch."""
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
+    monkeypatch.setenv("EDCG_AUTO_COMMIT", "false")
+
+    tag = "@SystemGreeting<~>Test System"
+    assert cli.main(["markdb", "add", "--tag", tag]) == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out) == {"modified_tags": [], "commit_hashes": []}
+    assert "matched no authored content" not in captured.err
+
+
 def test_rewrite_tag_replaces_a_line(monkeypatch, tmp_path, capsys):
     runtime = tmp_path / "runtime"
     runtime.mkdir()
@@ -549,4 +616,20 @@ def test_check_logs_reports_an_unresolved_edcopilot_root(
     report = json.loads(capsys.readouterr().out)
     assert report["checked"] is False
     assert "Could not resolve EDCoPilot's root" in report["summary"]
+
+
+def test_check_logs_without_a_custom_file_names_that_condition(
+    monkeypatch, tmp_path, capsys
+):
+    """No custom file means the markers were never added, not that a log is missing."""
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
+
+    assert cli.main(["check-logs"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["checked"] is False
+    assert "No custom file found" in report["summary"]
+    assert "add the markers first" in report["summary"]
 

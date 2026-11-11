@@ -3,8 +3,8 @@
 Every subcommand is a thin, scriptable wrapper around one function in the
 ``edcg`` package. Data subcommands print JSON on stdout; ``get-template`` and
 ``version`` print their value directly. Exit codes: 0 success, 1 check
-failure, 2 usage error. Nothing here refuses a workflow step: the skill asks
-the user, and the scripts do what they are told.
+failure, 2 usage error. The scripts never pause for a gate; they do refuse
+impossible or invalid operations.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
+from edcg import __version__
 from edcg.common.config import (
     CONFIG_FILENAME,
     ConfigError,
@@ -31,8 +32,8 @@ from edcg.common.config import (
     resolve_content_root,
     resolve_edcopilot_root,
 )
-from edcg.content.custom_file import CUSTOM_FILE_NAME, VERSION, write_content
-from edcg.content.markdb import markdb_add, markdb_remove
+from edcg.content.custom_file import CUSTOM_FILE_NAME, write_content
+from edcg.content.markdb import custom_file_exists, markdb_add, markdb_remove
 from edcg.content.rewrite import get_system_content, rewrite_tag
 from edcg.facts.facts import gather_facts
 from edcg.repo import branches
@@ -153,6 +154,24 @@ def _git_config(key: str) -> Optional[str]:
     return value or None
 
 
+def _git_binary() -> Optional[str]:
+    """The ``git --version`` line, or None when git is not on PATH.
+
+    This is deliberately separate from the identity probe: without a binary the
+    identity question is meaningless, and the ``git config`` hint would send the
+    user to a command they cannot run.
+    """
+    try:
+        result = subprocess.run(
+            ["git", "--version"], capture_output=True, text=True, timeout=30
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    return result.stdout.strip() or None
+
+
 def _git_identity() -> tuple[Optional[str], Optional[str]]:
     return _git_config("user.name"), _git_config("user.email")
 
@@ -164,6 +183,22 @@ def _report_line(
     if not ok and hint:
         print(f"     fix: {hint}")
     return ok
+
+
+def _looks_like_edcopilot_root(path: Path) -> bool:
+    """True when ``path`` holds at least one ``EDCoPilot*`` file.
+
+    The check is deliberately a warning, not a failure: EDCoPilot's layout is
+    the user's business, but a folder with no EDCoPilot file at all is worth
+    confirming before the workflow writes a custom file into it.
+    """
+    try:
+        return any(
+            child.is_file() and child.name.lower().startswith("edcopilot")
+            for child in path.iterdir()
+        )
+    except OSError:
+        return False
 
 
 def command_doctor(args: argparse.Namespace) -> int:
@@ -178,28 +213,43 @@ def command_doctor(args: argparse.Namespace) -> int:
         "install Python 3.12 or newer and run the script with it",
     )
 
-    for module, hint in (("httpx", "pip install httpx gitpython"),
-                         ("git", "pip install httpx gitpython")):
+    for module, label, hint in (
+        ("httpx", "httpx", "pip install httpx gitpython"),
+        ("git", "gitpython", "pip install httpx gitpython"),
+    ):
         ok, detail = _check_import(module)
-        passed &= _report_line(module, ok, detail, hint)
+        passed &= _report_line(label, ok, detail, hint)
 
-    name, email = _git_identity()
-    if name and email:
-        passed &= _report_line(
-            "git identity", True, f"{name} <{email}>"
-        )
+    git_version = _git_binary()
+    git_available = git_version is not None
+    if git_available:
+        passed &= _report_line("git", True, git_version)
     else:
-        missing = ", ".join(
-            label for label, value in (("user.name", name), ("user.email", email))
-            if not value
-        )
         passed &= _report_line(
-            "git identity",
+            "git",
             False,
-            f"missing {missing}",
-            'git config --global user.name "Your Name" && '
-            'git config --global user.email "you@example.com"',
+            "git not found on PATH",
+            "install git and put it on PATH",
         )
+
+    if git_available:
+        name, email = _git_identity()
+        if name and email:
+            passed &= _report_line(
+                "git identity", True, f"{name} <{email}>"
+            )
+        else:
+            missing = ", ".join(
+                label for label, value in (("user.name", name), ("user.email", email))
+                if not value
+            )
+            passed &= _report_line(
+                "git identity",
+                False,
+                f"missing {missing}",
+                'git config --global user.name "Your Name" && '
+                'git config --global user.email "you@example.com"',
+            )
 
     content_root: Optional[Path] = None
     try:
@@ -229,6 +279,11 @@ def command_doctor(args: argparse.Namespace) -> int:
             passed &= _report_line(
                 "EDCoPilot root", True, f"{resolved.path} (source: {resolved.source})"
             )
+            if not _looks_like_edcopilot_root(resolved.path):
+                print(
+                    f"WARN EDCoPilot root: {resolved.path} does not look like "
+                    "EDCoPilot's User custom files folder — confirm with the user"
+                )
         elif resolved.stale is not None:
             passed &= _report_line(
                 "EDCoPilot root",
@@ -240,8 +295,9 @@ def command_doctor(args: argparse.Namespace) -> int:
             passed &= _report_line(
                 "EDCoPilot root",
                 False,
-                "not configured",
-                "set EDCG_EDCOPILOT_ROOT or store roots.edcopilot in the config file",
+                "not configured (expected on first run)",
+                "first run: set EDCG_EDCOPILOT_ROOT or store roots.edcopilot "
+                "in the config file",
             )
 
     return 0 if passed else 1
@@ -282,7 +338,9 @@ def command_init(args: argparse.Namespace) -> int:
     if not args.no_git:
         repo = GitRepo.init(root)
         try:
-            repo.add_all()
+            # Stage only what init created. An existing repository may hold
+            # unrelated untracked files; they must stay untracked.
+            repo.add(CONFIG_FILENAME, "systems")
             commit = repo.commit("edcg: scaffold content repository")
         finally:
             repo.close()
@@ -503,6 +561,42 @@ def command_rewrite_tag(args: argparse.Namespace) -> int:
     return 0
 
 
+def _warn_unmatched_tags(
+    requested: list[str],
+    modified: list[str],
+    *,
+    custom_file_missing: bool = False,
+) -> None:
+    """Make a marker no-op observable without turning it into a failure.
+
+    A mistyped tag matches no authored content and the call stays a no-op, which
+    is the old tool's parity behaviour. The warning names the tags so the caller
+    can reconcile the station or tag name instead of assuming the marker landed.
+
+    A missing custom file already explains why nothing matched, so it is not
+    reported again as a per-tag mismatch.
+    """
+    if custom_file_missing:
+        return
+    matched = set(modified)
+    seen: set[str] = set()
+    missing: list[str] = []
+    for tag in requested:
+        stripped = tag.strip()
+        if stripped and stripped not in seen and stripped not in matched:
+            seen.add(stripped)
+            missing.append(stripped)
+    if not missing:
+        return
+    print(
+        "warning: requested tag(s) matched no authored content: "
+        + ", ".join(missing)
+        + " — compare modified_tags to the tags you passed, then reconcile "
+        "the station/tag name before proceeding",
+        file=sys.stderr,
+    )
+
+
 def command_markdb(args: argparse.Namespace) -> int:
     data: dict = {}
     if not args.tag:
@@ -513,6 +607,11 @@ def command_markdb(args: argparse.Namespace) -> int:
         result = markdb_add(tags, commit_co_author=co_author)
     else:
         result = markdb_remove(tags, commit_co_author=co_author)
+    _warn_unmatched_tags(
+        tags,
+        result["modified_tags"],
+        custom_file_missing=not custom_file_exists(),
+    )
     _emit(result)
     return 0
 
@@ -627,7 +726,7 @@ def command_branch_abort(args: argparse.Namespace) -> int:
 
 
 def command_version(args: argparse.Namespace) -> int:
-    print(VERSION)
+    print(__version__)
     return 0
 
 
