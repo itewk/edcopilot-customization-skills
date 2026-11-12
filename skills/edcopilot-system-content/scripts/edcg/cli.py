@@ -35,6 +35,7 @@ from edcg.content.custom_file import CUSTOM_FILE_NAME, write_content
 from edcg.content.markdb import custom_file_exists, markdb_add, markdb_remove
 from edcg.content.rewrite import get_system_content, rewrite_tag
 from edcg.facts.facts import gather_facts
+from edcg.facts.journal import find_journal_dir
 from edcg.repo import branches
 from edcg.repo.audit import build_audit_report
 from edcg.repo.brief import build_update_scan, system_names, writing_brief_data
@@ -298,6 +299,17 @@ def command_doctor(args: argparse.Namespace) -> int:
                 "in the config file",
             )
 
+    # Check for journal directory
+    journal_dir = find_journal_dir(os.environ)
+    if journal_dir:
+        passed &= _report_line(
+            "journal", True, f"{journal_dir}"
+        )
+    else:
+        # WARN instead of FAIL - journal visibility is informational, not a failure
+        print("WARN journal: not found - set EDCG_JOURNAL_DIR or check Saved Games")
+        # Don't update 'passed' to maintain doctor exit status
+
     return 0 if passed else 1
 
 
@@ -551,23 +563,13 @@ def command_rewrite_tag(args: argparse.Namespace) -> int:
     return 0
 
 
-def _warn_unmatched_tags(
-    requested: list[str],
-    modified: list[str],
-    *,
-    custom_file_missing: bool = False,
-) -> None:
+def _warn_unmatched_tags(requested: list[str], modified: list[str]) -> None:
     """Make a marker no-op observable without turning it into a failure.
 
     A mistyped tag matches no authored content and the call stays a no-op, which
     is the old tool's parity behaviour. The warning names the tags so the caller
     can reconcile the station or tag name instead of assuming the marker landed.
-
-    A missing custom file already explains why nothing matched, so it is not
-    reported again as a per-tag mismatch.
     """
-    if custom_file_missing:
-        return
     matched = set(modified)
     seen: set[str] = set()
     missing: list[str] = []
@@ -593,15 +595,20 @@ def command_markdb(args: argparse.Namespace) -> int:
         data = _payload()
     tags = args.tag or _required(data, "tags")
     co_author = data.get("commit_co_author")
+
+    if not custom_file_exists():
+        config = load_config(os.environ)
+        resolved = resolve_edcopilot_root(config.content_root, os.environ)
+        return _fail(
+            f"custom file not found: {resolved.path / CUSTOM_FILE_NAME} "
+            f"(EDCoPilot root: {resolved.path})"
+        )
+
     if args.markdb_command == "add":
         result = markdb_add(tags, commit_co_author=co_author)
     else:
         result = markdb_remove(tags, commit_co_author=co_author)
-    _warn_unmatched_tags(
-        tags,
-        result["modified_tags"],
-        custom_file_missing=not custom_file_exists(),
-    )
+    _warn_unmatched_tags(tags, result["modified_tags"])
     _emit(result)
     return 0
 
@@ -649,7 +656,7 @@ def command_check_logs(args: argparse.Namespace) -> int:
                 ),
             }
         )
-        return 0
+        return 1
 
     since = _parse_since(args.since) if args.since else _custom_file_mtime(
         resolved.path
@@ -706,7 +713,14 @@ def command_branch_review(args: argparse.Namespace) -> int:
 
 
 def command_branch_finalize(args: argparse.Namespace) -> int:
-    _emit(asdict(branches.finalize_branch(merge=args.merge, push=args.push)))
+    result = branches.finalize_branch(merge=args.merge, push=args.push)
+    _emit(asdict(result))
+
+    # Exit policy keys off what the push actually did, never off `merged`: a
+    # successful push is success even when no merge happened, and a partial or
+    # refused push is not success even when the merge did happen.
+    if result.push_status in {"failed", "nothing_to_push", "partial"}:
+        return 1
     return 0
 
 
@@ -723,6 +737,28 @@ def command_version(args: argparse.Namespace) -> int:
 # ---------------------------------------------------------------------------
 # Parser and dispatch
 # ---------------------------------------------------------------------------
+
+
+class _FinalizeFlag(argparse.Action):
+    """Store a ``branch finalize`` flag, rejecting ``--no-merge`` with ``--push``.
+
+    The pair has no meaning: a push carries the default branch, which the merge
+    produces, so there is nothing to push before a merge. Accepting the pair
+    would silently drop the request, so it fails as a usage error instead.
+    """
+
+    def __init__(self, option_strings, dest, const, **kwargs):
+        super().__init__(option_strings, dest, nargs=0, const=const, **kwargs)
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        setattr(namespace, self.dest, self.const)
+        merge = getattr(namespace, "merge", parser.get_default("merge"))
+        push = getattr(namespace, "push", parser.get_default("push"))
+        if push and not merge:
+            parser.error(
+                "--no-merge cannot be combined with --push: without a merge "
+                "there is nothing to push"
+            )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -902,16 +938,20 @@ If --since is not provided, it defaults to the mtime of the custom file.
   python edcg.py branch finalize --merge --push
 
 --merge is the default; --no-merge leaves the work on the feature branch.
+--no-merge cannot be combined with --push: nothing exists to push before a merge.
 """,
     )
     finalize_parser.add_argument(
-        "--merge", dest="merge", action="store_true", help="Merge (default)"
+        "--merge", dest="merge", action=_FinalizeFlag, const=True,
+        help="Merge (default)",
     )
     finalize_parser.add_argument(
-        "--no-merge", dest="merge", action="store_false", help="Do not merge"
+        "--no-merge", dest="merge", action=_FinalizeFlag, const=False,
+        help="Do not merge",
     )
     finalize_parser.add_argument(
-        "--push", action="store_true", help="Push the default branch"
+        "--push", action=_FinalizeFlag, const=True,
+        help="Push the default branch",
     )
     finalize_parser.set_defaults(merge=True, push=False)
     abort_parser = branch_subparsers.add_parser(

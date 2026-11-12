@@ -29,6 +29,7 @@ that is unset or empty falls back to the default in the table.
 | `EDCG_EDCOPILOT_ROOT` | The runtime root (EDCoPilot's "User custom files" folder). Resolution order: this variable when it names an existing directory, then `roots.edcopilot` in the content repository's config file (a relative value resolves against the content root), then ask the user. |
 | `EDCG_CONTENT_DEFINITIONS_ROOT` | Content root override. Defaults to the current working directory; it must name an existing writable directory. |
 | `EDCG_EDCOPILOT_LOGS_DIR` | Logs directory override. Defaults to the `logs/` sibling of the EDCoPilot root, falling back to `logs/` inside it. |
+| `EDCG_JOURNAL_DIR` | Elite Dangerous journal directory override. When set, this path is checked first for Journal.*.log files. If found, it's used; otherwise falls through to the platform-specific candidates. |
 | `EDCG_AUTO_COMMIT` | Gates the runtime writes only: `write-content`, `markdb add` and `markdb remove` commit when it is true (the default). `save-definition` always commits, and `init` commits unless `--no-git` was passed. |
 | `EDCG_INARA_API_KEY` | Inara API key. When unset, Inara checks are skipped and `audit` reports "Inara API key is not configured." — the answer to "why is Inara unavailable". |
 | `EDCG_SPANSH_ENABLED` | Whether Spansh is queried. Defaults to true. |
@@ -62,6 +63,19 @@ marker and the commit. If a tag disappears from the file, stop and find out why
 before adding it back. Each marker is preserved by a rewrite, so editing lines
 never silently drops the update.
 
+### markdb failure modes
+
+- **Missing custom file** — `edcg.py markdb add` and `edcg.py markdb remove`
+  exit 1 with `custom file not found: <expected path> (EDCoPilot root: <root>)`.
+  Nothing was marked. Write and validate the content first (`write-content`),
+  then repeat the marker cycle.
+- **Unresolved EDCoPilot root** — the command exits 1 with the resolver's
+  message. Set `EDCG_EDCOPILOT_ROOT` or store `roots.edcopilot` in the content
+  repository's config file.
+- **Tag matched no authored content** — the command still exits 0 but prints a
+  warning naming the tags: compare `modified_tags` to the tags you passed, and
+  reconcile the station or tag name before proceeding.
+
 A tag rewritten by `edcg.py rewrite-tag` stays uncommitted until the next
 `edcg.py write-content`, which owns the content commit. That is deliberate: one
 predictable content commit covers an append and any staged rewrites.
@@ -87,7 +101,9 @@ hide a failure, and do not remove markers to make a report look clean.
 
 An `ok: false` with `checked: false` means no cycle can be checked yet: no log
 was found after the marker add, or no custom file exists to date the cycle. The
-summary names which, so say which one it is rather than calling it a pass.
+summary names which, so say which one it is rather than calling it a pass. Both
+of those cases exit 0 — nothing failed, there was simply nothing to check — while
+an unresolvable EDCoPilot root exits 1, because no report can be produced at all.
 
 ## Advisory gates
 
@@ -150,6 +166,19 @@ git repository, it makes a timestamped **backup** of the custom file instead.
 branch and its uncommitted changes. `edcg.py branch review` prints the diff.
 `edcg.py branch finalize` merges into the default branch and reports the merge
 commits; `edcg.py branch abort --confirm` discards the branch and its commits.
+
+`edcg.py branch finalize --push` reports what the push did in `push_status`:
+`pushed` (every repository pushed), `partial` (some pushed, some refused),
+`failed` (every push was refused), `nothing_to_push` (`--push` was asked for but
+no repository had a branch to push) and `not_pushed` (`--push` was not
+requested). It exits 1 for `failed`, `partial` and `nothing_to_push`, and 0 for
+`pushed` and `not_pushed`: a refused or unattempted push is never a success, and
+a push that succeeded is success even when no merge happened.
+
+`--no-merge` cannot be combined with `--push`. A push carries the default branch
+that the merge produces, so before a merge there is nothing to push; the pair is
+rejected as a usage error (exit 2) naming both flags rather than dropping the
+request silently.
 
 Offer a branch before the work starts, never after artifacts exist. Never create
 a branch the user did not ask for.

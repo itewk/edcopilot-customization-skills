@@ -7,6 +7,7 @@ config file, then "ask").
 
 import os
 import re
+import tempfile
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -51,7 +52,6 @@ class Config:
     # Paths
     content_definitions_root: Path
     content_root: Path
-    edcopilot_root: Optional[Path] = None
     edcopilot_logs_dir: Optional[Path] = None
 
     # Optional settings
@@ -103,6 +103,42 @@ def _current_dir() -> Path:
         ) from exc
 
 
+# Prefix for the temporary file that proves the content root accepts writes.
+_PROBE_PREFIX = ".edcg_probe_"
+
+
+def _probe_writable(directory: Path) -> None:
+    """Raise ``ContentRootError`` unless ``directory`` accepts a new file.
+
+    The probe name comes from ``tempfile.mkstemp``, so it can never collide
+    with, and therefore never overwrite or trip over, an existing file or
+    directory. Creating and writing the probe is the writability test; removing
+    it afterwards is best-effort cleanup, because a probe briefly locked by an
+    antivirus scanner or a sync client says nothing about whether the root
+    accepts writes.
+    """
+    try:
+        descriptor, probe_name = tempfile.mkstemp(dir=directory, prefix=_PROBE_PREFIX)
+    except OSError as exc:
+        raise ContentRootError(f"Content root is not writable: {directory}") from exc
+
+    probe = Path(probe_name)
+    try:
+        # mkstemp hands back an open descriptor; close it before writing so the
+        # probe is not left open if the write itself fails.
+        os.close(descriptor)
+        probe.write_text("test", encoding="utf-8")
+    except OSError as exc:
+        raise ContentRootError(f"Content root is not writable: {directory}") from exc
+    finally:
+        try:
+            probe.unlink(missing_ok=True)
+        except OSError:
+            # Cleanup failure is not a writability verdict: reporting it as one
+            # would turn a transient lock into a false "unwritable" error.
+            pass
+
+
 def _resolve_content_root(cwd: Path, raw_value: Optional[str]) -> Path:
     """Resolve the content root: a configured directory, else ``cwd``."""
     if raw_value is not None:
@@ -116,23 +152,35 @@ def _resolve_content_root(cwd: Path, raw_value: Optional[str]) -> Path:
     cwd = Path(cwd)
     if not cwd.is_dir():
         raise ContentRootError(f"Content root does not exist or is not a directory: {cwd}")
-    if not os.access(cwd, os.W_OK):
-        raise ContentRootError(f"Content root is not writable: {cwd}")
+
+    # os.access(W_OK) is unreliable on Windows; write a real file instead.
+    _probe_writable(cwd)
     return cwd
+
+
+def environ_edcopilot_root(env: Mapping[str, str]) -> Optional[Path]:
+    """The EDCoPilot root the environment names, if any.
+
+    Returns the raw path even when it does not name an existing directory, so
+    callers can report an unusable value by name; ``resolve_edcopilot_root``
+    only ever returns usable directories.
+    """
+    value = _env_value(env, "EDCG_EDCOPILOT_ROOT")
+    return Path(value) if value is not None else None
 
 
 def load_config(env: Mapping[str, str]) -> Config:
     """Load configuration from environment variables."""
     content_root = resolve_content_root(_current_dir(), env)
 
-    edcopilot_root = _env_value(env, "EDCG_EDCOPILOT_ROOT")
+    environment_root = environ_edcopilot_root(env)
     edcopilot_logs_value = _env_value(env, "EDCG_EDCOPILOT_LOGS_DIR")
     edcopilot_logs_dir: Optional[Path]
     if edcopilot_logs_value is not None:
         edcopilot_logs_dir = Path(edcopilot_logs_value)
-    elif edcopilot_root is not None:
+    elif environment_root is not None:
         # EDCoPilot keeps its logs beside the "User custom files" folder.
-        candidate = Path(edcopilot_root).parent / "logs"
+        candidate = environment_root.parent / "logs"
         edcopilot_logs_dir = candidate if candidate.is_dir() else None
     else:
         edcopilot_logs_dir = None
@@ -140,7 +188,6 @@ def load_config(env: Mapping[str, str]) -> Config:
     return Config(
         content_definitions_root=content_root,
         content_root=content_root,
-        edcopilot_root=Path(edcopilot_root) if edcopilot_root is not None else None,
         edcopilot_logs_dir=edcopilot_logs_dir,
         auto_commit=_str_to_bool(_env_value(env, "EDCG_AUTO_COMMIT") or "true"),
         raven_api_url=_env_value(env, "EDCG_RAVEN_API_URL") or DEFAULT_RAVEN_API_URL,
