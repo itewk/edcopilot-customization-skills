@@ -23,8 +23,10 @@ record until the `v1.0.0` tag.
    guard-tested; the `gather_facts` wiring is pinned end-to-end.
 2. ~~Bounds keys matching no tag kind~~ — **resolved** (`2bb83a8`): warning
    findings at kind and station level, base-level pass included; the live
-   content's inert keys are asserted by the integration test. Correcting the
-   live rules files remains a human-approved content edit.
+   content's inert keys are asserted by the integration test. The affected
+   live rules files will NOT be corrected: the old content repository is being
+   archived and the v1 live run uses a freshly bootstrapped repository, so the
+   inert keys never reach the new workflow (human decision, 2026-11-12).
 3. ~~markdb missing custom file~~ — **resolved** (`35d7580`): exit 1 naming the
    expected file and the resolved root, before any mutation; docs updated.
 4. ~~Exit-code semantics at the edges~~ — **resolved** (`fa3fd57`): refused or
@@ -125,3 +127,23 @@ record until the `v1.0.0` tag.
 - Scripts are self-contained: rule data is package data; `assets/` is
   agent-facing only; `init` is a skeleton command; the agent copies and
   reviews the house rules (script/skill separation, 2026-11-11).
+- One rule entry point: `validate_content(...)` is the only content oracle, and
+  `validate_definition(...)` the only definition oracle. A second, path-based
+  engine (`RuleEngine`/`validate()`), its Markdown rule table and the
+  zero-caller rule-data accessors (`get_raven_config`, `get_vocab`,
+  `get_kinds`, `get_filters`) were deleted rather than kept in parallel
+  (maintainability batch 3 + M6 completion, 2026-11-12). Tests call the
+  production entry point; the two scope-boundary cases call the rule function
+  on a full-payload context because `validate_content` trims the block first.
+- Branch state is git state: `branch start` creates and checks out a matching
+  branch in both repositories and keeps no system list. "Which systems are
+  affected" is answered by reading `systems/` and the branch diff; the review
+  report has no `## Systems Affected` section (2026-11-12).
+- Usage errors (exit 2) print their message on stderr and no JSON on stdout, so
+  a script that parses stdout never mistakes a usage error for a data payload
+  (2026-11-12).
+- Commit attribution is one trailer, `Co-authored-by: 🤖 <harness> (<models>)
+  <email>`, with no separate `Models:` line; model and role live inside the
+  co-author value. `init --co-author` is opt-in: without it the scaffolding
+  commit is byte-identical to before, and a blank value adds no trailer
+  (2026-11-15).

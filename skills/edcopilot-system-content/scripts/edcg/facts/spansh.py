@@ -5,14 +5,17 @@ the Spansh API (https://spansh.co.uk/api).
 No authentication required.
 """
 
-import asyncio
-import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from types import MappingProxyType
 from typing import Any, Optional
 from urllib.parse import quote
 
-import httpx
+# The shared transport creates the client through this module-level httpx
+# binding, which is the seam the client tests patch.
+import httpx  # noqa: F401
+
+from edcg.facts._http import ApiClient, ApiError
 
 
 @dataclass
@@ -52,17 +55,22 @@ class SpanshSystem:
     distance: Optional[float] = None
 
 
-class SpanshAPIError(Exception):
+class SpanshAPIError(ApiError):
     """Exception raised for Spansh API errors."""
     pass
 
 
-class SpanshClient:
+class SpanshClient(ApiClient):
     """Async HTTP client for the Spansh API.
 
     Provides methods to fetch system and station data with configurable
     retry, timeout, and rate limiting. No authentication required.
     """
+
+    error_type = SpanshAPIError
+    default_headers = MappingProxyType(
+        {"User-Agent": "EDCoPilot-Customization-Generator/0.1.0"}
+    )
 
     def __init__(
         self,
@@ -79,92 +87,7 @@ class SpanshClient:
             max_retries: Maximum number of retry attempts for failed requests.
             rate_limit: Maximum requests per second (0 = no limit).
         """
-        self.base_url = base_url.rstrip("/")
-        self.timeout = timeout
-        self.max_retries = max_retries
-        self.rate_limit = rate_limit
-        self._client: Optional[httpx.AsyncClient] = None
-        self._last_request_time: float = 0.0
-        self._rate_lock = asyncio.Lock()
-
-    async def __aenter__(self) -> "SpanshClient":
-        """Enter async context manager."""
-        await self._ensure_client()
-        return self
-
-    async def __aexit__(
-        self,
-        exc_type: Optional[type[BaseException]],
-        exc_val: Optional[BaseException],
-        exc_tb: Optional[object],
-    ) -> None:
-        """Exit async context manager."""
-        await self.close()
-
-    async def _ensure_client(self) -> httpx.AsyncClient:
-        """Ensure the HTTP client is created."""
-        if self._client is None:
-            self._client = httpx.AsyncClient(
-                timeout=httpx.Timeout(self.timeout),
-                follow_redirects=True,
-                headers={"User-Agent": "EDCoPilot-Customization-Generator/0.1.0"},
-            )
-        return self._client
-
-    async def close(self) -> None:
-        """Close the HTTP client."""
-        if self._client is not None:
-            await self._client.aclose()
-            self._client = None
-
-    async def _rate_limit_wait(self) -> None:
-        """Wait if necessary to respect rate limit."""
-        if self.rate_limit <= 0:
-            return
-
-        min_interval = 1.0 / self.rate_limit
-        async with self._rate_lock:
-            now = time.monotonic()
-            elapsed = now - self._last_request_time
-            if elapsed < min_interval:
-                await asyncio.sleep(min_interval - elapsed)
-            self._last_request_time = time.monotonic()
-
-    async def _request_with_retry(self, method: str, url: str, **kwargs) -> httpx.Response:
-        """Make an HTTP request with retry logic."""
-        await self._ensure_client()
-        await self._rate_limit_wait()
-
-        last_exception: Optional[BaseException] = None
-        for attempt in range(self.max_retries + 1):
-            try:
-                response = await self._client.request(method, url, **kwargs)
-                response.raise_for_status()
-                return response
-            except (httpx.RequestError, httpx.TimeoutException) as e:
-                last_exception = e
-                if attempt < self.max_retries:
-                    # Exponential backoff: 1s, 2s, 4s, ...
-                    await asyncio.sleep(2 ** attempt)
-                    continue
-                break
-            except httpx.HTTPStatusError as e:
-                # Don't retry client errors (4xx), only server errors (5xx)
-                if 400 <= e.response.status_code < 500:
-                    raise SpanshAPIError(f"HTTP {e.response.status_code}: {e}") from e
-                last_exception = e
-                if attempt < self.max_retries:
-                    await asyncio.sleep(2 ** attempt)
-                    continue
-                break
-
-        # All retries exhausted
-        if isinstance(last_exception, httpx.TimeoutException):
-            raise SpanshAPIError(f"Request timed out after {self.max_retries + 1} attempts") from last_exception
-        elif isinstance(last_exception, httpx.RequestError):
-            raise SpanshAPIError(f"Network error: {last_exception}") from last_exception
-        else:
-            raise SpanshAPIError(f"Request failed after {self.max_retries + 1} attempts: {last_exception}") from last_exception
+        super().__init__(base_url, timeout, max_retries, rate_limit)
 
     async def get_system(self, system_name: str) -> SpanshSystem:
         """Fetch a system from Spansh by name.
@@ -279,69 +202,6 @@ class SpanshClient:
             stations=stations,
             bodies=bodies,
             updated=updated,
-        )
-
-    async def search_systems(self, filters: dict[str, Any]) -> list[SpanshSystem]:
-        """Search for systems using Spansh search API.
-
-        Args:
-            filters: Search filters dict (e.g., {"name": {"value": "Bleia Eohn"}}).
-                Note: filter values should be strings, not arrays.
-
-        Returns:
-            List of SpanshSystem objects (summary info from search results).
-
-        Raises:
-            SpanshAPIError: If the request fails.
-        """
-        search_url = f"{self.base_url}/systems/search"
-
-        # Build request payload - Spansh expects filter values as strings
-        payload = {
-            "filters": filters,
-            "size": 50,
-            "page": 0,
-        }
-
-        response = await self._request_with_retry("POST", search_url, json=payload)
-        data = response.json()
-
-        results = []
-        for item in data.get("results", []):
-            system = self._parse_search_result(item)
-            results.append(system)
-
-        return results
-
-    def _parse_search_result(self, data: dict[str, Any]) -> SpanshSystem:
-        """Parse system from search results (less detailed than dump)."""
-        # Parse coordinates
-        coordinates = [data.get("x", 0.0), data.get("y", 0.0), data.get("z", 0.0)]
-
-        # Parse updated timestamp
-        updated_str = data.get("updated_at", "")
-        try:
-            updated = datetime.fromisoformat(updated_str.replace("Z", "+00:00")) if updated_str else datetime.now(timezone.utc)
-        except Exception:
-            updated = datetime.now(timezone.utc)
-
-        # Search results have limited fields - use defaults for missing ones
-        return SpanshSystem(
-            id64=data.get("id64", 0),
-            name=data.get("name", "Unknown"),
-            coordinates=coordinates,
-            population=data.get("population", 0),
-            government=data.get("government", "Unknown"),
-            allegiance=data.get("allegiance", "Unknown"),
-            state=data.get("state", "Unknown"),
-            security=data.get("security", "Unknown"),
-            primary_economy=data.get("primary_economy", "Unknown"),
-            secondary_economy=data.get("secondary_economy", "Unknown"),
-            controlling_minor_faction=data.get("controlling_minor_faction") or data.get("controllingFaction"),
-            stations=[],  # Search results don't include full station details
-            bodies=data.get("bodies", []),
-            updated=updated,
-            distance=data.get("distance"),
         )
 
 

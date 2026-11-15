@@ -5,12 +5,25 @@ Implements all rules from base.toml + all.rules.toml + system.rules.toml.
 
 from __future__ import annotations
 
-import os
 import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
+
+from edcg.common.config import get_config
+from edcg.common.layout import PROVENANCE_RE, systems_dir as layout_systems_dir
+from edcg.rules.dossier import (
+    DOSSIER_SECTIONS,
+    SECTION_RE,
+    extract_coverage_stations,
+    extract_site_table,
+    extract_voices,
+    known_token_names,
+    normalize_station_name,
+    parse_sections,
+)
+from edcg.rules.engine import get_landable_build_types, not_landable_classes
 
 # Rule data ships beside the validation module as package data.
 RULE_DATA_DIR = Path(__file__).resolve().parent / "data"
@@ -31,8 +44,6 @@ FILTER_CHUNK_RE = re.compile(r"(?:^|(?<=\]))\s*((?:\([A-Za-z_]+\))+)")
 URL_RE = re.compile(r"(?i)\b(?:https?://|ftp://|www\.)\S+")
 COMMANDER_WORD = re.compile(r"\bCommanders?\b")
 TOKEN_SPAN = re.compile(r"<[^>]*>")
-PROVENANCE_RE = re.compile(r"^<!--\s*provenance:(?P<body>.*?)-->\s*$")
-SECTION_RE = re.compile(r"^##\s+(\d+)\.\s*(.*?)\s*$")
 CELL_TOKEN_RE = re.compile(r"^\s*\**\s*`([^`]+)`")
 BUILD_TYPE_CELL_RE = re.compile(r"^\s*\**\s*`([a-z][a-z0-9_]*)`")
 
@@ -139,7 +150,6 @@ class ValidationResult:
     findings: list[Finding]
     passed: bool
     rule_summary: list[dict] = field(default_factory=list)
-    rule_table: str = ""
 
 
 @dataclass
@@ -147,16 +157,6 @@ class SaveResult:
     """Result of saving a system definition."""
     commit_hash: str | None
     files_changed: list[str]
-
-
-@dataclass
-class WriteResult:
-    """Result of writing content to EDCoPilot custom file."""
-    file_path: Path
-    commit_hash: str | None
-    paused: bool = False
-    ask_user: str | None = None
-    workflow_table: str | None = None
 
 
 @dataclass
@@ -181,6 +181,11 @@ class Content:
 
     def authored_tags(self) -> list[Tag]:
         return [t for t in self.tags if self.in_scope(t.line)]
+
+
+def _token_names(base: dict) -> list[str]:
+    """Every EDCoPilot vocabulary token in ``base``, documented and not."""
+    return known_token_names(base.get("vocab", {}))
 
 
 @dataclass
@@ -225,9 +230,7 @@ class Context:
 
     def known_tokens(self) -> dict[str, str]:
         """{lower-cased token -> canonical spelling}, documented and not."""
-        vocab = self.base.get("vocab", {})
-        names = list(vocab.get("documented", {})) + list(vocab.get("undocumented", []))
-        return {name.lower(): name for name in names}
+        return {name.lower(): name for name in _token_names(self.base)}
 
     def known_filters(self) -> set[str]:
         """Every filter the content may carry, documented or merely in use."""
@@ -755,7 +758,7 @@ def rule_content_fact_no_filters(ctx: Context) -> None:
 def rule_content_station_landable(ctx: Context) -> None:
     cfg = ctx.rule("content.station_landable")
     classes = build_type_classes(ctx.base)
-    not_landable = set(cfg.get("not_landable_classes", ["hub", "installation"]))
+    not_landable = set(cfg.get("not_landable_classes", not_landable_classes()))
 
     by_station: dict[str, list[Tag]] = {}
     for tag in ctx.content.authored_tags():
@@ -1099,7 +1102,7 @@ def policy_rules(rules: dict[str, dict]) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
-# RuleEngine class
+# Rule summary
 # ---------------------------------------------------------------------------
 
 def _first_sentence(text: str) -> str:
@@ -1148,151 +1151,9 @@ def _build_rule_summary(rules: dict[str, dict], findings: list[Finding]) -> list
     return summary
 
 
-def _render_rule_table(summary: list[dict]) -> str:
-    symbols = {"pass": "✅ pass", "warn": "⚠️ warn", "error": "❌ error"}
-    checked = [row for row in summary if row["status"] != "manual"]
-    manual = [row for row in summary if row["status"] == "manual"]
-
-    lines = ["| Rule | What it checks | Result |", "|---|---|---|"]
-    for row in checked:
-        result = symbols.get(row["status"], row["status"])
-        if row["findings"] and row["status"] != "pass":
-            result = f"{result} ({row['findings']} finding(s))"
-        lines.append(f"| `{row['rule']}` | {row['description']} | {result} |")
-
-    if manual:
-        lines += [
-            "",
-            "**Policy rules (confirm manually):**",
-            "",
-            "| Rule | What it checks |",
-            "|---|---|",
-        ]
-        for row in manual:
-            lines.append(f"| `{row['rule']}` | {row['description']} |")
-    return "\n".join(lines)
-
-
-class RuleEngine:
-    """Main validation engine.
-    
-    Loads base, house, and system rules, parses content and dossiers,
-    runs all rule implementations, and returns findings.
-    """
-    
-    def __init__(
-        self,
-        base_rules_path: Path,
-        house_rules_path: Path | None = None,
-        system_rules_path: Path | None = None,
-        systems_dir: Path | None = None,
-    ):
-        self.base_rules_path = base_rules_path
-        self.house_rules_path = house_rules_path
-        self.system_rules_path = system_rules_path
-        self.systems_dir = systems_dir
-        
-        # Load base configuration
-        self.base = load_base_config(base_rules_path.parent)
-        self.base_rules = self.base["rules"]
-        
-        # Load house rules
-        house_declared, house_patches = load_house_rules(house_rules_path, self.base_rules)
-        
-        # Load system rules - either single file or all from systems_dir
-        if systems_dir and systems_dir.exists():
-            system_overrides = load_all_system_rules(systems_dir, self.base_rules)
-        else:
-            system_overrides = load_system_rules(system_rules_path, self.base_rules)
-        
-        # Merge all rules
-        self.rules = merge_rules(
-            self.base_rules,
-            house_declared,
-            house_patches,
-            system_overrides
-        )
-        
-        # Load kinds
-        self.kinds = load_kinds(self.base)
-        
-        # Load per-system configs
-        self.per_system = system_overrides
-
-    def validate(self, content_path: Path, dossier_path: Path | None = None) -> ValidationResult:
-        """Validate content file against all rules.
-        
-        Args:
-            content_path: Path to the content file (EDCoPilot.SpeechExtensions.Custom.txt)
-            dossier_path: Optional path to a dossier file. If not provided, uses dossiers from system rules.
-            
-        Returns:
-            ValidationResult with findings and passed status.
-        """
-        # Parse content
-        content = parse_content(content_path, PROVENANCE_RE, self.kinds)
-        
-        # If dossier_path provided, use it; otherwise use from per_system
-        if dossier_path:
-            # Create a context with just this dossier
-            per_system_with_dossier = {}
-            # We need to temporarily override dossier_paths to return this path
-            # For simplicity, we'll add a dummy system entry
-            dummy_system = {"overrides": {}, "system": {"dossier": str(dossier_path)}}
-            # Extract system name from dossier path or use a default
-            system_name = dossier_path.stem
-            per_system_with_dossier[system_name] = dummy_system
-            # Merge with existing per_system
-            merged_per_system = {**self.per_system, **per_system_with_dossier}
-        else:
-            merged_per_system = self.per_system
-        
-        # Create context
-        ctx = Context(
-            base=self.base,
-            per_system=merged_per_system,
-            content=content,
-            rules=self.rules,
-        )
-        
-        # Run all rule implementations
-        for _impl, rule_ids, fn in implementations(self.rules):
-            # Only run if at least one rule using this impl is not retired
-            if any(ctx.rule(rule_id).get("severity", "error") != "off" for rule_id in rule_ids):
-                fn(ctx)
-        
-        # Sort findings by severity, then rule, then line
-        findings = sorted(ctx.findings, key=lambda f: (
-            SEV_ORDER.get(f.severity, 9), f.rule, f.line or 0
-        ))
-        
-        # Passed = no error findings
-        passed = not any(f.severity == "error" for f in findings)
-
-        rule_summary = _build_rule_summary(self.rules, findings)
-        return ValidationResult(
-            findings=findings,
-            passed=passed,
-            rule_summary=rule_summary,
-            rule_table=_render_rule_table(rule_summary),
-        )
-
-
 # ---------------------------------------------------------------------------
 # Convenience functions
 # ---------------------------------------------------------------------------
-
-def validate(
-    content_path: Path,
-    dossier_path: Path | None,
-    base_rules_path: Path,
-    house_rules_path: Path | None = None,
-    system_rules_path: Path | None = None,
-) -> ValidationResult:
-    """Convenience function for one-off validation."""
-    engine = RuleEngine(base_rules_path, house_rules_path, system_rules_path)
-    return engine.validate(content_path, dossier_path)
-
 
 def validate_content(
     content: str,
@@ -1330,11 +1191,9 @@ def validate_content(
     # root defaults to the working directory, so an unconfigured run simply
     # finds no systems/ directory and validates against the base rules. A
     # configuration that cannot be loaded is a bug and must not be hidden, so
-    # load_config's exception propagates.
+    # get_config's exception propagates.
     if systems_dir is None:
-        from edcg.common.config import load_config
-
-        systems_dir = load_config(os.environ).content_definitions_root / "systems"
+        systems_dir = layout_systems_dir(get_config())
     if house_rules_path is None:
         house_rules_path = systems_dir / "all.rules.toml"
     
@@ -1441,262 +1300,12 @@ def validate_content(
         findings=findings,
         passed=passed,
         rule_summary=rule_summary,
-        rule_table=_render_rule_table(rule_summary),
     )
 
 
 # ---------------------------------------------------------------------------
 # Definition validation (Story 3.2)
 # ---------------------------------------------------------------------------
-
-DOSSIER_SECTIONS = [
-    "Identity and canon",
-    "Lore and theme",
-    "Tone rules (hard constraints)",
-    "Canon site table",
-    "Corrections log (do not reintroduce these)",
-    "Site list maintenance",
-    "Coverage",
-    "Writing rules",
-    "Open threads (TODO)",
-]
-
-SECTION_RE = re.compile(r"^##\s+(\d+)\.\s*(.*?)\s*$")
-VOICE_TAG_RE = re.compile(r"\[<([^>]+)>\]")
-
-
-def _parse_dossier_sections(dossier: str) -> tuple[dict[int, tuple[str, list[str]]], list[int]]:
-    """Parse dossier into sections: {section_num: (title, lines)}, and section_order list."""
-    sections: dict[int, tuple[str, list[str]]] = {}
-    section_order: list[int] = []
-    lines = dossier.splitlines()
-    current_num = None
-    current_title = None
-    current_lines: list[str] = []
-    
-    for line in lines:
-        m = SECTION_RE.match(line)
-        if m:
-            if current_num is not None:
-                sections[current_num] = (current_title, current_lines)
-            current_num = int(m.group(1))
-            current_title = m.group(2).strip()
-            current_lines = []
-            section_order.append(current_num)
-        else:
-            current_lines.append(line)
-    
-    if current_num is not None:
-        sections[current_num] = (current_title, current_lines)
-    
-    return sections, section_order
-
-
-def _extract_site_table(lines: list[str]) -> list[dict]:
-    """Extract site table rows from section 4 lines.
-    
-    Returns list of {name, build_type, body, status} dicts.
-    Looks for tables with "Build type" column and a site name column.
-    Handles variations like "Site | Build type | Body" or "System | Site | Build type | Orbits".
-    Status is one of: complete, build, plan, tentative.
-    """
-    sites = []
-    i = 0
-    current_status = "unknown"
-    
-    while i < len(lines):
-        line = lines[i].strip()
-        
-        # Track subsection status
-        if line.startswith("### Complete"):
-            current_status = "complete"
-        elif line.startswith("### Under construction"):
-            current_status = "build"
-        elif line.startswith("### Definitely planned"):
-            current_status = "plan"
-        elif line.startswith("### Tentatively planned"):
-            current_status = "tentative"
-        
-        # Look for the header row - must have "Build type" column
-        if line.startswith("|") and "Build type" in line:
-            # Found a potential site table header, check for separator row next
-            if i + 1 < len(lines):
-                sep_line = lines[i + 1].strip()
-                if sep_line.startswith("|") and all(c.startswith("-") or c.startswith(":") for c in [c.strip() for c in sep_line.strip("|").split("|")]):
-                    # This is a site table, parse header to find column indices
-                    header_cells = [c.strip() for c in line.strip("|").split("|")]
-                    name_col = None
-                    build_type_col = None
-                    body_col = None
-                    
-                    for idx, cell in enumerate(header_cells):
-                        cell_lower = cell.lower()
-                        if "site" in cell_lower and name_col is None:
-                            name_col = idx
-                        elif "build type" in cell_lower:
-                            build_type_col = idx
-                        elif "body" in cell_lower or "orbits" in cell_lower:
-                            body_col = idx
-                    
-                    # If we can't find columns by name, use positional defaults
-                    if name_col is None:
-                        name_col = 0 if "system" not in header_cells[0].lower() else 1
-                    if build_type_col is None:
-                        build_type_col = 1 if name_col == 0 else 2
-                    if body_col is None:
-                        body_col = 2 if build_type_col == 1 else 3
-                    
-                    # Parse data rows
-                    i += 2
-                    while i < len(lines):
-                        data_line = lines[i].strip()
-                        if not data_line.startswith("|"):
-                            break
-                        cells = [c.strip() for c in data_line.strip("|").split("|")]
-                        max_col = max(name_col, build_type_col, body_col)
-                        if len(cells) > max_col:
-                            name = cells[name_col].strip().strip("`").strip("*").strip("**").strip()
-                            build_type_cell = cells[build_type_col].strip()
-                            body = cells[body_col].strip().strip("`").strip() if body_col < len(cells) else ""
-                            
-                            # Extract build type from backticks
-                            build_type_match = re.search(r"`([a-z][a-z0-9_]*)`", build_type_cell)
-                            build_type = build_type_match.group(1) if build_type_match else ""
-                            
-                            if name and build_type:
-                                sites.append({"name": name, "build_type": build_type, "body": body, "status": current_status})
-                        i += 1
-                    continue  # Continue looking for more tables
-        i += 1
-    
-    return sites
-
-
-def _get_landable_build_types() -> set[str]:
-    """Get set of landable build types from build_types.toml."""
-    build_types_data = _load_toml(RULE_DATA_DIR / "build_types.toml")
-    build_types = build_types_data.get("classes", {})
-    
-    landable = set()
-    for cls in ["starport", "outpost", "settlement"]:
-        for bt in build_types.get(cls, {}):
-            landable.add(bt)
-    return landable
-
-
-def _extract_voices_from_section_8(lines: list[str]) -> set[str]:
-    """Extract voice names from dossier section 8 (Writing rules).
-    
-    Only extracts from the "Voices used" subsection, and excludes known tokens.
-    """
-    # Known tokens that are not voices (from base.toml vocab)
-    known_tokens = {
-        "commander", "cmdrname", "cmdraddress", "myshipname", "fuellevels", "fuellevels",
-        "starsystem", "randomstarsystem", "stationname", "fccaptain", "shipainame",
-        "mycallsign", "callsign", "othercallsign", "flightnum", "shipcorporation",
-        "shipcorpshiptype", "localdestination", "systemname", "bodyname", "bodytype",
-        "greeting", "ship1", "ship2", "ship3", "anyship", "shipvessel",
-        "famousstarsystem", "prisonstarsystem", "thargoidsystem", "stationfaction",
-        "stationnick", "stationpart", "stationevent",
-    }
-    
-    voices = set()
-    in_voices_used = False
-    
-    for line in lines:
-        stripped = line.strip()
-        
-        # Check for "Voices used" header
-        if stripped.startswith("###") and "Voices used" in stripped:
-            in_voices_used = True
-            continue
-        
-        # Stop at next subsection header
-        if in_voices_used and stripped.startswith("###"):
-            break
-        
-        if in_voices_used:
-            for match in VOICE_TAG_RE.finditer(line):
-                voice = match.group(1)
-                # Exclude known tokens (case-insensitive)
-                if voice.lower() not in known_tokens:
-                    voices.add(voice)
-    
-    return voices
-
-
-def _normalize_station_name(name: str) -> str:
-    """Normalize station name for comparison: strip markdown formatting."""
-    # Remove backticks and asterisks
-    name = name.strip("`").strip("*").strip()
-    return name
-
-
-def _extract_stations_from_section_7(lines: list[str]) -> set[str]:
-    """Extract station names from dossier section 7 (Coverage).
-    
-    Handles two formats:
-    1. With "### Stations covered" subsection
-    2. Simple list directly after section 7 header
-    """
-    stations = set()
-    in_stations_covered = False
-    seen_stations_covered_header = False
-    
-    for line in lines:
-        stripped = line.strip()
-        
-        # Check for "Stations covered" header
-        if stripped.startswith("###") and "Stations covered" in stripped:
-            in_stations_covered = True
-            seen_stations_covered_header = True
-            continue
-        
-        # Stop at next subsection header if we're in stations covered
-        if in_stations_covered and stripped.startswith("###"):
-            break
-        
-        # If no "Stations covered" header, treat all non-empty, non-descriptive lines as potential stations
-        if not seen_stations_covered_header and in_stations_covered:
-            # We're in simple format - stop at next section or empty-ish lines
-            pass
-        
-        if in_stations_covered and stripped:
-            # Skip descriptive lines
-            if (stripped.startswith("Built") or stripped.startswith("Tentative") or 
-                stripped.startswith("and ") or stripped.startswith("so ") or
-                stripped.startswith("the ") or stripped.startswith("a ") or
-                stripped.startswith("an ") or "deliberately excluded" in stripped or
-                "sites with no pads" in stripped):
-                continue
-            # Split by common separators (· • ,)
-            for part in re.split(r"[·•,\n]", stripped):
-                part = part.strip().strip("`").strip("*").strip()
-                if part and len(part) > 2:
-                    # Filter out descriptive text - only keep things that look like station names
-                    if not part.lower().startswith("the ") and not part.lower().startswith("a ") and not part.lower().startswith("an "):
-                        stations.add(_normalize_station_name(part))
-        
-        # Auto-enter stations_covered mode if we see a line that looks like a station list
-        # (contains · separator and no descriptive prefixes) and we haven't seen the header
-        if not seen_stations_covered_header and not in_stations_covered and stripped:
-            if ("·" in stripped or "•" in stripped) and not (stripped.startswith("Built") or stripped.startswith("Tentative") or "deliberately" in stripped):
-                in_stations_covered = True
-                # Process this line
-                if (stripped.startswith("Built") or stripped.startswith("Tentative") or 
-                    stripped.startswith("and ") or stripped.startswith("so ") or
-                    stripped.startswith("the ") or stripped.startswith("a ") or
-                    stripped.startswith("an ") or "deliberately excluded" in stripped or
-                    "sites with no pads" in stripped):
-                    continue
-                for part in re.split(r"[·•,\n]", stripped):
-                    part = part.strip().strip("`").strip("*").strip()
-                    if part and len(part) > 2:
-                        if not part.lower().startswith("the ") and not part.lower().startswith("a ") and not part.lower().startswith("an "):
-                            stations.add(_normalize_station_name(part))
-    
-    return stations
-
 
 def _parse_rules_toml(rules: str) -> tuple[dict, list[Finding]]:
     """Parse rules TOML and validate required fields."""
@@ -1784,7 +1393,7 @@ def validate_definition(
             ))
     
     # 2. Parse dossier sections
-    sections, section_order = _parse_dossier_sections(dossier)
+    sections, section_order = parse_sections(dossier)
     
     # Check all 9 spine sections present and in order
     section_numbers = sorted(sections.keys())
@@ -1820,7 +1429,7 @@ def validate_definition(
     # 3. Section 4: Parse site table
     sites: list[dict] = []
     if 4 in sections:
-        sites = _extract_site_table(sections[4][1])
+        sites = extract_site_table(sections[4][1])
         if not sites:
             findings.append(Finding(
                 rule="dossier.site_table",
@@ -1838,7 +1447,10 @@ def validate_definition(
     
     # 4. Section 8: Extract voices and cross-reference with rules
     if 8 in sections:
-        dossier_voices = _extract_voices_from_section_8(sections[8][1])
+        dossier_voices = extract_voices(
+            sections[8][1],
+            set(_token_names(load_base_config(RULE_DATA_DIR))),
+        )
     else:
         dossier_voices = set()
         findings.append(Finding(
@@ -1874,7 +1486,7 @@ def validate_definition(
     
     # 5. Section 7: Extract stations and cross-reference with landable sites from §4
     if 7 in sections:
-        coverage_stations = _extract_stations_from_section_7(sections[7][1])
+        coverage_stations = extract_coverage_stations(sections[7][1])
     else:
         coverage_stations = set()
         findings.append(Finding(
@@ -1885,11 +1497,11 @@ def validate_definition(
         ))
     
     # Get landable stations from section 4 (excluding tentative/placeholder sites)
-    landable_build_types = _get_landable_build_types()
+    landable_build_types = set(get_landable_build_types())
     # Build mapping from normalized name to site info for matching
     # Only include sites that are not tentative (placeholder) status
     landable_sites_map = {
-        _normalize_station_name(s["name"]): s 
+        normalize_station_name(s["name"]): s 
         for s in sites 
         if s["build_type"] in landable_build_types and s.get("status") != "tentative"
     }
@@ -1899,7 +1511,7 @@ def validate_definition(
     # Stations in coverage but not landable in §4
     for station in sorted(coverage_stations - landable_sites_normalized):
         # Check if it exists in §4 but is non-landable
-        site_info = next((s for s in sites if _normalize_station_name(s["name"]) == station), None)
+        site_info = next((s for s in sites if normalize_station_name(s["name"]) == station), None)
         if site_info and site_info["build_type"] not in landable_build_types:
             findings.append(Finding(
                 rule="dossier.coverage_match",

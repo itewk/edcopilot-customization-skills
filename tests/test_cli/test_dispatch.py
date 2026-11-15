@@ -210,23 +210,31 @@ def test_validate_content_prints_json(monkeypatch, tmp_path, capsys):
 
 def test_missing_payload_is_a_usage_error(capsys):
     assert _run(["validate-definition"], stdin="") == 2
-    assert "JSON payload" in json.loads(capsys.readouterr().out)["error"]
+    captured = capsys.readouterr()
+    assert "JSON payload" in captured.err
+    assert captured.out == ""
 
 
 def test_invalid_json_is_a_usage_error(capsys):
     assert _run(["validate-definition"], stdin="{not json") == 2
-    assert "invalid JSON" in json.loads(capsys.readouterr().out)["error"]
+    captured = capsys.readouterr()
+    assert "invalid JSON" in captured.err
+    assert captured.out == ""
 
 
 def test_payload_missing_a_required_field_is_a_usage_error(capsys):
     assert _run(["validate-definition"], stdin='{"dossier": "x"}') == 2
-    assert "required field" in json.loads(capsys.readouterr().out)["error"]
+    captured = capsys.readouterr()
+    assert "required field" in captured.err
+    assert captured.out == ""
 
 
 def test_gather_facts_requires_a_system(monkeypatch, tmp_path, capsys):
     monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
-    assert cli.main(["gather-facts"]) == 2
-    assert "--system" in json.loads(capsys.readouterr().out)["error"]
+    with pytest.raises(SystemExit) as raised:
+        cli.main(["gather-facts"])
+    assert raised.value.code == 2
+    assert "--system" in capsys.readouterr().err
 
 
 def test_gather_facts_emits_the_facts_payload(monkeypatch, tmp_path, capsys):
@@ -354,6 +362,7 @@ def test_update_scan_emits_per_system_deltas(monkeypatch, tmp_path, capsys):
     assert cli.main(["update-scan"]) == 0
     data = json.loads(capsys.readouterr().out)
 
+    assert data["systems_dir"] == str(tmp_path / "systems")
     [entry] = data["systems"]
     assert entry["system_name"] == "Test System"
     assert entry["fact_availability"]["raven"] is True
@@ -378,11 +387,16 @@ def test_get_content_emits_json(monkeypatch, tmp_path, capsys):
 def test_markdb_requires_a_payload_or_tags(monkeypatch, tmp_path, capsys):
     monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
     assert _run(["markdb", "add"], stdin="") == 2
-    assert "JSON payload" in json.loads(capsys.readouterr().out)["error"]
+    captured = capsys.readouterr()
+    assert "JSON payload" in captured.err
+    assert captured.out == ""
 
 
 def test_markdb_without_an_action_is_a_usage_error(capsys):
-    assert cli.main(["markdb"]) == 2
+    with pytest.raises(SystemExit) as raised:
+        cli.main(["markdb"])
+    assert raised.value.code == 2
+    assert "add|remove" in capsys.readouterr().err
 
 
 def test_markdb_add_marks_the_tag(monkeypatch, tmp_path, capsys):
@@ -797,3 +811,111 @@ def test_branch_finalize_rejects_no_merge_with_push(flags, capsys):
     assert "--push" in error
 
 
+# ---------------------------------------------------------------------------
+# Branch payload key sets and the review report's pinned sections
+# ---------------------------------------------------------------------------
+
+
+def _branch_json(capsys, *args: str, expected_code: int = 0) -> dict:
+    assert cli.main(["branch", *args]) == expected_code
+    return json.loads(capsys.readouterr().out)
+
+
+def test_branch_start_payload_has_exactly_one_key_per_concept(
+    monkeypatch, tmp_path, capsys
+):
+    """Adding an alias back (or dropping a field) must fail here."""
+    _branch_environment(monkeypatch, tmp_path)
+
+    data = _branch_json(capsys, "start", "payload keys")
+
+    assert set(data) == {
+        "branch_name",
+        "repos_branched",
+        "backup_path",
+        "warnings",
+        "message",
+    }
+
+
+def test_branch_status_payload_has_exactly_one_key_per_concept(
+    monkeypatch, tmp_path, capsys
+):
+    """``systems_affected`` and the branch-name aliases must not come back."""
+    _branch_environment(monkeypatch, tmp_path)
+
+    data = _branch_json(capsys, "status")
+
+    assert set(data) == {
+        "active_branch",
+        "content_current_branch",
+        "runtime_current_branch",
+        "content_status",
+        "runtime_status",
+        "uncommitted_changes",
+        "content_uncommitted",
+        "runtime_uncommitted",
+        "has_uncommitted_changes",
+        "foreign_checkout",
+    }
+
+
+def test_branch_finalize_payload_has_exactly_one_key_per_concept(
+    monkeypatch, tmp_path, capsys
+):
+    _branch_environment(monkeypatch, tmp_path)
+
+    data = _branch_json(capsys, "finalize")
+
+    assert set(data) == {
+        "merged",
+        "merge_commits",
+        "content_merge_commit",
+        "runtime_merge_commit",
+        "merge_errors",
+        "failed_repos",
+        "pushed",
+        "push_status",
+        "message",
+    }
+
+
+def test_branch_abort_payload_has_exactly_one_key_per_concept(
+    monkeypatch, tmp_path, capsys
+):
+    _branch_environment(monkeypatch, tmp_path)
+
+    data = _branch_json(capsys, "abort")
+
+    assert set(data) == {
+        "discarded_branch",
+        "would_discard",
+        "discarded",
+        "discarded_commits",
+        "content_discarded",
+        "runtime_discarded",
+        "confirmed",
+        "message",
+    }
+
+
+def test_branch_review_keeps_the_pinned_report_sections(monkeypatch, tmp_path, capsys):
+    """The report names both repositories and derives every count from git."""
+    content_root, _ = _branch_environment(monkeypatch, tmp_path)
+    _start_branch(capsys, "review sections")
+    (content_root / "systems" / "change.txt").write_text("change\n", encoding="utf-8")
+
+    assert cli.main(["branch", "review"]) == 0
+    report = capsys.readouterr().out
+
+    assert report.startswith("# Branch Review Summary")
+    assert "**Branch:** gen/review-sections" in report
+    assert "## Content Repo" in report
+    assert "## Runtime Root" in report
+    # Branch state is git state: no system list is recorded, so no section
+    # claims one. The diff above is how a reader finds the affected systems.
+    assert "## Systems Affected" not in report
+    assert "systems/change.txt" in report
+    assert report.count("Files changed:") == 2
+    assert report.count("Insertions:") == 2
+    assert report.count("Deletions:") == 2

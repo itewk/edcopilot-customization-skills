@@ -7,7 +7,7 @@ in orbit, without a network call.
 
 import tomllib
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 # Rule data ships beside the engine as package data.
 RULE_DATA_DIR = Path(__file__).resolve().parent / "data"
@@ -15,7 +15,6 @@ RULE_DATA_DIR = Path(__file__).resolve().parent / "data"
 # Lazy-loaded cached resources
 _base_rules: dict[str, Any] | None = None
 _build_types: dict[str, Any] | None = None
-_raven_config: dict[str, Any] | None = None
 
 
 def _load_toml_data(filename: str) -> dict[str, Any]:
@@ -40,32 +39,6 @@ def get_build_types() -> dict[str, Any]:
     return _build_types
 
 
-def get_raven_config() -> dict[str, Any]:
-    """Get Raven Colonial API config (raven.toml) - cached after first load."""
-    global _raven_config
-    if _raven_config is None:
-        _raven_config = _load_toml_data("raven.toml")
-    return _raven_config
-
-
-def get_vocab() -> dict[str, Any]:
-    """Get vocabulary from base rules."""
-    return cast(dict[str, Any], get_base_rules().get("vocab", {}))
-
-
-def get_kinds() -> dict[str, Any]:
-    """Get tag kinds from base rules."""
-    return cast(dict[str, Any], get_base_rules().get("kinds", {}))
-
-
-def get_filters() -> dict[str, Any]:
-    """Get filter definitions from base rules."""
-    return cast(
-        dict[str, Any],
-        get_base_rules().get("rules", {}).get("syntax", {}).get("filter_known", {}).get("filters", {}),
-    )
-
-
 def _get_all_build_types() -> dict[str, dict[str, str]]:
     """Get a flat dict of all build types with their class and name."""
     build_types = get_build_types()
@@ -77,26 +50,37 @@ def _get_all_build_types() -> dict[str, dict[str, str]]:
     return flat
 
 
+# Used only when base.toml does not declare the list. The data is the source of
+# truth; this fallback exists so a malformed rules file degrades rather than
+# silently calling hubs landable.
+_DEFAULT_NOT_LANDABLE_CLASSES = ("hub", "installation")
+
+
+def not_landable_classes() -> tuple[str, ...]:
+    """Facility classes that cannot take landing pads, from base.toml."""
+    cfg = (
+        get_base_rules()
+        .get("rules", {})
+        .get("content", {})
+        .get("station_landable", {})
+    )
+    return tuple(
+        str(cls).lower()
+        for cls in cfg.get("not_landable_classes", _DEFAULT_NOT_LANDABLE_CLASSES)
+    )
+
+
 def get_landable_build_types() -> list[str]:
     """Get list of build types that are landable (not hub/installation)."""
-    # From base.toml: not_landable_classes = ["hub", "installation"]
-    all_bts = _get_all_build_types()
-    landable = []
-    for bt_name, bt_info in all_bts.items():
-        bt_class = bt_info.get("class", "").lower()
-        if bt_class not in ("hub", "installation"):
-            landable.append(bt_name)
-    return landable
+    return [bt for bt in _get_all_build_types() if is_landable_build_type(bt)]
 
 
 def is_landable_build_type(build_type: str) -> bool:
     """Check if a build type is landable (has landing pads)."""
-    all_bts = _get_all_build_types()
-    bt_info = all_bts.get(build_type)
+    bt_info = _get_all_build_types().get(build_type)
     if bt_info is None:
         return False
-    bt_class = bt_info.get("class", "").lower()
-    return bt_class not in ("hub", "installation")
+    return str(bt_info.get("class", "")).lower() not in not_landable_classes()
 
 
 def get_facility_class(build_type: str) -> str:
@@ -133,56 +117,12 @@ def get_placement(build_type: str) -> str:
     return "unknown"
 
 
-def load_system_rules(rules_path: Path) -> dict[str, Any]:
-    """Load a system-specific rules TOML file."""
-    with rules_path.open("rb") as f:
-        return tomllib.load(f)
-
-
-def load_house_rules(rules_path: Path) -> dict[str, Any]:
-    """Load house rules (all.rules.toml) from definitions root."""
-    with rules_path.open("rb") as f:
-        return tomllib.load(f)
-
-
-def merge_rules(base: dict[str, Any], house: dict[str, Any], system: dict[str, Any]) -> dict[str, Any]:
-    """Merge base, house, and system rules following the precedence order.
-
-    Precedence: base.toml → house (all.rules.toml) → system (system.rules.toml)
-    House rules can only override, not declare new impl.
-    System rules can only override, not declare new impl.
-    """
-    import copy
-    merged = copy.deepcopy(base)
-
-    def _deep_merge(target: dict[str, Any], source: dict[str, Any]) -> None:
-        for key, value in source.items():
-            if key in target and isinstance(target[key], dict) and isinstance(value, dict):
-                _deep_merge(target[key], value)
-            else:
-                target[key] = value
-
-    if "rules" in house:
-        _deep_merge(merged.setdefault("rules", {}), house["rules"])
-    if "rules" in system:
-        _deep_merge(merged.setdefault("rules", {}), system["rules"])
-
-    return merged
-
-
 __all__ = [
-    "get_base_rules",
     "get_build_types",
-    "get_raven_config",
-    "get_vocab",
-    "get_kinds",
-    "get_filters",
     "get_landable_build_types",
     "is_landable_build_type",
     "get_facility_class",
     "get_facility_name",
     "get_placement",
-    "load_system_rules",
-    "load_house_rules",
-    "merge_rules",
+    "not_landable_classes",
 ]

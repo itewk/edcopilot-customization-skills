@@ -4,20 +4,7 @@ This file is for people changing the package's rules, validation, tests or
 dossier templates. For using the tool, read [`README.md`](README.md) and
 the skill documentation.
 
-## Development Setup
-
-```powershell
-# Create and activate a virtual environment (recommended)
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1   # Windows PowerShell
-# OR: source .venv/bin/activate   # Windows CMD or Linux/macOS
-
-pip install -r requirements-dev.txt httpx GitPython
-```
-
-Python 3.12 or later is required.
-
-## Testing
+## Running the tests
 
 ```powershell
 # Full test suite (from repository root)
@@ -32,27 +19,6 @@ environment variables are set (see Test Constraints below).
 python -m pytest -q -m "not integration"
 ```
 
-CI runs the hermetic subset and validates all skills:
-
-```powershell
-python -m pytest -q -m "not integration"
-skills-ref validate skills/*
-```
-
-## Commit Conventions
-
-- Use conventional commit subjects (e.g., `feat: add new rule`, `docs: update README`)
-- Include a `Models:` trailer with the model and role used for implementation:
-  ```
-  Models: lmstudio/qwen/qwen3-coder-30b (implementation)
-  ```
-- Include a `Co-authored-by:` trailer with the tool and model that produced the commit:
-  ```
-  Co-authored-by: 🤖 OpenCode (Qwen3 Coder 30B) <noreply@opencode.ai>
-  ```
-
-The trailers must be adjacent in the commit message.
-
 ### Test Constraints
 
 - No network access; no real EDCoPilot folders may be read or written.
@@ -62,16 +28,33 @@ The trailers must be adjacent in the commit message.
   (not `EDCG_INARA_API_KEY`); they skip when it is not set.
 - Unit tests must stay offline and must not read or write the developer's real
   content roots.
-- Live fixtures require `EDCP_TEST_LIVE_ROOT` (live content repo, read-only),
-  `EDCP_TEST_EDCOPILOT_ROOT` (runtime custom file), and companion template sibling path.
+python -m pytest -q -m "not integration"
+```
 
-### Known Test Outcomes
+CI runs the hermetic subset and validates all skills:
 
-- Full suite: green with or without integration credentials; the 10 integration
-  tests skip when their environment variables are unset
-- Hermetic subset: passes without network or EDCoPilot integration
+```powershell
+python -m pytest -q -m "not integration"
+skills-ref validate skills/*
+```
 
-## Adding a Skill
+## Modifying a skill
+
+Each skill is completely self-contained. The structure follows:
+- `SKILL.md` - Main documentation (agent-facing)
+- `references/` - Detailed materials  
+- `assets/` - Supporting files
+- `scripts/` - Implementation code
+
+Rules that guard changes:
+- `SKILL.md` should be under 500 lines
+- No `assets` references under `scripts/`
+- Hermetic tests only (no network, no real EDCoPilot folders)
+- `skills-ref validate` is run automatically
+
+Run the suite before opening a PR.
+
+## Adding a new skill
 
 To add a new skill to this repository:
 
@@ -84,16 +67,22 @@ To add a new skill to this repository:
 ## Commit Conventions
 
 - Use conventional commit subjects (e.g., `feat: add new rule`, `docs: update README`)
-- Include a `Models:` trailer with the model and role used for implementation:
+- End the commit message with exactly one attribution trailer, in the final
+  paragraph separated from the body by one blank line:
+
   ```
-  Models: lmstudio/qwen/qwen3-coder-30b (implementation)
-  ```
-- Include a `Co-authored-by:` trailer with the tool and model that produced the commit:
-  ```
-  Co-authored-by: 🤖 OpenCode (Qwen3 Coder 30B) <noreply@opencode.ai>
+  Co-authored-by: 🤖 OpenCode (<model(s)>) <noreply@opencode.ai>
   ```
 
-## CI Pipeline
+  The parenthesised value names the tool's contributing model(s), using the
+  provider/model id actually in use for the session, for example:
 
-The continuous integration pipeline runs the hermetic test suite automatically.
-All commits must pass these tests before being merged.
+  ```
+  Co-authored-by: 🤖 OpenCode (opencode-go/deepseek-v4.1-flash) <noreply@opencode.ai>
+  ```
+
+  There is no separate `Models:` trailer — model and role attribution live
+  inside that value. Never add the trailer twice if the message already
+  carries one.
+- Live fixtures require `EDCP_TEST_LIVE_ROOT` (live content repo, read-only),
+  `EDCP_TEST_EDCOPILOT_ROOT` (runtime custom file), and companion template sibling path.

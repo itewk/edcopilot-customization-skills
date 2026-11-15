@@ -2,17 +2,14 @@
 
 import os
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
 from edcg.facts.facts import (
-    FactsDiff,
     JournalOnlyStation,
     LandableStation,
     NonLandableSite,
-    SourceAttribution,
-    StatusChange,
     SystemFacts,
     _names_match,
     compute_facts_diff,
@@ -37,33 +34,6 @@ def mock_config():
     return config
 
 
-@pytest.fixture
-def mock_raven_client():
-    """Create a mock RavenClient."""
-    mock_client = AsyncMock()
-    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-    mock_client.__aexit__ = AsyncMock(return_value=None)
-    return mock_client
-
-
-@pytest.fixture
-def mock_inara_client():
-    """Create a mock InaraClient."""
-    mock_client = AsyncMock()
-    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-    mock_client.__aexit__ = AsyncMock(return_value=None)
-    return mock_client
-
-
-@pytest.fixture
-def mock_spansh_client():
-    """Create a mock SpanshClient."""
-    mock_client = AsyncMock()
-    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-    mock_client.__aexit__ = AsyncMock(return_value=None)
-    return mock_client
-
-
 def _spansh_system(name: str, bodies: list[dict]) -> SpanshSystem:
     """Build a SpanshSystem with just the fields these tests need."""
     return SpanshSystem(
@@ -82,107 +52,6 @@ def _spansh_system(name: str, bodies: list[dict]) -> SpanshSystem:
         bodies=bodies,
         updated=datetime.now(UTC),
     )
-
-
-# ============================================================================
-# Data Structure Tests
-# ============================================================================
-
-class TestDataStructures:
-    """Tests for fact data structures."""
-
-    def test_system_facts_creation(self):
-        """Test SystemFacts dataclass creation."""
-        facts = SystemFacts(
-            system_name="Test System",
-            raven_system=RavenSystem(name="Test System", architect="Test", revision=1, bodies=[]),
-            raven_sites=[],
-            journal_data=JournalData(docked_stations=[], visited_systems=[], last_play_session=None),
-            inara_system=None,
-            spansh_system=None,
-            landable_stations=[],
-            non_landable_sites=[],
-            journal_only_stations=[],
-            conflicts=[],
-        )
-        assert facts.system_name == "Test System"
-        assert facts.raven_system.revision == 1
-        assert facts.landable_stations == []
-        assert facts.non_landable_sites == []
-        assert facts.journal_only_stations == []
-        assert facts.conflicts == []
-
-    def test_landable_station_creation(self):
-        """Test LandableStation dataclass creation."""
-        station = LandableStation(
-            name="Test Station",
-            build_type="outpost",
-            facility_class="outpost",
-            facility_name="Civilian Surface Outpost",
-            body="Body 1",
-            status="complete",
-            source="raven",
-            placement="surface",
-            is_landable=True,
-        )
-        assert station.name == "Test Station"
-        assert station.build_type == "outpost"
-        assert station.facility_class == "outpost"
-        assert station.is_landable is True
-
-    def test_non_landable_site_creation(self):
-        """Test NonLandableSite dataclass creation."""
-        site = NonLandableSite(
-            name="Test Hub",
-            build_type="hub",
-            facility_class="hub",
-            facility_name="Civilian Hub",
-            body="Body 1",
-            status="plan",
-            source="raven",
-            placement="orbital",
-            is_landable=False,
-        )
-        assert site.name == "Test Hub"
-        assert site.build_type == "hub"
-        assert site.is_landable is False
-
-    def test_journal_only_station_creation(self):
-        """Test JournalOnlyStation dataclass creation."""
-        station = JournalOnlyStation(
-            name="Journal Station",
-            system="Test System",
-            timestamp=datetime(2024, 1, 15, 10, 30, 0, tzinfo=UTC),
-            market_id=12345,
-        )
-        assert station.name == "Journal Station"
-        assert station.system == "Test System"
-        assert station.market_id == 12345
-
-    def test_source_attribution_creation(self):
-        """Test SourceAttribution dataclass creation."""
-        attr = SourceAttribution(
-            field="station_name",
-            value="Test Station",
-            sources=["raven", "journal"],
-            conflict=False,
-        )
-        assert attr.field == "station_name"
-        assert attr.value == "Test Station"
-        assert attr.sources == ["raven", "journal"]
-        assert attr.conflict is False
-
-    def test_source_attribution_with_conflict(self):
-        """Test SourceAttribution with conflict flag."""
-        attr = SourceAttribution(
-            field="system_name",
-            value="Raven Name",
-            sources=["raven"],
-            conflict=True,
-            details="Journal has 'Journal Name'",
-        )
-        assert attr.conflict is True
-        assert attr.details == "Journal has 'Journal Name'"
 
 
 # ============================================================================
@@ -1398,125 +1267,6 @@ class TestComputeFactsDiff:
         assert len(diff.journal_only_stations) == 1
         assert diff.journal_only_stations[0].name == "Journal Only"
 
-
-# ============================================================================
-# FactsDiff Formatting Tests
-# ============================================================================
-
-class TestFactsDiffFormatting:
-    """Tests for FactsDiff formatting methods."""
-
-    def create_sample_diff(self):
-        """Create a sample FactsDiff for formatting tests."""
-        diff = FactsDiff(
-            system_name="Test System",
-            old_revision=40,
-            new_revision=45,
-            raven_revision_delta=5,
-            new_landable_stations=[
-                LandableStation(name="New Station", build_type="starport", facility_class="starport", facility_name="Large Planetary Port", body="Body 2", status="build", source="raven", placement="surface", is_landable=True),
-            ],
-            lost_landable_stations=[],
-            renamed_stations=[],
-            build_type_changes=[],
-            status_changes=[
-                StatusChange(name="Progressing Station", old_status="plan", new_status="build"),
-            ],
-            new_non_landable_sites=[
-                NonLandableSite(name="New Hub", build_type="hub", facility_class="hub", facility_name="Civilian Hub", body="Body 1", status="plan", source="raven", placement="orbital", is_landable=False),
-            ],
-            lost_non_landable_sites=[],
-            journal_only_stations=[
-                JournalOnlyStation(name="Journal Station", system="Test System", timestamp=datetime.now(UTC), market_id=12345),
-            ],
-            inara_discrepancies=[],
-            spansh_discrepancies=[],
-            conflicts=[],
-        )
-        return diff
-
-    def test_format_for_llm_basic(self):
-        """Test format_for_llm produces structured output."""
-        diff = self.create_sample_diff()
-        llm_format = diff.format_for_llm()
-
-        assert isinstance(llm_format, str)
-        assert "Test System" in llm_format
-        assert "Raven revision: 40 -> 45 (+5)" in llm_format
-        assert "New landable stations (1):" in llm_format
-        assert "New Station" in llm_format
-        assert "starport" in llm_format
-        assert "Status changes (1):" in llm_format
-        assert "Progressing Station" in llm_format
-        assert "plan -> build" in llm_format
-        assert "New non-landable sites (1):" in llm_format
-        assert "New Hub" in llm_format
-        assert "Journal-only stations (1):" in llm_format
-        assert "Journal Station" in llm_format
-
-    def test_present_changes_basic(self):
-        """Test present_changes produces human-readable summary."""
-        diff = self.create_sample_diff()
-        summary = diff.present_changes()
-
-        assert isinstance(summary, str)
-        assert "Test System" in summary
-        assert "Raven revision 40 → 45 (+5)" in summary
-        assert "New Station" in summary
-        assert "Progressing Station" in summary
-        assert "New Hub" in summary
-        assert "Journal Station" in summary
-
-    def test_format_for_llm_no_changes(self):
-        """Test format_for_llm when no changes."""
-        diff = FactsDiff(
-            system_name="Test System",
-            old_revision=40,
-            new_revision=40,
-            raven_revision_delta=0,
-            new_landable_stations=[],
-            lost_landable_stations=[],
-            renamed_stations=[],
-            build_type_changes=[],
-            status_changes=[],
-            new_non_landable_sites=[],
-            lost_non_landable_sites=[],
-            journal_only_stations=[],
-            inara_discrepancies=[],
-            spansh_discrepancies=[],
-            conflicts=[],
-        )
-
-        llm_format = diff.format_for_llm()
-        assert "No changes detected" in llm_format
-
-    def test_present_changes_no_changes(self):
-        """Test present_changes when no changes."""
-        diff = FactsDiff(
-            system_name="Test System",
-            old_revision=40,
-            new_revision=40,
-            raven_revision_delta=0,
-            new_landable_stations=[],
-            lost_landable_stations=[],
-            renamed_stations=[],
-            build_type_changes=[],
-            status_changes=[],
-            new_non_landable_sites=[],
-            lost_non_landable_sites=[],
-            journal_only_stations=[],
-            inara_discrepancies=[],
-            spansh_discrepancies=[],
-            conflicts=[],
-        )
-
-        summary = diff.present_changes()
-        assert "No changes detected" in summary
-
-
-# ============================================================================
-# Edge Cases
-# ============================================================================
 
 class TestEdgeCases:
     """Edge case tests."""

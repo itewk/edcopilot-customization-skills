@@ -1,6 +1,5 @@
 """Tests for base rules loading from package data."""
 
-import pytest
 from pathlib import Path
 from edcg.rules import engine
 
@@ -340,119 +339,6 @@ class TestBuildTypesLoading:
             assert bt in installations, f"Missing installation build type: {bt}"
 
 
-class TestRavenConfigLoading:
-    """Tests for loading Raven Colonial API configuration."""
-
-    def test_get_raven_config_returns_dict(self):
-        """Test that get_raven_config returns a dictionary."""
-        config = engine.get_raven_config()
-        assert isinstance(config, dict)
-        assert len(config) > 0
-
-    def test_raven_config_has_version(self):
-        """Test that raven config has a version field."""
-        config = engine.get_raven_config()
-        assert "version" in config
-        assert isinstance(config["version"], int)
-
-    def test_raven_config_has_base_url(self):
-        """Test that raven config has base_url."""
-        config = engine.get_raven_config()
-        assert "base_url" in config
-        assert config["base_url"] == "https://ravencolonial100-awcbdvabgze4c5cq.canadacentral-01.azurewebsites.net"
-
-    def test_raven_config_has_endpoints(self):
-        """Test that raven config has endpoints."""
-        config = engine.get_raven_config()
-        assert "endpoints" in config
-        endpoints = config["endpoints"]
-        assert "system" in endpoints
-        assert "sites" in endpoints
-        assert "{system}" in endpoints["system"]
-        assert "{system}" in endpoints["sites"]
-
-
-class TestVocabAccess:
-    """Tests for vocabulary access functions."""
-
-    def test_get_vocab_returns_vocab(self):
-        """Test that get_vocab returns the vocab section."""
-        vocab = engine.get_vocab()
-        assert isinstance(vocab, dict)
-        assert "undocumented" in vocab
-        assert "documented" in vocab
-
-    def test_get_vocab_undocumented(self):
-        """Test that undocumented tokens are accessible."""
-        vocab = engine.get_vocab()
-        undoc = vocab["undocumented"]
-        assert isinstance(undoc, list)
-        assert "systemname" in undoc
-        assert "bodyName" in undoc
-        assert "bodyType" in undoc
-        assert "greeting" in undoc
-
-    def test_get_vocab_documented(self):
-        """Test that documented tokens are accessible."""
-        vocab = engine.get_vocab()
-        doc = vocab["documented"]
-        assert isinstance(doc, dict)
-        assert "Commander" in doc
-        assert "cmdrname" in doc
-        assert "myshipname" in doc
-        assert "fuelLevels" in doc
-        assert "starsystem" in doc
-        assert "stationname" in doc
-
-
-class TestKindsAccess:
-    """Tests for tag kinds access functions."""
-
-    def test_get_kinds_returns_kinds(self):
-        """Test that get_kinds returns the kinds section."""
-        kinds = engine.get_kinds()
-        assert isinstance(kinds, dict)
-        expected = [
-            "SystemGreeting", "SystemBroadcast", "StationGreeting",
-            "StationChatter", "StationFact", "ConfirmedCommander",
-            "CoPilotStarting", "RandomShipName",
-        ]
-        for k in expected:
-            assert k in kinds
-            assert "parts" in kinds[k]
-            assert isinstance(kinds[k]["parts"], list)
-
-    def test_kinds_spoken_flag(self):
-        """Test that spoken kinds have spoken=true."""
-        kinds = engine.get_kinds()
-        spoken_kinds = ["SystemGreeting", "SystemBroadcast", "StationGreeting", "StationChatter"]
-        for k in spoken_kinds:
-            assert kinds[k].get("spoken") is True, f"{k} should be spoken"
-        # StationFact and others should not have spoken or be False
-        assert kinds["StationFact"].get("spoken") is not True
-        assert kinds["ConfirmedCommander"].get("spoken") is not True
-
-
-class TestFiltersAccess:
-    """Tests for filter definitions access."""
-
-    def test_get_filters_returns_filters(self):
-        """Test that get_filters returns the filter definitions."""
-        filters = engine.get_filters()
-        assert isinstance(filters, dict)
-        expected = [
-            "allbusiness", "vegan", "profanity", "flirt", "innuendo",
-            "alcohol", "toughlove", "dislikesmining", "notranslate",
-            "homesystem", "nothomesystem", "CMDRisMale", "CMDRisFemale",
-            "AIisMale", "AIisFemale", "crime_neutral", "crime_dislike",
-            "crime_like", "XenoStance_Anti", "XenoStance_Peace", "XenoStance_Pro",
-        ]
-        for f in expected:
-            assert f in filters
-            assert isinstance(filters[f], str)
-            assert len(filters[f]) > 0
-
-
 class TestBuildTypeUtilities:
     """Tests for build type utility functions."""
 
@@ -493,6 +379,30 @@ class TestBuildTypeUtilities:
         assert engine.is_landable_build_type("alastor") is False  # installation
         # Unknown type
         assert engine.is_landable_build_type("unknown_type") is False
+
+    def test_landability_reads_not_landable_classes_from_base_toml(self, monkeypatch):
+        """The landable predicate must follow the rule data, not a code constant."""
+        base = engine.get_base_rules()
+        rules = base["rules"]
+        patched = {
+            **base,
+            "rules": {
+                **rules,
+                "content": {
+                    **rules["content"],
+                    "station_landable": {
+                        **rules["content"]["station_landable"],
+                        # Starports become the non-landable class for this run.
+                        "not_landable_classes": ["starport"],
+                    },
+                },
+            },
+        }
+        monkeypatch.setattr(engine, "get_base_rules", lambda: patched)
+
+        assert engine.not_landable_classes() == ("starport",)
+        assert engine.is_landable_build_type("aphrodite") is False  # starport
+        assert engine.is_landable_build_type("ananke") is True  # outpost
 
     def test_get_placement_outpost_variants(self):
         """Outposts exist in both orbital and surface variants."""
@@ -579,109 +489,6 @@ class TestBuildTypeUtilities:
         assert engine.get_facility_name("aegle") == "Civilian Hub"
         assert engine.get_facility_name("alastor") == "Military Installation"
         assert engine.get_facility_name("unknown") == "unknown"
-
-
-class TestRulesLoadingFromFiles:
-    """Tests for loading rules from external files."""
-
-    def test_load_system_rules(self, tmp_path):
-        """Test loading a system rules file."""
-        rules_file = tmp_path / "test.rules.toml"
-        rules_file.write_text("""
-[system]
-names = ["Test System"]
-dossier = "test.md"
-voices = ["Voice1", "Voice2"]
-""")
-        loaded = engine.load_system_rules(rules_file)
-        assert "system" in loaded
-        assert loaded["system"]["names"] == ["Test System"]
-        assert loaded["system"]["dossier"] == "test.md"
-        assert loaded["system"]["voices"] == ["Voice1", "Voice2"]
-
-    def test_load_house_rules(self, tmp_path):
-        """Test loading house rules file."""
-        rules_file = tmp_path / "all.rules.toml"
-        rules_file.write_text("""
-[rules.filters.banned]
-impl = "rule_filters_banned"
-severity = "error"
-tokens = ["profanity"]
-""")
-        loaded = engine.load_house_rules(rules_file)
-        assert "rules" in loaded
-        assert "filters" in loaded["rules"]
-        assert "banned" in loaded["rules"]["filters"]
-        assert loaded["rules"]["filters"]["banned"]["impl"] == "rule_filters_banned"
-
-class TestMergeRules:
-    """Tests for merging base, house, and system rules."""
-
-    def test_merge_rules_basic(self):
-        """Test basic merge functionality."""
-        base = {
-            "rules": {
-                "test_rule": {"impl": "rule_test", "severity": "error", "value": 1}
-            }
-        }
-        house = {
-            "rules": {
-                "test_rule": {"value": 2}
-            }
-        }
-        system = {
-            "rules": {
-                "test_rule": {"value": 3}
-            }
-        }
-        merged = engine.merge_rules(base, house, system)
-        assert merged["rules"]["test_rule"]["value"] == 3
-        assert merged["rules"]["test_rule"]["impl"] == "rule_test"
-        assert merged["rules"]["test_rule"]["severity"] == "error"
-
-    def test_merge_rules_house_overrides_base(self):
-        """Test that house rules override base rules."""
-        base = {"rules": {"rule1": {"severity": "error", "threshold": 10}}}
-        house = {"rules": {"rule1": {"threshold": 20}}}
-        system = {}
-        merged = engine.merge_rules(base, house, system)
-        assert merged["rules"]["rule1"]["severity"] == "error"
-        assert merged["rules"]["rule1"]["threshold"] == 20
-
-    def test_merge_rules_system_overrides_house(self):
-        """Test that system rules override house rules."""
-        base = {"rules": {"rule1": {"threshold": 10}}}
-        house = {"rules": {"rule1": {"threshold": 20}}}
-        system = {"rules": {"rule1": {"threshold": 30}}}
-        merged = engine.merge_rules(base, house, system)
-        assert merged["rules"]["rule1"]["threshold"] == 30
-
-    def test_merge_rules_deep_merge(self):
-        """Test deep merge of nested dictionaries."""
-        base = {"rules": {"category": {"rule1": {"a": 1, "b": 2}}}}
-        house = {"rules": {"category": {"rule1": {"b": 20, "c": 30}}}}
-        system = {}
-        merged = engine.merge_rules(base, house, system)
-        assert merged["rules"]["category"]["rule1"]["a"] == 1
-        assert merged["rules"]["category"]["rule1"]["b"] == 20
-        assert merged["rules"]["category"]["rule1"]["c"] == 30
-
-    def test_merge_rules_empty_house_system(self):
-        """Test merge with empty house and system rules."""
-        base = {"rules": {"rule1": {"value": 1}}}
-        house = {}
-        system = {}
-        merged = engine.merge_rules(base, house, system)
-        assert merged["rules"]["rule1"]["value"] == 1
-
-    def test_merge_rules_no_rules_in_house_system(self):
-        """Test merge when house/system have no rules key."""
-        base = {"rules": {"rule1": {"value": 1}}}
-        house = {"other": "data"}
-        system = {"other": "data2"}
-        merged = engine.merge_rules(base, house, system)
-        assert merged["rules"]["rule1"]["value"] == 1
-        assert "other" not in merged  # Only rules are merged
 
 
 class TestTemplateLoading:
