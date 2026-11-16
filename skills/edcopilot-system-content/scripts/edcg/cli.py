@@ -44,6 +44,8 @@ from edcg.repo.brief import build_update_scan, system_names, writing_brief_data
 from edcg.repo.dossier import save_definition
 from edcg.repo.gitrepo import GitRepo
 from edcg.repo.logs import check_logs, scope_failures
+from edcg.repo.sequencing import ensure_definition, tag_systems
+from edcg.repo.status import build_status, build_unreadable_status
 from edcg.rules.validation import validate_content, validate_definition
 
 _MAX_STATION_BODIES = 20
@@ -79,7 +81,21 @@ def _json_default(value: Any) -> Any:
     return str(value)
 
 
+def _emit_next_hint(message: str) -> None:
+    """Print the workflow's next step to stderr, in doctor's prose form.
+
+    The stderr prose precedent is markdb's ``warning:`` block and the
+    ``UsageError`` handler in ``main``: advice and diagnosis never share a
+    channel with the data answer. Doctor writes its ``fix:`` hints on stdout;
+    these follow doctor's terse label-plus-sentence form, but on stderr, so a
+    caller parsing stdout still sees a byte-identical payload while a caller
+    reading the terminal is told which reference file carries the flow next.
+    """
+    print(f"next: {message}", file=sys.stderr)
+
+
 def _emit(payload: Any) -> None:
+    """Print JSON to stdout."""
     print(json.dumps(payload, indent=2, ensure_ascii=False, default=_json_default))
 
 
@@ -92,14 +108,150 @@ def _payload() -> dict:
     """Read one JSON object from stdin."""
     text = sys.stdin.read()
     if not text.strip():
-        raise UsageError("expected a JSON payload on stdin")
+        raise UsageError(
+            "error: expected a JSON payload on stdin\n"
+            "fix: pipe a JSON object via stdin (e.g., cat payload.json | edcg ...); "
+            "system_name still comes from stdin when using --*-file"
+        )
     try:
         data = json.loads(text)
     except json.JSONDecodeError as exc:
-        raise UsageError(f"invalid JSON payload: {exc}") from exc
+        raise UsageError(
+            f"error: invalid JSON payload: {exc}\n"
+            "fix: ensure your JSON is valid and well-formed"
+        ) from exc
     if not isinstance(data, dict):
-        raise UsageError("JSON payload must be an object")
+        raise UsageError(
+            "error: JSON payload must be an object\n"
+            "fix: the payload should be a JSON dictionary (object)"
+        )
     return data
+
+
+def _require_fields(data: dict, spec: dict[str, type | tuple[type, bool]]) -> None:
+    errors: list[str] = []
+    for key, requirement in spec.items():
+        if isinstance(requirement, tuple):
+            expected_type, required = requirement
+        else:
+            expected_type, required = requirement, True
+
+        if key not in data or data[key] is None:
+            if required:
+                errors.append(f"error: payload is missing required field {key!r}\nfix: include {key!r} — see this command's --help example")
+        elif not isinstance(data[key], expected_type):
+            actual_type = type(data[key]).__name__
+            errors.append(f"error: payload field {key!r} must be a {expected_type.__name__}, got {actual_type}\nfix: pass {key!r} as a {expected_type.__name__}")
+    if errors:
+        raise UsageError("\n".join(errors))
+
+
+# The payload each stdin command documents in its epilog and accepts at runtime.
+# One table so the reader, the help example and the doc test cannot drift apart.
+PAYLOAD_SPECS: dict[str, dict[str, type | tuple[type, bool]]] = {
+    "validate-definition": {
+        "dossier": str,
+        "rules": str,
+        "system_name": str,
+        "all_rules": (str, False),
+    },
+    "save-definition": {
+        "system_name": str,
+        "dossier_md": str,
+        "rules_toml": str,
+        "commit_co_author": (str, False),
+    },
+    "validate-content": {"content": str, "system_name": str},
+    "write-content": {
+        "system_name": str,
+        "content_block": (str, False),
+        "model": (str, False),
+        "commit_co_author": (str, False),
+    },
+    "rewrite-tag": {
+        "system_name": str,
+        "tag": str,
+        "remove": (list, False),
+        "replace": (dict, False),
+        "add": (list, False),
+    },
+}
+
+# The definition gate's override, documented identically on every gated command
+# (B6). One string so no command's help can drift from its siblings'.
+ALLOW_NO_DEFINITION_HELP = (
+    "Pass when the human has chosen to skip the definition prerequisite"
+)
+
+
+def _resolve_input_path(raw: str) -> Path:
+    """Resolve a ``--*-file`` value: absolute as given, else from the content root."""
+    path = Path(raw)
+    if path.is_absolute():
+        return path
+    return get_config().content_definitions_root / path
+
+
+def _read_utf8(path: Path, field_name: str) -> str:
+    """Read UTF-8 text for ``field_name``, or raise ``UsageError``.
+
+    Decoded as ``utf-8-sig``: byte-identical to ``utf-8`` for a BOM-less file,
+    and a leading BOM (a Windows editor's signature) is stripped instead of
+    arriving as a stray ``U+FEFF`` that corrupts the first line of a dossier or
+    rules file into misleading findings.
+
+    A missing, unreadable or non-UTF-8 file is a usage fault: the caller meant
+    to hand over text and did not, so the hint names the field, the path and
+    the encoding that was expected.
+    """
+    try:
+        raw = path.read_bytes()
+    except OSError as exc:
+        raise UsageError(
+            f"error: could not read {field_name!r} from {path}: {exc.strerror or exc}\n"
+            "fix: check that the file exists at that path and is readable"
+        ) from exc
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise UsageError(
+            f"error: {field_name!r} file is not valid UTF-8: {path} (byte {exc.start})\n"
+            f"fix: re-save the file as UTF-8, or pass {field_name!r} as a JSON "
+            "string on stdin"
+        ) from exc
+
+
+def _load_payload_files(
+    data: dict, args: argparse.Namespace, flags: list[tuple[str, str]]
+) -> None:
+    """Fill payload fields from ``--<field>-file`` flags before validation.
+
+    A field may arrive from stdin or from its file flag, never from both: no
+    rule picks a winner, so the pair is a usage error. ``null`` does not count
+    as supplied (the payload reader treats it as absent everywhere else), so a
+    null field is simply overwritten by its file. Faults are collected so one
+    call reports every bad file instead of only the first.
+    """
+    errors: list[str] = []
+    for flag_attr, json_key in flags:
+        raw = getattr(args, flag_attr)
+        if raw is None:
+            continue
+        option = "--" + flag_attr.replace("_", "-")
+        if data.get(json_key) is not None:
+            errors.append(
+                f"error: payload field {json_key!r} was given twice: in the JSON "
+                f"payload and via {option}\n"
+                f"fix: supply {json_key!r} either in the payload or as a file, "
+                "not both"
+            )
+            continue
+        try:
+            data[json_key] = _read_utf8(_resolve_input_path(raw), json_key)
+        except UsageError as exc:
+            errors.append(str(exc))
+    if errors:
+        raise UsageError("\n".join(errors))
 
 
 def _required(data: dict, key: str) -> Any:
@@ -355,6 +507,11 @@ def command_init(args: argparse.Namespace) -> int:
             "git": git_info,
         }
     )
+    _emit_next_hint(
+        "adopt the house rules (SKILL.md Setup step 3) - copy "
+        "assets/all.rules.toml.example to systems/all.rules.toml and review each "
+        "section with the user, then gather facts for the system"
+    )
     return 0
 
 
@@ -452,11 +609,25 @@ def command_gather_facts(args: argparse.Namespace) -> int:
     config = get_config()
     facts = asyncio.run(gather_facts(args.system, config))
     _emit(_facts_dict(facts))
+    if facts.raven_system:
+        _emit_next_hint(
+            "interview with these Raven facts - read "
+            "references/new-system-interview.md Phase 1 (high-level concept); "
+            "do not re-ask what Raven answered"
+        )
+    else:
+        _emit_next_hint(
+            "no Raven entry - start the interview from the user's description; "
+            "read references/new-system-interview.md Phase 1 (high-level concept)"
+        )
     return 0
 
 
 def command_writing_brief_data(args: argparse.Namespace) -> int:
     config = get_config()
+    ensure_definition(
+        config, args.system, allow_missing=args.allow_no_definition
+    )
     _emit(writing_brief_data(config, args.system))
     return 0
 
@@ -472,6 +643,22 @@ def command_audit(args: argparse.Namespace) -> int:
     facts = asyncio.run(gather_facts(args.system, config))
     report = build_audit_report(facts, config)
     _emit(asdict(report))
+    # A definition is the dossier AND rules pair: the shared predicate in layout
+    # that the content commands' gate and status use. save-definition's is_new
+    # still checks .exists() on the same pair (deferred follow-up), so the two
+    # differ only where a directory sits at one of the paths. A half-written
+    # pair (one file present) gets the new-system pointer, and save-definition
+    # reports a scaffold for it too.
+    if layout.has_definition(config, facts.system_name):
+        _emit_next_hint(
+            "this system has a definition - read references/update-interview.md "
+            "and run the seven phases"
+        )
+    else:
+        _emit_next_hint(
+            "this system has no definition - read "
+            "references/new-system-interview.md and run the six phases"
+        )
     return 0 if report.passed else 1
 
 
@@ -480,15 +667,22 @@ def command_audit(args: argparse.Namespace) -> int:
 # ---------------------------------------------------------------------------
 
 
-
-
-
 def command_validate_definition(args: argparse.Namespace) -> int:
     data = _payload()
+    _load_payload_files(
+        data,
+        args,
+        [
+            ("dossier_file", "dossier"),
+            ("rules_file", "rules"),
+            ("all_rules_file", "all_rules"),
+        ],
+    )
+    _require_fields(data, PAYLOAD_SPECS["validate-definition"])
     result = validate_definition(
-        dossier=_required(data, "dossier"),
-        rules=_required(data, "rules"),
-        system_name=_required(data, "system_name"),
+        dossier=data["dossier"],
+        rules=data["rules"],
+        system_name=data["system_name"],
         all_rules=data.get("all_rules"),
     )
     _emit(_validation_payload(result))
@@ -497,10 +691,16 @@ def command_validate_definition(args: argparse.Namespace) -> int:
 
 def command_save_definition(args: argparse.Namespace) -> int:
     data = _payload()
+    _load_payload_files(
+        data,
+        args,
+        [("dossier_file", "dossier_md"), ("rules_file", "rules_toml")],
+    )
+    _require_fields(data, PAYLOAD_SPECS["save-definition"])
     result = save_definition(
-        system_name=_required(data, "system_name"),
-        dossier_md=_required(data, "dossier_md"),
-        rules_toml=_required(data, "rules_toml"),
+        system_name=data["system_name"],
+        dossier_md=data["dossier_md"],
+        rules_toml=data["rules_toml"],
         commit_co_author=data.get("commit_co_author"),
     )
     _emit(
@@ -514,9 +714,17 @@ def command_save_definition(args: argparse.Namespace) -> int:
 
 def command_validate_content(args: argparse.Namespace) -> int:
     data = _payload()
+    _require_fields(data, PAYLOAD_SPECS["validate-content"])
+    # After payload validation, before the rules run: a refused command must
+    # not report a verdict on work the repository does not define yet.
+    ensure_definition(
+        get_config(),
+        data["system_name"],
+        allow_missing=args.allow_no_definition,
+    )
     result = validate_content(
-        content=_required(data, "content"),
-        system_name=_required(data, "system_name"),
+        content=data["content"],
+        system_name=data["system_name"],
     )
     _emit(_validation_payload(result))
     return 0 if result.passed else 1
@@ -524,8 +732,14 @@ def command_validate_content(args: argparse.Namespace) -> int:
 
 def command_write_content(args: argparse.Namespace) -> int:
     data = _payload()
+    _require_fields(data, PAYLOAD_SPECS["write-content"])
+    ensure_definition(
+        get_config(),
+        data["system_name"],
+        allow_missing=args.allow_no_definition,
+    )
     result = write_content(
-        system_name=_required(data, "system_name"),
+        system_name=data["system_name"],
         content_block=data.get("content_block", ""),
         model=data.get("model"),
         commit_co_author=data.get("commit_co_author"),
@@ -541,9 +755,15 @@ def command_get_content(args: argparse.Namespace) -> int:
 
 def command_rewrite_tag(args: argparse.Namespace) -> int:
     data = _payload()
+    _require_fields(data, PAYLOAD_SPECS["rewrite-tag"])
+    ensure_definition(
+        get_config(),
+        data["system_name"],
+        allow_missing=args.allow_no_definition,
+    )
     result = rewrite_tag(
-        system_name=_required(data, "system_name"),
-        tag=_required(data, "tag"),
+        system_name=data["system_name"],
+        tag=data["tag"],
         remove=data.get("remove"),
         replace=data.get("replace"),
         add=data.get("add"),
@@ -593,12 +813,45 @@ def command_markdb(args: argparse.Namespace) -> int:
             f"(EDCoPilot root: {resolved.path})"
         )
 
+    # The definition gate follows the custom-file probe: a call with no file to
+    # mark cannot run, and naming the file is the more immediate diagnosis.
+    # markdb carries no system field, so every system its tags name must be
+    # defined; a kind that declares no system part is exempt (D6).
+    config = get_config()
+    for system in tag_systems(tags):
+        ensure_definition(
+            config, system, allow_missing=args.allow_no_definition
+        )
+
     if args.markdb_command == "add":
         result = markdb_add(tags, commit_co_author=co_author)
     else:
         result = markdb_remove(tags, commit_co_author=co_author)
     _warn_unmatched_tags(tags, result["modified_tags"])
     _emit(result)
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# status
+# ---------------------------------------------------------------------------
+
+
+def command_status(args: argparse.Namespace) -> int:
+    """Print the workflow checklist; exit 0 for every repository state (D9).
+
+    The report is prose on stdout, so a caller reads it as an answer rather than
+    a payload. An unreadable configuration is reported as the repository's state
+    instead of a failed check: the caller asked where things stand, and exit 1
+    would read as a stop signal exactly where the human may want to push on.
+    Usage errors keep argparse's exit 2.
+    """
+    try:
+        config = get_config()
+        block = build_status(config, args.system)
+    except ConfigError as exc:
+        block = build_unreadable_status(str(exc))
+    print(block)
     return 0
 
 
@@ -758,6 +1011,7 @@ def build_parser() -> argparse.ArgumentParser:
         epilog="""Exit codes: 0 success, 1 check failure, 2 usage error.
 
 Major command groups:
+resume: status
 setup: doctor/init
 authoring: gather-facts/validate-definition/save-definition/writing-brief-data/validate-content/write-content/get-content/update-scan/rewrite-tag
 markers: markdb/check-logs
@@ -794,15 +1048,55 @@ review: audit/branch
     gather_parser.add_argument("--system", required=True, help="System name")
     gather_parser.set_defaults(func=command_gather_facts)
 
-    definition_parser = subparsers.add_parser("validate-definition",
-        help="Validate a dossier and rules pair (JSON on stdin)",
+    definition_parser = subparsers.add_parser(
+        "validate-definition",
+        help=(
+            "Validate a dossier and rules pair (JSON on stdin, or "
+            "--dossier-file/--rules-file[/--all-rules-file] file flags)"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""Example, every field as JSON on stdin:
+  python edcg.py validate-definition < definition.json
+
+Where definition.json is:
+{
+  "system_name": "Test System",
+  "dossier": "# Test System - system dossier\\n...",
+  "rules": "[system]\\nnames = [\\"Test System\\"]\\n",
+  "all_rules": "[rules.content.station_landable]\\nseverity = \\"error\\"\\n"
+}
+
+Or keep the three large fields in files and pass only the rest on stdin:
+  python edcg.py validate-definition --dossier-file dossier.md --rules-file rules.toml --all-rules-file all_rules.toml < system_name.json
+
+system_name.json is {"system_name": "Test System"}. Relative paths resolve
+from the content root; absolute paths are accepted as given. A field must come
+from the payload or from its file flag, never both.""",
+    )
+    definition_parser.add_argument(
+        "--dossier-file",
+        metavar="PATH",
+        help="Read the dossier text from PATH instead of the 'dossier' field",
+    )
+    definition_parser.add_argument(
+        "--rules-file",
+        metavar="PATH",
+        help="Read the rules TOML from PATH instead of the 'rules' field",
+    )
+    definition_parser.add_argument(
+        "--all-rules-file",
+        metavar="PATH",
+        help="Read the all-rules TOML from PATH instead of the 'all_rules' field",
     )
     definition_parser.set_defaults(func=command_validate_definition)
     save_parser = subparsers.add_parser(
         "save-definition",
-        help="Save a dossier and rules pair (JSON on stdin)",
+        help=(
+            "Save a dossier and rules pair (JSON on stdin, or "
+            "--dossier-file/--rules-file file flags)"
+        ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="""Example:
+        epilog="""Example, every field as JSON on stdin:
   python edcg.py save-definition < definition.json
 
 Where definition.json is:
@@ -811,18 +1105,60 @@ Where definition.json is:
   "dossier_md": "# Test System - system dossier\\n...",
   "rules_toml": "[system]\\nnames = [\\"Test System\\"]\\n",
   "commit_co_author": "<harness> (<models>) <email>"
-}""",
+}
+
+Or keep the two large fields in files and pass only the rest on stdin:
+  python edcg.py save-definition --dossier-file dossier.md --rules-file rules.toml < system_name.json
+
+system_name.json is {"system_name": "Test System"}. Relative paths resolve
+from the content root; absolute paths are accepted as given. A field must come
+from the payload or from its file flag, never both.""",
+    )
+    save_parser.add_argument(
+        "--dossier-file",
+        metavar="PATH",
+        help="Read the dossier markdown from PATH instead of the 'dossier_md' field",
+    )
+    save_parser.add_argument(
+        "--rules-file",
+        metavar="PATH",
+        help="Read the rules TOML from PATH instead of the 'rules_toml' field",
     )
     save_parser.set_defaults(func=command_save_definition)
 
     brief_parser = subparsers.add_parser(
-        "writing-brief-data", help="Computed writing-brief data as JSON"
+        "writing-brief-data",
+        help="Computed writing-brief data as JSON",
+        description=(
+            "The brief is computed from the dossier and rules pair, so "
+            "--allow-no-definition cannot substitute for a definition: the "
+            "flag only lifts the gate and records the human's skip."
+        ),
     )
     brief_parser.add_argument("--system", required=True, help="System name")
+    brief_parser.add_argument(
+        "--allow-no-definition",
+        action="store_true",
+        help=ALLOW_NO_DEFINITION_HELP,
+    )
     brief_parser.set_defaults(func=command_writing_brief_data)
 
     content_validate_parser = subparsers.add_parser(
-        "validate-content", help="Validate a content block (JSON on stdin)"
+        "validate-content", help="Validate a content block (JSON on stdin)",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""Example:
+  python edcg.py validate-content < content.json
+
+Where content.json is:
+{
+  "system_name": "Test System",
+  "content": "Hello world."
+}""",
+    )
+    content_validate_parser.add_argument(
+        "--allow-no-definition",
+        action="store_true",
+        help=ALLOW_NO_DEFINITION_HELP,
     )
     content_validate_parser.set_defaults(func=command_validate_content)
     write_parser = subparsers.add_parser(
@@ -837,6 +1173,11 @@ Where content.json is:
   "system_name": "Test System",
   "commit_co_author": "<harness> (<models>) <email>"
 }""",
+    )
+    write_parser.add_argument(
+        "--allow-no-definition",
+        action="store_true",
+        help=ALLOW_NO_DEFINITION_HELP,
     )
     write_parser.set_defaults(func=command_write_content)
 
@@ -864,6 +1205,11 @@ Where payload.json is:
     "Hello world.": "Hi there!"
   }
 }""",
+    )
+    rewrite_parser.add_argument(
+        "--allow-no-definition",
+        action="store_true",
+        help=ALLOW_NO_DEFINITION_HELP,
     )
     rewrite_parser.set_defaults(func=command_rewrite_tag)
 
@@ -905,6 +1251,11 @@ Or pass the tags as JSON on stdin:
             default=[],
             help="Exact tag line (repeatable; otherwise JSON on stdin)",
         )
+        action_parser.add_argument(
+            "--allow-no-definition",
+            action="store_true",
+            help=ALLOW_NO_DEFINITION_HELP,
+        )
         action_parser.set_defaults(func=command_markdb)
 
     logs_parser = subparsers.add_parser(
@@ -928,6 +1279,28 @@ If --since is not provided, it defaults to the mtime of the custom file.
     audit_parser.add_argument("--system", required=True, help="System name")
     audit_parser.set_defaults(func=command_audit)
 
+    status_parser = subparsers.add_parser(
+        "status",
+        help="Print the workflow checklist derived from the repository",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""Example:
+  python edcg.py status
+  python edcg.py status --system "Test System"
+
+Without --system, status prints the repository-wide lines and one state line per
+system. With --system, it prints that system's full checklist.
+
+Every line is derived from the repository and files - the config file, systems/,
+the custom file and its UPDATEDB markers, and git history - so conversation-only
+steps (the interview) are worded as invisible rather than inferred. status exits
+0 for every state: a report is not a failed check.
+""",
+    )
+    status_parser.add_argument(
+        "--system", help="Print the full checklist for this system"
+    )
+    status_parser.set_defaults(func=command_status)
+
     branch_parser = subparsers.add_parser(
         "branch", help="Two-repository branch orchestration"
     )
@@ -942,8 +1315,10 @@ If --since is not provided, it defaults to the mtime of the custom file.
     )
     start_parser.add_argument("description", nargs="?", help="Branch description")
     start_parser.set_defaults(func=command_branch_start)
-    status_parser = branch_subparsers.add_parser("status", help="Show branch status")
-    status_parser.set_defaults(func=command_branch_status)
+    branch_status_parser = branch_subparsers.add_parser(
+        "status", help="Show branch status"
+    )
+    branch_status_parser.set_defaults(func=command_branch_status)
     review_parser = branch_subparsers.add_parser("review", help="Review branch changes")
     review_parser.set_defaults(func=command_branch_review)
     finalize_parser = branch_subparsers.add_parser(

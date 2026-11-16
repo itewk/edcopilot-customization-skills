@@ -87,6 +87,20 @@ class TestGitRepoOperations:
         assert "new_file.txt" in status["untracked"]
         assert status["clean"] is False
 
+    def test_is_untracked_separates_untracked_from_tracked_paths(self, repo):
+        """is_untracked() is True only for existing, unignored, untracked paths."""
+        untracked = repo.path / "new_file.txt"
+        untracked.write_text("content")
+        tracked = repo.path / "tracked.txt"
+        tracked.write_text("content")
+        repo.add("tracked.txt")
+        repo.commit("Track one file")
+
+        assert repo.is_untracked(untracked) is True
+        assert repo.is_untracked("new_file.txt") is True
+        assert repo.is_untracked(tracked) is False
+        assert repo.is_untracked(repo.path.parent / "outside.txt") is False
+
     def test_status_with_staged_changes(self, repo):
         """Test status() detects staged changes."""
         test_file = repo.path / "staged.txt"
@@ -192,6 +206,14 @@ class TestGitRepoNonRepoHandling:
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
             non_repo.add_all()
+            assert len(w) == 1
+            assert "not a git repository" in str(w[0].message).lower()
+
+    def test_is_untracked_on_non_repo_returns_false(self, non_repo):
+        """Test is_untracked() on non-repo is False with warning."""
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always")
+            assert non_repo.is_untracked("anything.txt") is False
             assert len(w) == 1
             assert "not a git repository" in str(w[0].message).lower()
 
@@ -642,6 +664,88 @@ class TestGitRepoBranchDeletion:
             with warnings.catch_warnings(record=True):
                 warnings.simplefilter("always")
                 assert repo.delete_branch("feature") is False
+        finally:
+            repo.close()
+
+
+class TestGitRepoCommitFiles:
+    def test_commit_files_reports_a_non_ascii_path_unquoted(self, committed_repo):
+        """Git's default core.quotepath would report a quoted octal escape."""
+        name = "systems/火星站.md"
+        (committed_repo.path / "systems").mkdir()
+        (committed_repo.path / name).write_text("body\n", encoding="utf-8")
+        committed_repo.add_all()
+        committed_repo.commit("non-ascii path")
+
+        assert committed_repo.commit_files() == [name]
+
+    def test_commit_files_lists_only_what_the_commit_changed(self, committed_repo):
+        (committed_repo.path / "note.txt").write_text("note\n", encoding="utf-8")
+        committed_repo.add_all()
+        committed_repo.commit("note")
+
+        assert committed_repo.commit_files() == ["note.txt"]
+
+
+class TestGitRepoLogPaths:
+    """``log_paths`` answers which commits touched the named exact paths."""
+
+    def test_log_paths_lists_the_commits_that_touched_the_paths(self, committed_repo):
+        systems = committed_repo.path / "systems"
+        systems.mkdir()
+        (systems / "test-system.md").write_text("dossier\n", encoding="utf-8")
+        committed_repo.add_all()
+        committed_repo.commit("definition")
+        definition = _git(committed_repo.path, "rev-parse", "HEAD").strip()
+        (committed_repo.path / "note.txt").write_text("note\n", encoding="utf-8")
+        committed_repo.add_all()
+        committed_repo.commit("note")
+
+        assert committed_repo.log_paths("systems/test-system.md") == [definition]
+        # Both halves of the pair are one query.
+        assert committed_repo.log_paths(
+            "systems/test-system.md", "systems/test-system.rules.toml"
+        ) == [definition]
+
+    def test_log_paths_never_matches_a_sibling_slug(self, committed_repo):
+        """An exact path is exact: ``sol`` must not ride on ``sol-prime``."""
+        systems = committed_repo.path / "systems"
+        systems.mkdir()
+        (systems / "sol-prime.md").write_text("dossier\n", encoding="utf-8")
+        committed_repo.add_all()
+        committed_repo.commit("the sibling's commit")
+
+        assert (
+            committed_repo.log_paths("systems/sol.md", "systems/sol.rules.toml")
+            == []
+        )
+
+    def test_log_paths_treats_a_pathspec_metacharacter_literally(self, committed_repo):
+        """The ``:(literal)`` magic keeps a glob in a slug from matching others."""
+        systems = committed_repo.path / "systems"
+        systems.mkdir()
+        (systems / "sol.md").write_text("dossier\n", encoding="utf-8")
+        committed_repo.add_all()
+        committed_repo.commit("sol")
+
+        assert committed_repo.log_paths("systems/sol*.md") == []
+
+    def test_log_paths_is_empty_when_no_commit_touched_the_paths(self, committed_repo):
+        assert (
+            committed_repo.log_paths(
+                "systems/never-written.md", "systems/never-written.rules.toml"
+            )
+            == []
+        )
+
+    def test_log_paths_on_non_repo_is_empty(self, tmp_path):
+        plain = tmp_path / "plain"
+        plain.mkdir()
+        repo = GitRepo(plain)
+        try:
+            with warnings.catch_warnings(record=True):
+                warnings.simplefilter("always")
+                assert repo.log_paths("systems/x.md") == []
         finally:
             repo.close()
 

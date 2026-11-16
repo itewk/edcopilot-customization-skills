@@ -4,7 +4,7 @@ description: Author and update EDCoPilot speech extensions for colonisation syst
 license: GPL-3.0
 compatibility: Requires Windows (EDCoPilot), Python 3.14+, the httpx and GitPython packages, and git
 metadata:
-  version: "1.0.0"
+  version: "1.0.0-alpha.3"
 ---
 
 # EDCoPilot System Content
@@ -34,7 +34,7 @@ subject.
 | [`references/new-system-interview.md`](references/new-system-interview.md) | A system with no definition yet: the six-phase interview |
 | [`references/update-interview.md`](references/update-interview.md) | A system that already has a definition: the seven-phase update |
 | [`references/writing-brief.md`](references/writing-brief.md) | Before writing content: exact tag lines, section sizes, voices, tokens and filters |
-| [`references/rules.md`](references/rules.md) | Rule layers, precedence and bound semantics — before changing a rule |
+| [`references/rules.md`](references/rules.md) | Rule layers, precedence and bound semantics — before changing a rule, and when authoring a system's rules file |
 
 1. **Check the environment.** Run `python <skill-dir>/scripts/edcg.py doctor`.
    It prints one `OK` or `FAIL` line per check (Python version, `httpx`,
@@ -92,14 +92,14 @@ a step calls for a restart.
 
 Run every command from the content root as `python <skill-dir>/scripts/edcg.py <subcommand>`. The top-level `--help` lists every command and the exit codes (0 success, 1 check failure, 2 usage error); each stateful command's `--help` carries a worked example of its payload.
 
-1. **Resume.** Run `edcg.py audit --system <name>` (or `edcg.py update-scan` when facts may have moved). Read the repository state: `systems/`, the custom file, `UPDATEDB` markers, git log.
+1. **Resume.** Run `edcg.py status` for the checklist derived from the repository, then `edcg.py audit --system <name>` (or `edcg.py update-scan` when facts may have moved). Read the repository state: `systems/`, the custom file, `UPDATEDB` markers, git log.
 2. **Gather facts.** New: `edcg.py gather-facts --system <name>`. When Raven
    has no entry, skip gathering and start the interview from the user's
    description. Update: `edcg.py update-scan` and read this system's delta
    entry.
-3. **Interview.** New: the six phases in [`references/new-system-interview.md`](references/new-system-interview.md). Update: the seven phases in [`references/update-interview.md`](references/update-interview.md). One phase at a time; wait for answers.
-4. **Validate the definition.** `edcg.py validate-definition` (JSON stdin: dossier, rules, and the house rules when present). Fix every `error` and repeat until `passed` is true. Warnings are understood, not ignored.
-5. **Save the definition.** `edcg.py save-definition` (JSON stdin, including `commit_co_author`). Verify the returned commit hash with `git log -1 --oneline`.
+3. **Interview.** New: the six phases in [`references/new-system-interview.md`](references/new-system-interview.md). Update: the seven phases in [`references/update-interview.md`](references/update-interview.md). One phase at a time; wait for answers. Read the interview reference before asking the first interview question; its phases and its validation checklist are the workflow.
+4. **Validate the definition.** `edcg.py validate-definition` (JSON stdin: `system_name`, `dossier`, `rules`, and `all_rules` when present; or pass `--dossier-file` / `--rules-file` / `--all-rules-file` instead of embedding the documents — see the command's `--help` example). Fix every `error` and repeat until `passed` is true. Warnings are understood, not ignored.
+5. **Save the definition.** `edcg.py save-definition` (JSON stdin: `system_name`, `dossier_md`, `rules_toml`, `commit_co_author`; or `--dossier-file` / `--rules-file` — note the field names differ from validate-definition's). Verify the returned commit hash with `git log -1 --oneline`.
 6. **Preview gate.** Offer a representative sample (about 8-10 lines) before the full generation; on acceptance show it, take at most one round of changes, then continue.
 7. **Writing brief.** `edcg.py writing-brief-data --system <name>` supplies the exact tag lines, bounds and voices. Do not invent tag lines.
 8. **Write the block.** Compose the content from the brief. Update mode: first `edcg.py get-content --system <name>` to read the exact existing lines, then `edcg.py rewrite-tag` for every removal, replacement or addition (staged, not committed).
@@ -161,6 +161,13 @@ status` for the active branch, `edcg.py get-content --system <name>` for authore
 tags and their counts, the custom file for `UPDATEDB` markers, and `systems/`
 for the dossier and rules files. Read them together so the user can see where
 the cycle is.
+
+The definition prerequisite is a refusal, not a gate: when a content command
+refuses, show the human all three parts — the missing step, the cost of
+skipping, and the flag — and wait. Only the human may authorise the skip;
+`edcg.py write-content` accepts `--allow-no-definition`, and the flag is per
+command, so every gated call for a skipped system needs it again. It cannot help
+`writing-brief-data`, whose brief is computed from the definition itself.
 
 ## Commit conventions
 

@@ -287,6 +287,36 @@ class GitRepo:
         except GitCommandError:
             pass
 
+    def is_untracked(self, path: str | Path) -> bool:
+        """Check whether a path is untracked inside this repository.
+
+        Git reports paths with forward slashes, so a Windows ``Path`` is
+        normalised with ``as_posix()`` before it is compared with
+        :meth:`status`'s untracked list. Paths outside the repository, and any
+        path in a non-repository, are reported as not untracked.
+
+        Args:
+            path: Path to check (relative to the repository root or absolute).
+
+        Returns:
+            True when the path exists inside this repository, is not tracked,
+            and is not ignored; False otherwise.
+        """
+        repo = self._require_repo("is_untracked")
+        if repo is None:
+            return False
+
+        candidate = Path(path)
+        if not candidate.is_absolute():
+            candidate = self.path / candidate
+
+        try:
+            relative = candidate.resolve().relative_to(self.path.resolve())
+        except ValueError:
+            return False
+
+        return relative.as_posix() in self.status()["untracked"]
+
     def commit(self, message: str) -> Optional[str]:
         """Commit all staged changes with the given message.
 
@@ -327,6 +357,36 @@ class GitRepo:
             except (GitCommandError, ValueError):
                 pass
             return None
+
+    def commit_files(self, rev: str = "HEAD") -> list[str]:
+        """Return the repository-relative paths one commit actually changed.
+
+        The names come from ``git show --name-only --format=``, so they are what
+        git recorded rather than what a caller intended to stage: an ``add``
+        that git refused cannot inflate the list. Git reports paths with
+        forward slashes on every platform, so the result uses posix separators,
+        sorted for a stable report. ``core.quotepath=false`` keeps a non-ASCII
+        name readable instead of git's default quoted octal escapes.
+
+        Args:
+            rev: Revision to inspect (a commit hash, ``HEAD``, or anything else
+                git accepts).
+
+        Returns:
+            Sorted posix paths, or an empty list for a non-repository or a
+            revision git cannot read.
+        """
+        repo = self._require_repo("commit_files")
+        if repo is None:
+            return []
+
+        try:
+            names = repo.git(c="core.quotepath=false").show(
+                "--name-only", "--format=", rev
+            ).splitlines()
+        except GitCommandError:
+            return []
+        return sorted({name.strip() for name in names if name.strip()})
 
     @staticmethod
     def _validate_branch_name(name: str) -> None:
@@ -419,6 +479,34 @@ class GitRepo:
             return True
         except GitCommandError:
             return False
+
+    def log_paths(self, *paths: str) -> list[str]:
+        """Return the commits that touched any of ``paths``, newest first.
+
+        Each path is looked up exactly: ``:(literal)`` disables git's pathspec
+        magic, so the prefix matching that would let ``systems/sol`` match
+        ``systems/sol-prime.md`` is not in play. This is belt-and-braces -
+        slugs cannot contain glob magic today (``slugify`` strips to
+        ``[a-z0-9-]``) - and keeps the lookup exact if that ever changes.
+
+        Args:
+            paths: Repository-relative paths (one or more).
+
+        Returns:
+            Full commit hashes, newest first; an empty list for a
+            non-repository or paths no commit touched.
+        """
+        repo = self._require_repo("log_paths")
+        if repo is None or not paths:
+            return []
+
+        try:
+            output = repo.git.log(
+                "--format=%H", "--", *(f":(literal){path}" for path in paths)
+            )
+        except GitCommandError:
+            return []
+        return [line.strip() for line in output.splitlines() if line.strip()]
 
     def commits_between(self, base: str, branch: str) -> list[str]:
         """Return the summaries of commits on ``branch`` that are not on ``base``."""

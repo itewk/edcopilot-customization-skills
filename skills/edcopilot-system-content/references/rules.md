@@ -18,7 +18,7 @@ why = "Only a station with landing pads can greet a Commander."
 |---|---|---|
 | base | the skill's `scripts/edcg/rules/data/base.toml` | Tool-wide defaults and the dossier spine. Not copied into the content repository. |
 | house | `systems/all.rules.toml` | Project policy for every system: image style, banned filters, extra rules. |
-| system | `systems/<slug>.rules.toml` | What one system overrides or adds. |
+| system | `systems/<slug>.rules.toml` | What one system overrides. |
 
 Override **precedence** is base, then house, then system: the most specific
 layer wins for every key it declares, and the other keys keep their inherited
@@ -63,6 +63,39 @@ a rule without one.
 - `content.no_links` — no URLs in spoken prose beyond the fact image.
 - `db.placement` — `UPDATEDB` sits on the line after its tag.
 - `dossier.spine` — every dossier has the nine sections, in order.
+
+## Authoring a system rules file
+
+A system's rules file is small: at `systems/<slug>.rules.toml`, it names the
+system, points at its dossier, lists the voices and, when a section needs a
+different size, overrides that bound. Everything else is inherited.
+
+```toml
+[system]
+names = ["Example System", "Example System Alt"]
+dossier = "systems/example-system.md"
+voices = ["Foreman", "Quartermaster"]
+
+[content.bounds.stations."Primary Station (AB-1)"]
+StationChatter = [12, 24]
+```
+
+`names` must include the exact in-game system name, and further spellings the
+writer may use. `dossier` is the dossier's path relative to the content root.
+`voices` must match the dossier's section 8 (`Writing rules`) exactly — here
+`Foreman` and `Quartermaster`, one token each, no spaces. The station table is
+the per-station bound override described under Bounds below; it wins over the
+system's kind bound, which wins over the base default.
+
+Do not declare rules here. A rule that applies to every system belongs in
+`systems/all.rules.toml`; a layer that only overrides may not declare rules, and
+a system file that tries is refused.
+
+`edcg.py validate-definition` is the checker for the pair. Its findings name
+the rule and what to change — a voice used in section 8 but missing from
+`voices`, a missing `dossier` or `names` key, a system name that is not in
+`names` — so fix the artifacts it points at rather than adding keys until it
+stops complaining.
 
 ## Bounds
 

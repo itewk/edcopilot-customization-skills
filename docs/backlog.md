@@ -46,6 +46,79 @@ record until the `v1.0.0` tag.
 8. ~~`skills-ref` pin~~ — **resolved** (`bc5e90d`): CI pins the install to
    commit `83021e2be457a9b6679148719c1f6074f0ad975e`, validated locally.
 
+### Live-run UX fixes (2026-11-15) — shipped, one gate left
+
+The first agent-driven live run failed before `validate-definition`: the
+interview reference was skipped, the payload schema was invented, wrong types
+answered as tracebacks, and the retry loop ended the session (the chain is
+recorded in `docs/live-run-checklist.md` §F; plan
+`docs/superpowers/plans/2026-11-15-live-run-ux-fixes.md`). The five fixes that
+answer it are shipped on this branch:
+
+- aggregated payload diagnosis — every missing or wrong-typed field in one
+  `error:`/`fix:` message on stderr, exit 2, never a traceback;
+- `--dossier-file` / `--rules-file` / `--all-rules-file` on
+  `validate-definition`, `--dossier-file` / `--rules-file` on
+  `save-definition`, so documents need not be embedded in JSON;
+- the worked per-system `rules.toml` in `references/rules.md`, tested against
+  `validate_definition`;
+- the spine's step 3-5 pointers and the rules `read this when` row;
+- `save-definition` staging exactly its own files plus the first-save
+  house-rules ride-along, with `files_changed` read back from the commit itself
+  so an add git refused cannot be over-reported.
+
+Two notes from the final review wave (same branch):
+
+- **Follow-up candidate:** `markdb`'s stdin payload is the last one exempt from
+  `_require_fields`, so `{"tags": 5}` reaches the domain layer instead of
+  failing at the reader with an `error:`/`fix:` pair.
+- **Cleanups shipped:** `save_definition`'s docstring now states its commit
+  contract (always commits when the content root is a repository; a tracked,
+  modified `all.rules.toml` is deliberately left dirty for its own commit),
+  `GitRepo.is_untracked`'s docstring matches what it answers, and the
+  `all.rules.toml` literal is the single `ALL_RULES` constant.
+
+Release versioning is semver with `alpha.N` pre-releases until 1.0.0
+(alpha.1 = the 2026-11-15 UX-fix batch, `8de3a44`; alpha.2 = next-step hints;
+alpha.3 = status, sequencing and the provenance-version alignment).
+
+**(gate)** The fresh-session rerun is the remaining item before `v1.0.0`. The
+failed run was not salvaged and the content repository was reverted to
+`219b17f`, so the live-run gate is a complete `docs/live-run-checklist.md` pass
+on a freshly bootstrapped repository, exercising `init --co-author`, the file
+flags and the aggregated error message end to end.
+
+### Workflow status and sequencing (2026-11-15) — shipped, same gate
+
+The second answer to the same failure, on the same branch (design
+`docs/superpowers/specs/2026-11-15-status-sequencing-design.md`, plan
+`docs/superpowers/plans/2026-11-15-status-sequencing.md`):
+
+- `edcg.py status [--system <name>]` prints the workflow checklist derived from
+  the repository and files only — the config, `systems/`, the custom file and
+  its `UPDATEDB` markers, and git history — as prose on stdout, exit 0 in every
+  state, so a report is never read as a stop signal.
+- `writing-brief-data`, `validate-content`, `write-content`, `rewrite-tag` and
+  `markdb` (add and remove) refuse with exit 1 when the dossier and rules pair
+  is missing; the refusal names the missing step, the cost and the override, and
+  `--allow-no-definition` lets a human-directed skip proceed with the same cost
+  restated as a `warning:` block on stderr. `markdb` reads the system from each
+  tag line, so a kind that declares no system part is exempt: a systemless
+  marker is never stranded.
+- `layout.has_definition` single-homes the definition predicate for the gate,
+  `status` and the next-step hints. `save_definition`'s `is_new` still checks
+  `.exists()` on the same pair; adopting the predicate there is a deferred
+  follow-up (they can differ only where a directory sits at one of the paths).
+- Every version string — `SKILL.md` metadata, `edcg.__version__` and the
+  provenance `VERSION` — reads `1.0.0-alpha.3`.
+
+Provenance markers written from `1.0.0-alpha.3` onward carry that release
+version; markers from earlier builds carry `0.1.0` and still validate, because
+`PROVENANCE_RE` matches the comment format, not the version. A rewritten block
+therefore moves the marker's version field by design, not by tampering. The
+live-run checklist runs `edcg.py status` after `init` and after each gate, and
+records the refusal-and-skip rule before the content steps.
+
 ## After 1.0 — features and improvements
 
 9. **`--dry-run` flags** for the stateful commands (`write-content`,
@@ -105,7 +178,11 @@ record until the `v1.0.0` tag.
 1. **(gate) First GitHub Actions run** — never executed on real Actions.
 2. **(gate) Live human-gated run** — `docs/live-run-checklist.md` end-to-end
    on the real machine (blank-dir bootstrap, new system, update of an
-   existing system, listening checks, in-game test + database upload).
+   existing system, listening checks, in-game test + database upload). This is
+   the fresh-session rerun that replaces the abandoned 2026-11-15 salvage as
+   the gate: a new bootstrap (so `init --co-author` runs), the file flags and
+   the aggregated payload diagnosis exercised for real (see the Before-1.0
+   record and §F of the checklist).
 3. **(gate) Publish** — decide GitHub owner/visibility, replace the
    `<your-github-owner>` placeholder, verify `npx skills add` and
    `npx skills update` in a real client. Then tag `v1.0.0`.
@@ -115,12 +192,16 @@ record until the `v1.0.0` tag.
 - Advisory gates; no state file; no MCP server; no build step (founding spec).
 - Content root = CWD with env override; blank-directory bootstrap requires
   user confirmation; EDCoPilot root precedence env → config file → ask.
-- Provenance format (including the historical package identifier and version
-  `0.1.0`) is byte-parity-pinned; em dashes in commit subjects.
+- Provenance format is byte-parity-pinned (comment shape and the historical
+  package identifier); em dashes in commit subjects.
+  Superseded decision (2026-11-15): the provenance version byte-pin to the old
+  implementation's `0.1.0` — the human ruled all version strings align on semver
+  pre-releases; provenance blocks from this version onward carry the release
+  version (`1.0.0-alpha.3`). `PROVENANCE_RE` format unchanged.
 - Wire-protocol strings and the config filename are data, exempt from product
   identity rules.
-- `add_all()` in content/definition commits is old-behavior parity; `init`
-  alone stages selectively.
+- `add_all()` in the runtime (content and marker) commits is old-behavior parity;
+  the definition commit and `init` alone stage selectively (2026-11-15).
 - Inara redirects are not followed (deliberate security deviation).
 - Reference-internal bare-sibling links are an accepted deviation (they
   resolve; a resolution test guards them).

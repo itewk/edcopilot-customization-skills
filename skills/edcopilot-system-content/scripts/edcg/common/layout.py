@@ -60,6 +60,21 @@ def rules_path(config: Config, system_name: str) -> Path:
     return systems_dir(config) / f"{slugify(system_name)}.rules.toml"
 
 
+def has_definition(config: Config, system_name: str) -> bool:
+    """Whether the system's definition - the dossier AND rules pair - is saved.
+
+    The shared definition semantics for the content commands' gate, ``status``
+    and the next-step hints: half a pair is not a definition. The
+    ``save_definition`` ``is_new`` check still uses ``.exists()`` on the same
+    pair, so a directory at either path counts as present there and absent
+    here; adopting this predicate is a deferred follow-up.
+    """
+    return (
+        dossier_path(config, system_name).is_file()
+        and rules_path(config, system_name).is_file()
+    )
+
+
 def content_root_state(root: Path) -> str:
     """Return ``"blank"`` or ``"existing"`` for a content root.
 

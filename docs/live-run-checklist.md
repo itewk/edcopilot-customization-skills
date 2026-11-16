@@ -11,6 +11,10 @@ when you have seen the result described beside it.
 Commands are shown as `edcg.py <subcommand>`, run from the content root as
 `python <skill-dir>/scripts/edcg.py <subcommand>`.
 
+The fresh-session rerun of this checklist is the pre-tag live-run gate. Section
+F records the 2026-11-15 failure, why its salvage was abandoned, and what
+replaced it: this rerun.
+
 ---
 
 ## A. Bootstrap from a blank directory
@@ -27,6 +31,10 @@ Commands are shown as `edcg.py <subcommand>`, run from the content root as
       - [ ] It makes an initial commit unless `--no-git` was passed.
       - [ ] `git log` at the content root shows that commit, and `git status` is
             clean.
+      - [ ] This run passes `--co-author "🤖 <harness> (<models>) <email>"`, and
+            that initial commit carries the trailer (`git log -1 --format=full`).
+            Without the flag the commit is unchanged, so a missing trailer is a
+            failed check, not a default.
       - [ ] With `--no-git` the content root is not a git repository, so no step
             in this checklist commits. Say so before starting, and skip the
             commit checks below.
@@ -63,6 +71,18 @@ Commands are shown as `edcg.py <subcommand>`, run from the content root as
 
 Ask one phase at a time and wait for the answers. Do not merge phases.
 
+- [ ] Run `edcg.py status --system <name>` now (after `init`) and again after
+      each gate in §C and §D.
+      - [ ] Each run prints one prose checklist: the repository and house rules,
+            the definition pair and the commits that touch it, the authored tags
+            and their `UPDATEDB` markers.
+      - [ ] Every unchecked line states the state and, where one exists, names
+            the step that clears it; `status` exits 0 in every state, so the
+            report is read as an answer, never obeyed as a stop.
+      - [ ] Before the save the definition line is unchecked (none, incomplete,
+            or files without a commit); the interview is conversation and
+            invisible here, so an unchecked line means the save has not run, not
+            that the interview was skipped.
 - [ ] Run `edcg.py gather-facts --system <name>`, or start without a name when
       the source has no entry yet.
 - [ ] **Phase 1 — high-level concept.** The system's identity and theme are
@@ -77,18 +97,45 @@ Ask one phase at a time and wait for the answers. Do not merge phases.
       - [ ] The rules TOML declares `system.names`, `system.dossier` and
             `system.voices`.
 - [ ] **Phase 5 — validation loop.** Run `edcg.py validate-definition` with the
-      pair on stdin.
+      pair on stdin, or keep the dossier and rules in files and pass
+      `--dossier-file` / `--rules-file` (the payload then carries only
+      `system_name`, and `all_rules` or `--all-rules-file` when present).
       - [ ] Findings are read back to the user and fixed in the artifact, not
             argued away in the rules.
-- [ ] **Phase 6 — save.** Run `edcg.py save-definition` with the pair on stdin.
+      - [ ] One deliberately wrong payload (a field of the wrong type) produces
+            one aggregated `error:`/`fix:` diagnosis on stderr, exit 2, empty
+            stdout, and no traceback.
+- [ ] **Phase 6 — save.** Run `edcg.py save-definition` with the pair on stdin,
+      or with `--dossier-file` / `--rules-file`.
+      - [ ] The save accepts the file flags in place of `dossier_md` and
+            `rules_toml`, and rejects a field supplied both ways.
       - [ ] The commit lands in the **content repository**, the root holding
-            `systems/`. It is made only when `EDCG_AUTO_COMMIT` is true (the
-            default) and that root is a git repository; a `--no-git` bootstrap
-            means no commit here.
+            `systems/`. `save-definition` always commits when that root is a git
+            repository — `EDCG_AUTO_COMMIT` gates the runtime writes in §C, not
+            this one; a `--no-git` bootstrap means no commit here either.
       - [ ] One commit, subject `edcg: scaffold <system> — <summary>` (em dash).
+      - [ ] `git show --stat HEAD` names exactly `systems/<slug>.md`,
+            `systems/<slug>.rules.toml` and, on the first save,
+            `systems/all.rules.toml`. A staging file left in the content root —
+            or any other stray file — is absent from that stat.
       - [ ] In the content repository: `systems/all.rules.toml` is tracked and
             present at HEAD (it landed with the definition commit).
-      - [ ] `git status` in the content repository is clean afterwards.
+      - [ ] The staging files the flags read live outside the content root, or
+            were deleted once the save returned; `git status` in the content
+            repository is clean afterwards.
+
+From here on, `writing-brief-data`, `validate-content`, `write-content`,
+`rewrite-tag` and `markdb` refuse without a saved definition, and the refusal
+names what will not work: no bounds, voices or tag lines, so content is written
+blind and EDCoPilot coverage cannot be verified. The human may choose to skip
+the prerequisite by re-running with `--allow-no-definition`: the command then
+proceeds and prints a `warning:` block on stderr that restates that cost.
+Nothing is stored — the transcript is the record, so a skip is never silent.
+
+- [ ] When a content command is refused, read all three parts back to the user
+      before any re-run: the missing step, the cost, and the flag.
+- [ ] A skip is only made on the human's instruction; the `warning:` block stays
+      in the transcript as the record of it.
 
 ## C. Write and stage the content
 
@@ -119,6 +166,9 @@ only when it is a repository.
       - [ ] One commit in the runtime repository, subject
             `edcg: markdb add <n> tag(s)`.
       - [ ] Every named tag now carries `UPDATEDB`.
+- [ ] Run `edcg.py status --system <name>` before the restart.
+      - [ ] The marker line reports every authored tag marked for update; a tag
+            it still counts as unmarked is a marker the cycle has not staged.
 - [ ] Ask the user to start EDCoPilot again, and confirm the restart before
       reading logs.
       - [ ] EDCoPilot was restarted with the markers in place.
@@ -163,10 +213,15 @@ only when it is a repository.
 - [ ] **Phase 6 — validation loop.** Run `edcg.py validate-definition` and fix
       the artifacts, not the rules.
 - [ ] **Phase 7 — save.** Run `edcg.py save-definition`.
-      - [ ] The commit lands in the **content repository**. It is made only when
-            `EDCG_AUTO_COMMIT` is true (the default) and that root is a git
-            repository; a `--no-git` bootstrap means no commit here.
+      - [ ] The commit lands in the **content repository**. As in §B phase 6 it
+            is made whenever that root is a git repository: `EDCG_AUTO_COMMIT`
+            gates the runtime writes in §C, not this one.
       - [ ] One commit, subject `edcg: update <system> — <summary>` (em dash).
+      - [ ] `git show --stat HEAD` names the dossier and rules files only; a
+            staging file left in the content root stays untracked.
+- [ ] Run `edcg.py status --system <name>` once the save returns.
+      - [ ] The definition line reads committed; the updated pair is what the
+            content steps read next.
 - [ ] Run `edcg.py writing-brief-data` and `edcg.py get-content` again, then
       revise with `edcg.py rewrite-tag` and `edcg.py write-content`.
       - [ ] EDCoPilot was closed before the first rewrite.
@@ -182,6 +237,9 @@ only when it is a repository.
             not and says so.
       - [ ] `git log` at the runtime root shows the content, marker-add and
             marker-remove commits for this update.
+- [ ] Run `edcg.py status --system <name>` at the end of the cycle.
+      - [ ] The marker line reports what the cycle left behind, so a marker that
+            did not land is visible instead of assumed.
 
 ## E. Sign-off
 
@@ -202,3 +260,47 @@ only when it is a repository.
 | System updated | |
 | EDCoPilot build | |
 | Run by | |
+
+## F. Why this checklist exists — the 2026-11-15 live run
+
+The first real agent-driven use of the skill failed at dossier authoring (the
+recorded OB-K b1-8 experiment session; the analysis is in
+`docs/superpowers/specs/2026-11-15-live-run-ux-fixes-design.md`). The lore
+interview was good. The process was not:
+
+1. **The reference was skipped.** The agent never opened
+   `references/new-system-interview.md`, so the payload contract and the
+   definition checklist were never read.
+2. **The schema was invented.** It guessed the `validate-definition` /
+   `save-definition` payload shapes, including a dossier passed as a JSON
+   object.
+3. **The errors became archaeology.** A wrong payload type reached the domain
+   layer and came back as a Python traceback, so each turn was spent inferring
+   a field name from a stack trace instead of reading it in a document.
+4. **The retry loop ended the session.** Four turns of guess-and-crash and the
+   human stopped the run. The content repository was reverted to `219b17f` and
+   the partial definition was not salvaged.
+
+What now exists to break that chain:
+
+- **Aggregated diagnosis.** `validate-definition` and `save-definition`
+  validate every payload field at once: one `error:` line plus its `fix:` hint
+  per fault, on stderr, exit 2, empty stdout, never a traceback.
+- **File flags.** `--dossier-file` / `--rules-file` (and `--all-rules-file`)
+  let the command read the documents from disk, so no agent has to hand-build a
+  JSON string around a whole dossier.
+- **A worked rules example.** `references/rules.md` §"Authoring a system rules
+  file" carries the minimal valid per-system file, and a test runs it through
+  `validate_definition` so it cannot drift.
+- **Spine pointers.** `SKILL.md` step 3 says to read the interview reference
+  first; steps 4 and 5 name every payload field and every file flag, and the
+  read-this-when row sends a rules author to the reference.
+- **Commit hygiene.** `save-definition` stages exactly the dossier and rules
+  files plus the first-save house-rules ride-along, so a stray file in the
+  working tree cannot ride into the definition commit.
+
+**The gate.** Nothing from the failed run was salvaged. The pre-tag live-run
+gate is a fresh-session rerun of this checklist on a freshly bootstrapped
+repository: it must exercise `init --co-author` (A), one deliberately wrong
+payload and the file flags (B, phases 5 and 6), and reach `passed: true` →
+`save-definition` without the agent ever guessing a payload shape.
