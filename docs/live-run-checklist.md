@@ -61,8 +61,15 @@ replaced it: this rerun.
 
       ```toml
       [roots]
-      edcopilot = "C:/EDCoPilot/User custom files"
+      edcopilot = "C:/EDCoPilot"
       ```
+
+      The value names EDCoPilot's **root** — the directory the game installs
+      into, not the custom-files folder itself. The skill derives the custom
+      file as `<root>\User custom files\EDCoPilot.SpeechExtensions.Custom.txt`
+      and refuses when that folder is missing. A value that already points at
+      the custom-files folder (the old meaning) is diagnosed as such, not
+      silently reinterpreted.
 
       - [ ] `edcg.py doctor` is re-run, and the `EDCoPilot root` check is `OK`.
 - [ ] Run `edcg.py version` and note the version in this checklist.
@@ -70,6 +77,12 @@ replaced it: this rerun.
 ## B. New system: the six-phase interview
 
 Ask one phase at a time and wait for the answers. Do not merge phases.
+
+The provenance marker names both ends of the work: `prompted-by` carries the
+content repository's `[commander] name` (or `unknown` when unset), and
+`authored-by` carries the optional `model` payload field (or `unknown` when
+absent). Doctor warns when the commander name is absent; the marker still
+writes, reading `unknown` rather than inventing a name.
 
 - [ ] Run `edcg.py status --system <name>` now (after `init`) and again after
       each gate in §C and §D.

@@ -80,7 +80,37 @@ Two notes from the final review wave (same branch):
 
 Release versioning is semver with `alpha.N` pre-releases until 1.0.0
 (alpha.1 = the 2026-11-15 UX-fix batch, `8de3a44`; alpha.2 = next-step hints;
-alpha.3 = status, sequencing and the provenance-version alignment).
+alpha.3 = status, sequencing and the provenance-version alignment;
+alpha.4 = the live-run gate findings batch, 2026-12-17).
+
+### Live-run gate findings (2026-12-17) — shipped
+
+The first full gate run (session "Bleia Eohn OB-K b1-8 colonization content",
+2026-12-16) exercised the whole workflow and surfaced five findings at the
+boundaries: where writes land, how review branches are offered, and what the
+provenance marker says. The fixes that answer them are shipped on this branch:
+
+- **G1 (root semantic):** `EDCG_EDCOPILOT_ROOT` / `roots.edcopilot` name
+  EDCoPilot's root (the install directory), and the skill derives the
+  custom-files folder as `<root>\User custom files`, refusing when that child is
+  missing. The old meaning (a value that is itself the custom-files folder) is
+  diagnosed, not reinterpreted.
+- **G2 (branch offer):** `init`'s `next:` hint names the branch-for-review
+  offer; `start_branch` reports a non-repo runtime root as a stderr `warning:`
+  line.
+- **G3 (marker authors):** the provenance marker becomes one line with a
+  structured body: `generator`, `version`, `prompted-by` (the content repo's
+  `[commander] name`, or `unknown`), `authored-by` (the optional `model`
+  payload field, or `unknown`) and `timestamp`.
+- **G4 (commit hygiene):** `write_content` stages only the custom file, mirroring
+  `save-definition`'s commit hygiene.
+- **G5 (line endings):** received text is normalised `\r\n` → `\n` before the
+  writer applies its own newline policy, so a payload carrying CRLF can no longer
+  double them.
+
+**Open question:** the env-var provenance (who set `EDCG_EDCOPILOT_ROOT` outside
+OpenCode, and why) is pending the human's recollection; the diagnosis is recorded
+in the design spec, not here, until the human answers.
 
 **(gate)** The fresh-session rerun is the remaining item before `v1.0.0`. The
 failed run was not salvaged and the content repository was reverted to
@@ -192,6 +222,10 @@ records the refusal-and-skip rule before the content steps.
 - Advisory gates; no state file; no MCP server; no build step (founding spec).
 - Content root = CWD with env override; blank-directory bootstrap requires
   user confirmation; EDCoPilot root precedence env → config file → ask.
+  Superseded decision (2026-12-17): the EDCoPilot root env var names the
+  custom-files folder itself — the human ruled the env var names EDCoPilot's
+  root (the install directory), and the skill derives the custom-files folder
+  as `<root>\User custom files`, refusing when that child is missing.
 - Provenance format is byte-parity-pinned (comment shape and the historical
   package identifier); em dashes in commit subjects.
   Superseded decision (2026-11-15): the provenance version byte-pin to the old
