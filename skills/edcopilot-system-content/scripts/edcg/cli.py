@@ -42,6 +42,7 @@ from edcg.facts.journal import find_journal_dir
 from edcg.repo import branches
 from edcg.repo.audit import build_audit_report
 from edcg.repo.brief import build_update_scan, system_names, writing_brief_data
+from edcg.repo.branches import RUNTIME_NOT_REPO_WARNING
 from edcg.repo.dossier import save_definition
 from edcg.repo.gitrepo import GitRepo
 from edcg.repo.logs import check_logs, scope_failures
@@ -115,8 +116,11 @@ def _normalise_newlines(value: Any) -> Any:
     """Normalise CRLF to LF in every string a payload carries (D5).
 
     The writer applies its own newline policy; a payload that already carries
-    CRLF would otherwise double the endings. Lists and nested objects (such as
-    rewrite-tag's ``replace`` map) are walked too, so no text field escapes.
+    CRLF would otherwise double the endings. Lists and dict values (such as
+    rewrite-tag's ``replace`` map) are walked too, so every text *field* is
+    normalised; dict keys are deliberately left as sent - rewriting a key
+    could merge two keys that differ only in their line endings, and no
+    writer interprets a key as text.
     """
     if isinstance(value, str):
         return value.replace("\r\n", "\n")
@@ -994,8 +998,8 @@ def command_check_logs(args: argparse.Namespace) -> int:
 def command_branch_start(args: argparse.Namespace) -> int:
     result = branches.start_branch(args.description)
     _emit(asdict(result))
-    if "runtime root is not a git repository" in result.warnings:
-        print("warning: runtime root is not a git repository", file=sys.stderr)
+    if RUNTIME_NOT_REPO_WARNING in result.warnings:
+        print(f"warning: {RUNTIME_NOT_REPO_WARNING}", file=sys.stderr)
     return 0
 
 

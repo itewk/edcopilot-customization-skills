@@ -274,6 +274,8 @@ def read_commander_name(root: Path) -> Optional[str]:
     The value labels the provenance marker's ``prompted-by`` field. An absent,
     blank or non-string value is reported as missing, never invented; a
     malformed config file still fails loudly through ``_read_config_data``.
+    A configured value is returned ``strip()``-ed: surrounding whitespace is
+    not part of the name the marker should carry.
     """
     data = _read_config_data(_config_file(root))
     commander = data.get("commander")
@@ -282,7 +284,7 @@ def read_commander_name(root: Path) -> Optional[str]:
     value = commander.get("name")
     if not isinstance(value, str) or not value.strip():
         return None
-    return value
+    return value.strip()
 
 
 def _stored_path(root: Path, raw: str) -> Path:

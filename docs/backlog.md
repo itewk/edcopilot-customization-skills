@@ -217,6 +217,14 @@ records the refusal-and-skip rule before the content steps.
    `<your-github-owner>` placeholder, verify `npx skills add` and
    `npx skills update` in a real client. Then tag `v1.0.0`.
 
+## Known limitations
+
+21. **Single-line provenance marker hardening:** `-->`/`<!--` inside a marker
+    field, and control characters that `str.splitlines()` treats as line
+    boundaries (`\v` `\f` `\x1c`-`\x1e` `\x85` `\u2028` `\u2029`), can still
+    corrupt the single-line provenance marker; a whitelist filter on marker
+    fields would close both holes.
+
 ## Accepted decisions — do not re-open without new evidence
 
 - Advisory gates; no state file; no MCP server; no build step (founding spec).

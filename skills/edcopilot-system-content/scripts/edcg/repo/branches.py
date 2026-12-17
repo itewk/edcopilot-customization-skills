@@ -21,6 +21,11 @@ from edcg.common.layout import CUSTOM_FILE_NAME
 from edcg.repo.gitrepo import GitRepo, slugify_branch_name
 
 
+#: The warning ``start_branch`` records when the runtime root is not a git
+#: repository. The CLI prints it verbatim as its stderr ``warning:`` line; one
+#: constant so the producer and the printer cannot drift apart.
+RUNTIME_NOT_REPO_WARNING = "runtime root is not a git repository"
+
 # Only branches this workflow creates are workflow branches. ``slugify_branch_name``
 # emits ``gen/<slug>`` and appends ``-YYYYMMDDTHHMMSSZ`` on a collision. Any other
 # non-default checkout (a human's ``release`` branch, for example) is foreign.
@@ -271,7 +276,7 @@ def start_branch(description: Optional[str] = None) -> BranchResult:
             f"EDCoPilot root is not a git repository; creating backup copy: {runtime_root}",
             UserWarning,
         )
-        warnings_list.append("runtime root is not a git repository")
+        warnings_list.append(RUNTIME_NOT_REPO_WARNING)
         custom_file = runtime_root / CUSTOM_FILE_NAME
         if not custom_file.exists():
             try:

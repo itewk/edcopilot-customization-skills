@@ -189,9 +189,12 @@ def write_content(
     commit_hash = None
     if config.auto_commit and GitRepo.is_repo(custom_file.parent):
         with GitRepo(custom_file.parent) as repo:
-            # Stage only the file this function wrote. An unrelated untracked
-            # file in the runtime repo must never be swept into the commit.
-            repo.add(CUSTOM_FILE_NAME)
+            # Stage only the file this function wrote, as the path relative to
+            # the repository root (the save-definition precedent in
+            # repo/dossier.py): derived from the repo's own root rather than
+            # assuming the custom file sits at it, so a future GitRepo path
+            # change cannot make the staged path drift from the commit.
+            repo.add(str(custom_file.resolve().relative_to(repo.path)))
             commit_message = f"{COMMIT_PREFIX}: content {system_name}"
             commit_message = _append_co_author_trailer(commit_message, commit_co_author)
             commit_hash = repo.commit(commit_message)
