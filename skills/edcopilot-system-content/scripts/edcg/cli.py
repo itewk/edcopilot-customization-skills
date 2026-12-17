@@ -329,22 +329,6 @@ def _report_line(
     return ok
 
 
-def _looks_like_edcopilot_root(path: Path) -> bool:
-    """True when ``path`` holds at least one ``EDCoPilot*`` file.
-
-    The check is deliberately a warning, not a failure: EDCoPilot's layout is
-    the user's business, but a folder with no EDCoPilot file at all is worth
-    confirming before the workflow writes a custom file into it.
-    """
-    try:
-        return any(
-            child.is_file() and child.name.lower().startswith("edcopilot")
-            for child in path.iterdir()
-        )
-    except OSError:
-        return False
-
-
 def command_doctor(args: argparse.Namespace) -> int:
     """One OK/FAIL line per check; exit 1 when anything fails."""
     passed = True
@@ -423,11 +407,22 @@ def command_doctor(args: argparse.Namespace) -> int:
             passed &= _report_line(
                 "EDCoPilot root", True, f"{resolved.path} (source: {resolved.source})"
             )
-            if not _looks_like_edcopilot_root(resolved.path):
-                print(
-                    f"WARN EDCoPilot root: {resolved.path} does not look like "
-                    "EDCoPilot's User custom files folder — confirm with the user"
-                )
+        elif resolved.diagnosis is not None:
+            passed &= _report_line(
+                "EDCoPilot root",
+                False,
+                resolved.diagnosis,
+                "set EDCG_EDCOPILOT_ROOT or update roots.edcopilot in the config "
+                "file to EDCoPilot's root",
+            )
+        elif resolved.missing is not None:
+            passed &= _report_line(
+                "EDCoPilot root",
+                False,
+                f"expected folder does not exist: {resolved.missing}",
+                "set EDCG_EDCOPILOT_ROOT or update roots.edcopilot in the config "
+                "file to EDCoPilot's root",
+            )
         elif resolved.stale is not None:
             passed &= _report_line(
                 "EDCoPilot root",

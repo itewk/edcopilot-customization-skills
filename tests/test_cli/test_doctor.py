@@ -197,18 +197,50 @@ def test_doctor_accepts_a_plausible_edcopilot_root_without_a_warning(
     assert "WARN EDCoPilot root" not in out
 
 
-def test_doctor_warns_when_the_edcopilot_root_has_no_edcopilot_files(
-    tmp_path, capsys
+def test_doctor_reports_a_healthy_derived_edcopilot_root(
+    tmp_path, capsys, monkeypatch
 ):
+    """A configured root with its custom-files child reports the derived folder."""
     runtime = tmp_path / "runtime"
-    (runtime / "User custom files").mkdir(parents=True)
-    cli.os.environ["EDCG_EDCOPILOT_ROOT"] = str(runtime)
+    custom_files = runtime / "User custom files"
+    custom_files.mkdir(parents=True)
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
 
     assert cli.main(["doctor"]) == 0
     out = capsys.readouterr().out
-    assert "WARN EDCoPilot root:" in out
-    assert "does not look like EDCoPilot's User custom files folder" in out
-    assert "confirm with the user" in out
+    assert f"OK   EDCoPilot root: {custom_files} (source: env)" in out
+    assert "WARN EDCoPilot root" not in out
+
+
+def test_doctor_fails_when_the_user_custom_files_child_is_missing(
+    tmp_path, capsys, monkeypatch
+):
+    """A configured root without its custom-files child fails naming the child."""
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    expected = runtime / "User custom files"
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
+
+    assert cli.main(["doctor"]) == 1
+    out = capsys.readouterr().out
+    assert "FAIL EDCoPilot root:" in out
+    assert str(expected) in out
+    assert "WARN EDCoPilot root" not in out
+
+
+def test_doctor_fails_on_an_old_meaning_edcopilot_root(
+    tmp_path, capsys, monkeypatch
+):
+    """A value naming the custom-files folder itself fails with the diagnosis."""
+    custom_files = tmp_path / "User custom files"
+    custom_files.mkdir()
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(custom_files))
+
+    assert cli.main(["doctor"]) == 1
+    out = capsys.readouterr().out
+    assert "FAIL EDCoPilot root:" in out
+    assert "names the custom-files folder itself" in out
+    assert "must name EDCoPilot's root" in out
 
 
 def test_doctor_reports_an_unusable_content_root(monkeypatch, tmp_path, capsys):
