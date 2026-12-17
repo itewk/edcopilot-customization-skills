@@ -5,11 +5,15 @@ the config is supplied through the environment (the content layer resolves
 roots lazily per call). No gate/pause case existed in the old suite.
 """
 
+import io
+import json
 import re
 import subprocess
+from unittest.mock import patch
 
 import pytest
 
+from edcg import cli
 from edcg.common import config as config_module
 from edcg.content.custom_file import VERSION, write_content
 from edcg.content.rewrite import get_system_content, rewrite_tag
@@ -226,6 +230,41 @@ class TestWriteContentTool:
         lines = raw_bytes.split(b"\r\n")
         # At least some lines should end with CRLF
         assert len(lines) > 1
+
+    def test_write_content_normalises_crlf_in_a_direct_block(
+        self, mock_config_no_git
+    ):
+        """A direct caller's CRLF block must not double its endings (finding E)."""
+        crlf_block = SAMPLE_CONTENT_BLOCK.replace("\n", "\r\n")
+
+        write_content(system_name="Test System", content_block=crlf_block)
+
+        raw_bytes = (
+            mock_config_no_git / "EDCoPilot.SpeechExtensions.Custom.txt"
+        ).read_bytes()
+        assert b"\r\n" in raw_bytes
+        assert b"\r\r\n" not in raw_bytes
+        assert b"Welcome to Test System" in raw_bytes
+
+    def test_write_content_normalises_crlf_through_the_cli_payload(
+        self, mock_config_no_git
+    ):
+        """A CRLF payload through _payload() writes no doubled endings (finding E)."""
+        crlf_block = SAMPLE_CONTENT_BLOCK.replace("\n", "\r\n")
+        payload = json.dumps(
+            {"system_name": "Test System", "content_block": crlf_block}
+        )
+
+        with patch("sys.stdin", io.StringIO(payload)):
+            code = cli.main(["write-content", "--allow-no-definition"])
+
+        assert code == 0
+        raw_bytes = (
+            mock_config_no_git / "EDCoPilot.SpeechExtensions.Custom.txt"
+        ).read_bytes()
+        assert b"\r\n" in raw_bytes
+        assert b"\r\r\n" not in raw_bytes
+        assert b"Welcome to Test System" in raw_bytes
 
     def test_write_content_creates_git_commit(self, mock_config):
         """Test that write_content creates a git commit when EDCoPilot root is a repo."""

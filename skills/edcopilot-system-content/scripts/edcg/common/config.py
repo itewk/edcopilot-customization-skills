@@ -177,7 +177,7 @@ def environ_edcopilot_root(env: Mapping[str, str]) -> Optional[Path]:
 
 
 def load_config(env: Mapping[str, str]) -> Config:
-    """Load configuration from environment variables."""
+    """Load configuration from the environment and the content repo's config file."""
     content_root = resolve_content_root(_current_dir(), env)
 
     environment_root = environ_edcopilot_root(env)
@@ -201,6 +201,7 @@ def load_config(env: Mapping[str, str]) -> Config:
         content_definitions_root=content_root,
         edcopilot_logs_dir=edcopilot_logs_dir,
         auto_commit=_str_to_bool(_env_value(env, "EDCG_AUTO_COMMIT") or "true"),
+        commander_name=read_commander_name(content_root),
         raven_api_url=_env_value(env, "EDCG_RAVEN_API_URL") or DEFAULT_RAVEN_API_URL,
         inara_api_key=_env_value(env, "EDCG_INARA_API_KEY"),
         spansh_enabled=_str_to_bool(_env_value(env, "EDCG_SPANSH_ENABLED") or "true"),
@@ -262,6 +263,23 @@ def _read_stored_raw(root: Path) -> Optional[str]:
         return None
 
     value = roots.get("edcopilot")
+    if not isinstance(value, str) or not value.strip():
+        return None
+    return value
+
+
+def read_commander_name(root: Path) -> Optional[str]:
+    """Read the content repo's ``[commander] name``, or None when unset.
+
+    The value labels the provenance marker's ``prompted-by`` field. An absent,
+    blank or non-string value is reported as missing, never invented; a
+    malformed config file still fails loudly through ``_read_config_data``.
+    """
+    data = _read_config_data(_config_file(root))
+    commander = data.get("commander")
+    if not isinstance(commander, dict):
+        return None
+    value = commander.get("name")
     if not isinstance(value, str) or not value.strip():
         return None
     return value

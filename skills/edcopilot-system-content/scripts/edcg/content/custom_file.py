@@ -113,7 +113,12 @@ def write_content(
     """
     custom_file, config = resolve_custom_file()
 
-    block = (content_block or "").strip()
+    # Defensive belt-and-braces behind the _payload() reader boundary: a direct
+    # caller's CRLF would otherwise be doubled by the writer's own newline
+    # translation below (\r\n written as \r\n becomes \r\r\n).
+    content_block = (content_block or "").replace("\r\n", "\n")
+
+    block = content_block.strip()
     if not block and not custom_file.exists():
         return WriteResult(file_path=custom_file, commit_hash=None)
 

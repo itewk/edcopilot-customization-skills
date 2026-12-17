@@ -29,6 +29,7 @@ from edcg.common.config import (
     ConfigError,
     ContentRootError,
     get_config,
+    read_commander_name,
     resolve_content_root,
     resolve_edcopilot_root,
 )
@@ -57,6 +58,12 @@ CONFIG_TEMPLATE = """\
 # then from the roots.edcopilot key below, then by asking the caller.
 [roots]
 # edcopilot = "C:/Users/you/Saved Games/Frontier Developments/Elite Dangerous"
+
+# The commander who prompts content generation. The provenance marker's
+# prompted-by field reads this name, or "unknown" while it is unset; doctor
+# warns until it is configured.
+[commander]
+# name = "CMDR Your Name"
 """
 
 
@@ -454,6 +461,20 @@ def command_doctor(args: argparse.Namespace) -> int:
                 "first run: set EDCG_EDCOPILOT_ROOT or store roots.edcopilot "
                 "in the config file",
             )
+
+    if content_root is not None:
+        try:
+            commander = read_commander_name(content_root)
+        except ConfigError:
+            # A config fault is reported where the config is read; doctor must
+            # not turn it into a traceback on the way to its other checks.
+            commander = None
+        else:
+            if commander is None:
+                print(
+                    "WARN commander: not configured - set [commander] name "
+                    "in the config file"
+                )
 
     # Check for journal directory
     journal_dir = find_journal_dir(os.environ)

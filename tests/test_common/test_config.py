@@ -441,3 +441,29 @@ class TestUnreadableConfigFile:
         message = str(caught.value)
         assert str(config_file) in message
         assert "not valid UTF-8" in message
+
+
+class TestCommanderName:
+    """``load_config`` reads the content repo's ``[commander] name`` key."""
+
+    def test_load_config_reads_the_commander_name(self, tmp_path):
+        from edcg.common.config import CONFIG_FILENAME
+
+        (tmp_path / CONFIG_FILENAME).write_text(
+            '[commander]\nname = "CMDR Skyrunner42"\n', encoding="utf-8"
+        )
+
+        config = load_config({"EDCG_CONTENT_DEFINITIONS_ROOT": str(tmp_path)})
+
+        assert config.commander_name == "CMDR Skyrunner42"
+
+    def test_load_config_leaves_the_commander_name_unset_when_absent(
+        self, tmp_path
+    ):
+        from edcg.common.config import CONFIG_FILENAME
+
+        (tmp_path / CONFIG_FILENAME).write_text("[roots]\n", encoding="utf-8")
+
+        config = load_config({"EDCG_CONTENT_DEFINITIONS_ROOT": str(tmp_path)})
+
+        assert config.commander_name is None

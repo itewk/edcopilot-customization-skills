@@ -278,3 +278,33 @@ def test_doctor_journal_ok_when_dir_has_logs(tmp_path, capsys, monkeypatch):
     out = capsys.readouterr().out
     assert f"OK   journal: {journal_dir}" in out
     assert "WARN journal:" not in out
+
+
+def test_doctor_warns_once_when_the_commander_name_is_absent(
+    tmp_path, capsys, monkeypatch
+):
+    """An unset [commander] name is one WARN line and never changes exit status."""
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(_plausible_edcopilot_root(tmp_path)))
+
+    assert cli.main(["doctor"]) == 0
+    out = capsys.readouterr().out
+    assert out.count("WARN commander:") == 1
+    assert (
+        "WARN commander: not configured - set [commander] name in the config file"
+        in out
+    )
+
+
+def test_doctor_does_not_warn_when_the_commander_name_is_configured(
+    tmp_path, capsys, monkeypatch
+):
+    """A configured [commander] name silences the WARN line."""
+    runtime = _plausible_edcopilot_root(tmp_path)
+    (tmp_path / cli.CONFIG_FILENAME).write_text(
+        '[commander]\nname = "CMDR Skyrunner42"\n', encoding="utf-8"
+    )
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
+
+    assert cli.main(["doctor"]) == 0
+    out = capsys.readouterr().out
+    assert "WARN commander" not in out
