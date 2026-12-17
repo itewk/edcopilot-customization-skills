@@ -38,6 +38,21 @@ class WriteResult:
     commit_hash: Optional[str]
 
 
+def _marker_field(value: Optional[str]) -> str:
+    """Make a marker field safe to embed in the single-line provenance comment.
+
+    A comma would split the field inside parse_kv's value class and a newline
+    would break the marker's single-line invariant (R3), so ``\\r``, ``\\n`` and
+    ``,`` are stripped from both fields. A value that is blank once stripped
+    (whitespace-only, e.g.) reads as ``unknown`` rather than an empty field —
+    the same honest absence an unset value gets, never an invented one.
+    """
+    if value is None:
+        return "unknown"
+    cleaned = value.replace("\r", "").replace("\n", "").replace(",", "")
+    return cleaned if cleaned.strip() else "unknown"
+
+
 def _split_content_blocks(content_block: str) -> list[str]:
     """Split authored text into tag blocks, each starting at an @ tag line."""
     blocks: list[str] = []
@@ -131,10 +146,11 @@ def write_content(
         # Build provenance comment. The marker names both ends of the work:
         # who prompted (the content repo's commander name) and who authored
         # (the payload's model). An absent value reads "unknown" rather than
-        # inventing one.
+        # inventing one; _marker_field strips the characters that would break
+        # parse_kv or the single-line marker invariant.
         version = VERSION
-        model_name = model or "unknown"
-        commander = config.commander_name or "unknown"
+        model_name = _marker_field(model)
+        commander = _marker_field(config.commander_name)
         timestamp = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
         provenance = (
             f"<!-- provenance: generator=edcopilot_customization_generator, "

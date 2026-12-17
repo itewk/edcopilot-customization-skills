@@ -559,6 +559,58 @@ class TestWriteContentTool:
             f"timestamp={timestamp} -->"
         )
 
+    def test_provenance_marker_sanitises_commas_and_newlines(
+        self, mock_config, monkeypatch
+    ):
+        """A comma or newline in either field cannot break the marker.
+
+        parse_kv's value class is ``[^,]+`` and the marker's invariant is one
+        line, so ``\\r``, ``\\n`` and ``,`` are stripped from both fields, and a
+        whitespace-only commander name reads as ``unknown``.
+        """
+        _set_commander_name(monkeypatch, "CMDR\r\n, Smith")
+
+        write_content(
+            system_name="Test System",
+            content_block=SAMPLE_CONTENT_BLOCK,
+            model="model,\r\nname",
+        )
+
+        custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
+        content = custom_file.read_text(encoding="utf-8")
+        marker = _last_provenance_line(content)
+        timestamp = re.search(r"timestamp=(\S+)", marker).group(1)
+
+        assert marker == (
+            "<!-- provenance: generator=edcopilot_customization_generator, "
+            f"version={VERSION}, prompted-by=CMDR Smith, "
+            f"authored-by=🤖 modelname using edcopilot-system-content@{VERSION}, "
+            f"timestamp={timestamp} -->"
+        )
+
+    def test_provenance_marker_reads_whitespace_only_commander_as_unknown(
+        self, mock_config, monkeypatch
+    ):
+        """A commander name that is only whitespace reads as an absence."""
+        _set_commander_name(monkeypatch, "   \r\n  ")
+
+        write_content(
+            system_name="Test System",
+            content_block=SAMPLE_CONTENT_BLOCK,
+        )
+
+        custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
+        content = custom_file.read_text(encoding="utf-8")
+        marker = _last_provenance_line(content)
+        timestamp = re.search(r"timestamp=(\S+)", marker).group(1)
+
+        assert marker == (
+            "<!-- provenance: generator=edcopilot_customization_generator, "
+            f"version={VERSION}, prompted-by=unknown, "
+            f"authored-by=🤖 unknown using edcopilot-system-content@{VERSION}, "
+            f"timestamp={timestamp} -->"
+        )
+
     def test_commit_stages_only_the_custom_file(self, mock_config):
         """An unrelated untracked file in the runtime repo is never swept in."""
         unrelated = mock_config / "unrelated.txt"

@@ -127,8 +127,14 @@ def _normalise_newlines(value: Any) -> Any:
     return value
 
 
-def _payload() -> dict:
-    """Read one JSON object from stdin."""
+def _payload(*, normalise_newlines: bool = True) -> dict:
+    """Read one JSON object from stdin.
+
+    ``normalise_newlines=False`` preserves the payload's own CRLF endings so a
+    validator can judge the input the caller actually sent (rules/validation.py
+    pins that ``syntax.encoding`` judges the sent input, not a normalised copy).
+    Writer commands keep the default and normalise.
+    """
     text = sys.stdin.read()
     if not text.strip():
         raise UsageError(
@@ -148,7 +154,9 @@ def _payload() -> dict:
             "error: JSON payload must be an object\n"
             "fix: the payload should be a JSON dictionary (object)"
         )
-    return _normalise_newlines(data)
+    if normalise_newlines:
+        return _normalise_newlines(data)
+    return data
 
 
 def _require_fields(data: dict, spec: dict[str, type | tuple[type, bool]]) -> None:
@@ -270,7 +278,12 @@ def _load_payload_files(
             )
             continue
         try:
-            data[json_key] = _read_utf8(_resolve_input_path(raw), json_key)
+            # D5 at the file boundary: a CRLF file must not reach a writer with
+            # its endings intact, or the writer's own newline policy doubles them
+            # (\r\n becomes \r\r\n on disk). Same normalisation as _payload().
+            data[json_key] = _normalise_newlines(
+                _read_utf8(_resolve_input_path(raw), json_key)
+            )
         except UsageError as exc:
             errors.append(str(exc))
     if errors:
@@ -749,7 +762,10 @@ def command_save_definition(args: argparse.Namespace) -> int:
 
 
 def command_validate_content(args: argparse.Namespace) -> int:
-    data = _payload()
+    # normalise_newlines=False: syntax.encoding must judge the payload's own
+    # endings (rules/validation.py's pinned invariant), so the reader boundary
+    # must not rewrite CRLF to LF here.
+    data = _payload(normalise_newlines=False)
     _require_fields(data, PAYLOAD_SPECS["validate-content"])
     # After payload validation, before the rules run: a refused command must
     # not report a verdict on work the repository does not define yet.
