@@ -64,6 +64,7 @@ class Config:
 
     # Optional settings
     auto_commit: bool = True
+    commander_name: Optional[str] = None
     raven_api_url: str = DEFAULT_RAVEN_API_URL
     inara_api_key: Optional[str] = None
     spansh_enabled: bool = True

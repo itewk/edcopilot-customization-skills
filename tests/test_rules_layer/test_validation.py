@@ -18,6 +18,7 @@ from edcg.rules.validation import (
     load_kinds,
     merge_rules,
     parse_content,
+    parse_kv,
     rule_filters_banned,
     rule_syntax_filter_known,
     validate_content,
@@ -1495,6 +1496,11 @@ class TestValidateContentAPI:
 
 class TestParseContent:
     """Tests for content parsing utilities."""
+
+    def test_parse_kv_accepts_hyphenated_keys(self):
+        """The structured marker's prompted-by/authored-by keys parse."""
+        parsed = parse_kv("prompted-by=CMDR X, authored-by=🤖 Y")
+        assert parsed == {"prompted-by": "CMDR X", "authored-by": "🤖 Y"}
 
     def test_parse_content_extracts_tags(self, tmp_path):
         """parse_content should extract tags and phrases."""

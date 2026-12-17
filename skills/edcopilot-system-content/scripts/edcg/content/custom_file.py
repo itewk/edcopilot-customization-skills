@@ -105,8 +105,8 @@ def write_content(
     Returns:
         WriteResult with file_path (Path to the custom file) and commit_hash (short hash or None).
 
-    The provenance comment format:
-    <!-- provenance: edcopilot_customization_generator {version} — {model} — {timestamp} -->
+    The provenance comment format (one line, structured body):
+    <!-- provenance: generator=edcopilot_customization_generator, version={version}, prompted-by={commander}, authored-by=🤖 {model} using edcopilot-system-content@{version}, timestamp={timestamp} -->
 
     Commit message format:
     edcg: content {system}
@@ -123,11 +123,20 @@ def write_content(
         if not custom_file.exists():
             custom_file.write_text("", encoding="utf-8", newline="\r\n")
 
-        # Build provenance comment
+        # Build provenance comment. The marker names both ends of the work:
+        # who prompted (the content repo's commander name) and who authored
+        # (the payload's model). An absent value reads "unknown" rather than
+        # inventing one.
         version = VERSION
         model_name = model or "unknown"
+        commander = config.commander_name or "unknown"
         timestamp = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
-        provenance = f"<!-- provenance: edcopilot_customization_generator {version} — {model_name} — {timestamp} -->"
+        provenance = (
+            f"<!-- provenance: generator=edcopilot_customization_generator, "
+            f"version={version}, prompted-by={commander}, "
+            f"authored-by=🤖 {model_name} using edcopilot-system-content@{version}, "
+            f"timestamp={timestamp} -->"
+        )
 
         # Prepare the content to append: a provenance marker before each tag block,
         # so the file reads as labelled blocks rather than one marker over many.
@@ -159,7 +168,9 @@ def write_content(
     commit_hash = None
     if config.auto_commit and GitRepo.is_repo(custom_file.parent):
         with GitRepo(custom_file.parent) as repo:
-            repo.add_all()
+            # Stage only the file this function wrote. An unrelated untracked
+            # file in the runtime repo must never be swept into the commit.
+            repo.add(CUSTOM_FILE_NAME)
             commit_message = f"{COMMIT_PREFIX}: content {system_name}"
             commit_message = _append_co_author_trailer(commit_message, commit_co_author)
             commit_hash = repo.commit(commit_message)

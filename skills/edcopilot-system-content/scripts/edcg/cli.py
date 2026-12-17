@@ -104,6 +104,22 @@ def _fail(message: str) -> int:
     return 1
 
 
+def _normalise_newlines(value: Any) -> Any:
+    """Normalise CRLF to LF in every string a payload carries (D5).
+
+    The writer applies its own newline policy; a payload that already carries
+    CRLF would otherwise double the endings. Lists and nested objects (such as
+    rewrite-tag's ``replace`` map) are walked too, so no text field escapes.
+    """
+    if isinstance(value, str):
+        return value.replace("\r\n", "\n")
+    if isinstance(value, list):
+        return [_normalise_newlines(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _normalise_newlines(item) for key, item in value.items()}
+    return value
+
+
 def _payload() -> dict:
     """Read one JSON object from stdin."""
     text = sys.stdin.read()
@@ -125,7 +141,7 @@ def _payload() -> dict:
             "error: JSON payload must be an object\n"
             "fix: the payload should be a JSON dictionary (object)"
         )
-    return data
+    return _normalise_newlines(data)
 
 
 def _require_fields(data: dict, spec: dict[str, type | tuple[type, bool]]) -> None:
@@ -1173,6 +1189,7 @@ Where content.json is:
 {
   "content_block": "@SystemGreeting<~>Test System\\nHello world.\\n",
   "system_name": "Test System",
+  "model": "<model name>",
   "commit_co_author": "<harness> (<models>) <email>"
 }""",
     )

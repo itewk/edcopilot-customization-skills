@@ -398,7 +398,7 @@ def merge_rules(
 def parse_kv(body: str) -> dict:
     """Parse key=value pairs from provenance body."""
     out = {}
-    for m in re.finditer(r"([A-Za-z_]+)\s*=\s*([^,]+)", body):
+    for m in re.finditer(r"([A-Za-z_-]+)\s*=\s*([^,]+)", body):
         out[m.group(1).strip()] = m.group(2).strip()
     return out
 

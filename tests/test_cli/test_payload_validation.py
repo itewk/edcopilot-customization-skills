@@ -6,6 +6,7 @@ and wrong-typed fields are usage errors: exit 2, one ``error:``/``fix:`` pair
 per fault on stderr, nothing on stdout, and no traceback.
 """
 
+import argparse
 import io
 import json
 from unittest.mock import patch
@@ -25,6 +26,23 @@ def test_dossier_as_object_aggregates_faults(capsys):
     assert "fix:" in captured.err
     assert "Traceback" not in captured.err
     assert captured.out == ""
+
+
+def test_write_content_help_example_documents_model():
+    """The marker's authored-by reads the payload's optional model field.
+
+    The worked example is the only place a caller learns the field exists, so
+    it must show it.
+    """
+    parser = cli.build_parser()
+    write_parser = next(
+        choice
+        for action in parser._actions
+        if isinstance(action, argparse._SubParsersAction)
+        for name, choice in action.choices.items()
+        if name == "write-content"
+    )
+    assert '"model"' in write_parser.epilog
 
 
 def test_save_definition_reports_every_missing_field(capsys):
