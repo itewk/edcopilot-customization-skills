@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from edcg import cli
-from support import run_git
+from support import FixedStdin, run_git
 
 DOSSIER = "# Test System\n\nDossier body.\n"
 RULES = '[system]\nnames = ["Test System"]\n'
@@ -26,12 +26,8 @@ ALL_RULES = '[rules.content.station_landable]\nseverity = "error"\n'
 
 
 def _run(argv, stdin=""):
-    class _Stdin:
-        def read(self):
-            return stdin
-
     original = sys.stdin
-    sys.stdin = _Stdin()
+    sys.stdin = FixedStdin(stdin)
     try:
         return cli.main(argv)
     finally:

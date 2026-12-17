@@ -77,11 +77,17 @@ def test_full_branch_workflow_across_processes(tmp_path):
     content_root, runtime_root, env = _environment(tmp_path)
 
     # branch start in one process
-    started = _json(_cli(env, content_root, "branch", "start", "test feature"))
+    started_reply = _cli(env, content_root, "branch", "start", "test feature")
+    started = _json(started_reply)
     branch_name = started["branch_name"]
     assert branch_name
     assert "content" in started["repos_branched"]
     assert "runtime" in started["repos_branched"]
+    # The runtime root IS a git repository here, so no warning line may appear.
+    assert (
+        "warning: runtime root is not a git repository"
+        not in started_reply.stderr.splitlines()
+    )
 
     # a separate process reads the active branch back from git
     status = _json(_cli(env, content_root, "branch", "status"))

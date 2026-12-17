@@ -467,3 +467,27 @@ class TestCommanderName:
         config = load_config({"EDCG_CONTENT_DEFINITIONS_ROOT": str(tmp_path)})
 
         assert config.commander_name is None
+
+    def test_load_config_reads_a_blank_commander_name_as_unset(self, tmp_path):
+        """A blank name is an absence, never an empty field."""
+        from edcg.common.config import CONFIG_FILENAME
+
+        (tmp_path / CONFIG_FILENAME).write_text(
+            '[commander]\nname = ""\n', encoding="utf-8"
+        )
+
+        config = load_config({"EDCG_CONTENT_DEFINITIONS_ROOT": str(tmp_path)})
+
+        assert config.commander_name is None
+
+    def test_load_config_reads_a_non_string_commander_name_as_unset(self, tmp_path):
+        """A non-string name is reported missing, never coerced to a string."""
+        from edcg.common.config import CONFIG_FILENAME
+
+        (tmp_path / CONFIG_FILENAME).write_text(
+            "[commander]\nname = 42\n", encoding="utf-8"
+        )
+
+        config = load_config({"EDCG_CONTENT_DEFINITIONS_ROOT": str(tmp_path)})
+
+        assert config.commander_name is None

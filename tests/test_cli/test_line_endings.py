@@ -13,6 +13,7 @@ import json
 import sys
 
 from edcg import cli
+from support import FixedStdin
 
 
 def _run(argv, stdin=None):
@@ -20,12 +21,8 @@ def _run(argv, stdin=None):
     if stdin is None:
         return cli.main(argv)
 
-    class _Stdin:
-        def read(self):
-            return stdin
-
     original = sys.stdin
-    sys.stdin = _Stdin()
+    sys.stdin = FixedStdin(stdin)
     try:
         return cli.main(argv)
     finally:

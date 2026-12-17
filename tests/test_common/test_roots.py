@@ -184,6 +184,73 @@ class TestEddcopilotRootResolution:
         assert result.diagnosis is not None
         assert "User custom files" in result.diagnosis
 
+    def test_own_name_diagnosis_is_case_insensitive(self, tmp_path, monkeypatch):
+        """A value naming the folder in another case is still diagnosed."""
+        custom = tmp_path / "user custom files"
+        custom.mkdir()
+        monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(custom))
+        result = resolve_edcopilot_root(tmp_path, os.environ)
+        assert result.path is None
+        assert result.diagnosis is not None
+        assert "must name EDCoPilot's root" in result.diagnosis
+
+    def test_trailing_separator_value_is_diagnosed(self, tmp_path, monkeypatch):
+        """A value with a trailing separator still names the folder itself."""
+        custom = tmp_path / "User custom files"
+        custom.mkdir()
+        monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(custom) + os.sep)
+        result = resolve_edcopilot_root(tmp_path, os.environ)
+        assert result.path is None
+        assert result.diagnosis is not None
+        assert "must name EDCoPilot's root" in result.diagnosis
+
+    def test_stored_value_naming_the_folder_itself_is_diagnosed(self, tmp_path):
+        """The config-source old-meaning value carries the diagnosis, by source."""
+        custom = tmp_path / "User custom files"
+        custom.mkdir()
+        (tmp_path / "edcopilot-customization-generator.toml").write_text(
+            f'[roots]\nedcopilot = "{custom.as_posix()}"\n')
+        result = resolve_edcopilot_root(tmp_path, {})
+        assert result.path is None
+        assert result.source == "config"
+        assert result.diagnosis is not None
+        assert "must name EDCoPilot's root" in result.diagnosis
+
+    def test_stored_root_without_child_reports_missing(self, tmp_path):
+        """The config-source root without its child reports the expected child."""
+        root = tmp_path / "root"
+        root.mkdir()
+        (tmp_path / "edcopilot-customization-generator.toml").write_text(
+            f'[roots]\nedcopilot = "{root.as_posix()}"\n')
+        result = resolve_edcopilot_root(tmp_path, {})
+        assert result.path is None
+        assert result.source == "config"
+        assert result.missing == root / "User custom files"
+        assert result.diagnosis is None
+
+    def test_env_root_with_missing_child_does_not_fall_back_to_stored(
+        self, tmp_path, monkeypatch
+    ):
+        """No-fallback: an env root lacking the child reports missing, period.
+
+        A valid stored root must not rescue an env-named root whose child is
+        missing: the env var wins only when it names a usable root, and a
+        missing child is the answer, not a reason to try the next source.
+        """
+        stored = tmp_path / "stored"
+        (stored / "User custom files").mkdir(parents=True)
+        (tmp_path / "edcopilot-customization-generator.toml").write_text(
+            f'[roots]\nedcopilot = "{stored.as_posix()}"\n')
+        env_root = tmp_path / "env_root"
+        env_root.mkdir()
+        monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(env_root))
+
+        result = resolve_edcopilot_root(tmp_path, os.environ)
+        assert result.path is None
+        assert result.missing == env_root / "User custom files"
+        assert result.source == "env"
+        assert result.diagnosis is None
+
     def test_existing_root_not_rescaffolded(self, tmp_path):
         """Test that existing root returns state 'existing'."""
         # Create a directory with systems/
