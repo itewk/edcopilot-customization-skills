@@ -54,8 +54,9 @@ def _journal_dir_with_logs(root):
 def _plausible_edcopilot_root(root):
     """A directory that passes the "looks like EDCoPilot" check."""
     runtime = root / "runtime"
-    runtime.mkdir()
-    (runtime / "EDCoPilot.SpeechExtensions.Custom.txt").write_text(
+    custom_files = runtime / "User custom files"
+    custom_files.mkdir(parents=True)
+    (custom_files / "EDCoPilot.SpeechExtensions.Custom.txt").write_text(
         "", encoding="utf-8"
     )
     return runtime
@@ -184,8 +185,9 @@ def test_doctor_accepts_a_plausible_edcopilot_root_without_a_warning(
     tmp_path, capsys
 ):
     runtime = tmp_path / "runtime"
-    runtime.mkdir()
-    (runtime / "EDCoPilot.SpeechExtensions.Custom.txt").write_text(
+    custom_files = runtime / "User custom files"
+    custom_files.mkdir(parents=True)
+    (custom_files / "EDCoPilot.SpeechExtensions.Custom.txt").write_text(
         "", encoding="utf-8"
     )
     cli.os.environ["EDCG_EDCOPILOT_ROOT"] = str(runtime)
@@ -199,7 +201,7 @@ def test_doctor_warns_when_the_edcopilot_root_has_no_edcopilot_files(
     tmp_path, capsys
 ):
     runtime = tmp_path / "runtime"
-    runtime.mkdir()
+    (runtime / "User custom files").mkdir(parents=True)
     cli.os.environ["EDCG_EDCOPILOT_ROOT"] = str(runtime)
 
     assert cli.main(["doctor"]) == 0

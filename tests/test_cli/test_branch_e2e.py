@@ -29,7 +29,8 @@ def _init_repo(root: Path) -> None:
 
 def _environment(tmp_path: Path) -> tuple[Path, Path, dict]:
     content_root = tmp_path / "content"
-    runtime_root = tmp_path / "runtime"
+    edcopilot_root = tmp_path / "runtime"
+    runtime_root = edcopilot_root / "User custom files"
 
     _init_repo(content_root)
     _init_repo(runtime_root)
@@ -48,7 +49,7 @@ def _environment(tmp_path: Path) -> tuple[Path, Path, dict]:
     env.update(
         {
             "EDCG_CONTENT_DEFINITIONS_ROOT": str(content_root),
-            "EDCG_EDCOPILOT_ROOT": str(runtime_root),
+            "EDCG_EDCOPILOT_ROOT": str(edcopilot_root),
             "EDCG_AUTO_COMMIT": "true",
         }
     )
@@ -188,7 +189,7 @@ def test_branch_start_uses_the_stored_edcopilot_root(tmp_path):
         if key != "EDCG_EDCOPILOT_ROOT"
     }
     (content_root / "edcopilot-customization-generator.toml").write_text(
-        f'[roots]\nedcopilot = "{runtime_root.as_posix()}"\n', encoding="utf-8"
+        f'[roots]\nedcopilot = "{runtime_root.parent.as_posix()}"\n', encoding="utf-8"
     )
 
     started = _json(_cli(stored_env, content_root, "branch", "start", "stored root"))

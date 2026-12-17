@@ -57,7 +57,10 @@ This station was built by Raven Colonial.
 @pytest.fixture
 def temp_edcopilot_root(git_repo):
     """A committed EDCoPilot root whose custom file holds sample content."""
-    repo_path = git_repo(files={"README.md": "# Test EDCoPilot Root"})
+    repo_path = git_repo(
+        name="EDCoPilot/User custom files",
+        files={"README.md": "# Test EDCoPilot Root"},
+    )
     custom_file = repo_path / "EDCoPilot.SpeechExtensions.Custom.txt"
     custom_file.write_text(SAMPLE_CUSTOM_CONTENT, encoding="utf-8", newline="\r\n")
     _git(repo_path, "add", "-A")
@@ -68,7 +71,10 @@ def temp_edcopilot_root(git_repo):
 @pytest.fixture
 def temp_edcopilot_root_with_markers(git_repo):
     """As ``temp_edcopilot_root``, with UPDATEDB markers already present."""
-    repo_path = git_repo(files={"README.md": "# Test EDCoPilot Root"})
+    repo_path = git_repo(
+        name="EDCoPilot/User custom files",
+        files={"README.md": "# Test EDCoPilot Root"},
+    )
     custom_file = repo_path / "EDCoPilot.SpeechExtensions.Custom.txt"
     custom_file.write_text(
         SAMPLE_CUSTOM_CONTENT_WITH_UPDATEDB, encoding="utf-8", newline="\r\n"
@@ -81,7 +87,7 @@ def temp_edcopilot_root_with_markers(git_repo):
 @pytest.fixture
 def mock_config(temp_edcopilot_root, monkeypatch):
     """Point the content layer at the temp EDCoPilot root (env-based config)."""
-    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(temp_edcopilot_root))
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(temp_edcopilot_root.parent))
     monkeypatch.setenv("EDCG_AUTO_COMMIT", "true")
     # Return just the path, since Config no longer has edcopilot_root field
     return temp_edcopilot_root
@@ -90,7 +96,9 @@ def mock_config(temp_edcopilot_root, monkeypatch):
 @pytest.fixture
 def mock_config_with_markers(temp_edcopilot_root_with_markers, monkeypatch):
     """As mock_config, for the fixture whose content already carries markers."""
-    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(temp_edcopilot_root_with_markers))
+    monkeypatch.setenv(
+        "EDCG_EDCOPILOT_ROOT", str(temp_edcopilot_root_with_markers.parent)
+    )
     monkeypatch.setenv("EDCG_AUTO_COMMIT", "true")
     return temp_edcopilot_root_with_markers
 

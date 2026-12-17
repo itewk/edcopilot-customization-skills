@@ -105,7 +105,16 @@ def resolve_custom_file(
 
     environment = os.environ if env is None else env
     config = get_config(environment)
-    root = resolve_edcopilot_root(config.content_definitions_root, environment).path
+    resolved = resolve_edcopilot_root(config.content_definitions_root, environment)
+    if resolved.diagnosis is not None:
+        raise FileNotFoundError(resolved.diagnosis)
+    if resolved.missing is not None:
+        raise FileNotFoundError(
+            "Could not resolve EDCoPilot's custom-files folder: expected "
+            f"{resolved.missing} under the configured EDCoPilot root; create it "
+            "or point EDCG_EDCOPILOT_ROOT / roots.edcopilot at EDCoPilot's root"
+        )
+    root = resolved.path
     if root is None:
         raise FileNotFoundError(
             "Could not resolve EDCoPilot's root: set EDCG_EDCOPILOT_ROOT or store "

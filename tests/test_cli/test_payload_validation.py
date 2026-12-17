@@ -110,7 +110,7 @@ def test_write_content_content_block_may_be_absent(
     # are already staged in the runtime repo; only a wrong type is a fault
     # (see test_write_content_wrong_type above).
     runtime = tmp_path / "runtime"
-    runtime.mkdir()
+    (runtime / "User custom files").mkdir(parents=True)
     monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
     monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
     monkeypatch.setenv("EDCG_AUTO_COMMIT", "false")

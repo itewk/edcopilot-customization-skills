@@ -30,12 +30,28 @@ class EdcopilotRootResult:
 
     ``path`` is the resolved folder when it is usable. ``source`` says where the
     answer came from: ``"env"``, ``"config"`` or ``"ask"``. ``stale`` carries a
-    configured-but-missing path so callers can report it by name.
+    configured-but-missing path so callers can report it by name. ``derived`` is
+    true when ``path`` was derived from a configured root (the configured value
+    names EDCoPilot's root; the custom-files folder is its child). ``missing``
+    names the expected child folder when a configured root lacks it. ``diagnosis``
+    carries the old-meaning value diagnosis (a configured value naming the
+    custom-files folder itself).
     """
 
     path: Optional[Path]
     source: str
     stale: Optional[Path]
+    derived: bool = False
+    missing: Optional[Path] = None
+    diagnosis: Optional[str] = None
+
+
+CUSTOM_FILES_DIR_NAME = "User custom files"
+_OLD_MEANING_DIAGNOSIS = (
+    "EDCG_EDCOPILOT_ROOT/roots.edcopilot names the custom-files folder itself; "
+    "under the new semantic it must name EDCoPilot's root (the directory "
+    "containing 'User custom files')"
+)
 
 
 @dataclass
@@ -169,9 +185,14 @@ def load_config(env: Mapping[str, str]) -> Config:
     if edcopilot_logs_value is not None:
         edcopilot_logs_dir = Path(edcopilot_logs_value)
     elif environment_root is not None:
-        # EDCoPilot keeps its logs beside the "User custom files" folder.
-        candidate = environment_root.parent / "logs"
-        edcopilot_logs_dir = candidate if candidate.is_dir() else None
+        # EDCoPilot keeps its logs at the root, beside "User custom files";
+        # the parent fallback survives only for a value naming that folder.
+        candidate = environment_root / "logs"
+        if environment_root.is_dir() and candidate.is_dir():
+            edcopilot_logs_dir = candidate
+        else:
+            fallback = environment_root.parent / "logs"
+            edcopilot_logs_dir = fallback if fallback.is_dir() else None
     else:
         edcopilot_logs_dir = None
 
@@ -253,6 +274,28 @@ def _stored_path(root: Path, raw: str) -> Path:
     return candidate
 
 
+def _resolve_configured_root(value: Path, source: str) -> EdcopilotRootResult:
+    """Derive ``<value>/User custom files`` from a configured existing root.
+
+    A value naming the custom-files folder itself is diagnosed, never
+    reinterpreted; a root without the child reports the expected child rather
+    than guessing.
+    """
+    if value.name.casefold() == CUSTOM_FILES_DIR_NAME.casefold():
+        return EdcopilotRootResult(
+            path=None,
+            source=source,
+            stale=None,
+            diagnosis=_OLD_MEANING_DIAGNOSIS,
+        )
+    child = value / CUSTOM_FILES_DIR_NAME
+    if child.is_dir():
+        return EdcopilotRootResult(
+            path=child, source=source, stale=None, derived=True
+        )
+    return EdcopilotRootResult(path=None, source=source, stale=None, missing=child)
+
+
 def resolve_edcopilot_root(root: Path, env: Mapping[str, str]) -> EdcopilotRootResult:
     """Resolve EDCoPilot's root: env var, then stored config, then ask.
 
@@ -260,18 +303,23 @@ def resolve_edcopilot_root(root: Path, env: Mapping[str, str]) -> EdcopilotRootR
     must not shadow a valid stored path. Stored relative paths resolve against
     the content root (the config file's directory). A stored path that no longer
     exists is reported in ``stale`` and is never rewritten here.
+
+    A configured existing directory is EDCoPilot's root: the resolved ``path``
+    is its ``User custom files`` child. There is no automatic fallback when
+    that child is missing, and an old-meaning value naming the custom-files
+    folder itself is diagnosed instead of reinterpreted.
     """
     env_value = _env_value(env, "EDCG_EDCOPILOT_ROOT")
     if env_value is not None:
         env_path = Path(env_value)
         if env_path.is_dir():
-            return EdcopilotRootResult(path=env_path, source="env", stale=None)
+            return _resolve_configured_root(env_path, "env")
 
     stored_raw = _read_stored_raw(root)
     if stored_raw is not None:
         stored_path = _stored_path(root, stored_raw)
         if stored_path.is_dir():
-            return EdcopilotRootResult(path=stored_path, source="config", stale=None)
+            return _resolve_configured_root(stored_path, "config")
         return EdcopilotRootResult(path=None, source="config", stale=stored_path)
 
     return EdcopilotRootResult(path=None, source="ask", stale=None)

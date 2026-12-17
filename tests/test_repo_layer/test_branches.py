@@ -26,9 +26,10 @@ def branch_paths(tmp_path, monkeypatch):
     """
     content_root = tmp_path / "content"
     content_root.mkdir(parents=True, exist_ok=True)
-    runtime_root = tmp_path / "runtime"
+    edcopilot_root = tmp_path / "runtime"
+    runtime_root = edcopilot_root / "User custom files"
     runtime_root.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime_root))
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(edcopilot_root))
 
     cfg = MagicMock()
     cfg.content_definitions_root = content_root

@@ -24,9 +24,10 @@ class TestLoadConfig:
         with tempfile.TemporaryDirectory() as tmpdir:
             content_definitions_root = Path(tmpdir) / "content_definitions"
             edcopilot_root = Path(tmpdir) / "edcopilot"
+            custom_files = edcopilot_root / "User custom files"
             content_definitions_root.mkdir()
             (content_definitions_root / "systems").mkdir()
-            edcopilot_root.mkdir()
+            custom_files.mkdir(parents=True)
 
             env_vars = {
                 "EDCG_CONTENT_DEFINITIONS_ROOT": str(content_definitions_root),
@@ -44,7 +45,7 @@ class TestLoadConfig:
             assert not hasattr(config, "edcopilot_root")
             assert (
                 resolve_edcopilot_root(config.content_definitions_root, env_vars).path
-                == edcopilot_root
+                == custom_files
             )
             assert config.auto_commit is False
             assert config.raven_api_url == "https://custom.raven.url"
@@ -56,9 +57,10 @@ class TestLoadConfig:
         with tempfile.TemporaryDirectory() as tmpdir:
             content_definitions_root = Path(tmpdir) / "content_definitions"
             edcopilot_root = Path(tmpdir) / "edcopilot"
+            custom_files = edcopilot_root / "User custom files"
             content_definitions_root.mkdir()
             (content_definitions_root / "systems").mkdir()
-            edcopilot_root.mkdir()
+            custom_files.mkdir(parents=True)
 
             env_vars = {
                 "EDCG_CONTENT_DEFINITIONS_ROOT": str(content_definitions_root),
@@ -72,7 +74,7 @@ class TestLoadConfig:
             assert not hasattr(config, "edcopilot_root")
             assert (
                 resolve_edcopilot_root(config.content_definitions_root, env_vars).path
-                == edcopilot_root
+                == custom_files
             )
             # Check defaults
             assert config.auto_commit is True
@@ -85,9 +87,10 @@ class TestLoadConfig:
         with tempfile.TemporaryDirectory() as tmpdir:
             content_definitions_root = Path(tmpdir) / "content_definitions"
             edcopilot_root = Path(tmpdir) / "edcopilot"
+            custom_files = edcopilot_root / "User custom files"
             content_definitions_root.mkdir()
             (content_definitions_root / "systems").mkdir()
-            edcopilot_root.mkdir()
+            custom_files.mkdir(parents=True)
 
             env_vars = {
                 "edcg_content_definitions_root": str(content_definitions_root),  # lowercase
@@ -101,7 +104,7 @@ class TestLoadConfig:
             assert not hasattr(config, "edcopilot_root")
             assert (
                 resolve_edcopilot_root(config.content_definitions_root, env_vars).path
-                == edcopilot_root
+                == custom_files
             )
 
     def test_boolean_coercion_from_string(self):
@@ -256,7 +259,7 @@ class TestCWDResolution:
     def test_blank_cwd_is_allowed(self, monkeypatch, tmp_path):
         """Test that blank repo (no systems/ or toml) is allowed."""
         edcopilot = tmp_path / "edcopilot"
-        edcopilot.mkdir()
+        (edcopilot / "User custom files").mkdir(parents=True)
         monkeypatch.chdir(tmp_path)
         monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(edcopilot))
         monkeypatch.delenv("EDCG_CONTENT_DEFINITIONS_ROOT", raising=False)
@@ -266,7 +269,8 @@ class TestCWDResolution:
         # The raw field is gone; the resolver still finds the env-named root.
         assert not hasattr(config, "edcopilot_root")
         assert (
-            resolve_edcopilot_root(config.content_definitions_root, os.environ).path == edcopilot
+            resolve_edcopilot_root(config.content_definitions_root, os.environ).path
+            == edcopilot / "User custom files"
         )
 
     def test_empty_env_var_falls_back_to_cwd(self, monkeypatch, tmp_path):
@@ -382,6 +386,38 @@ class TestEdcopilotRootRemoval:
         assert not hasattr(config, "edcopilot_root"), (
             "Config should no longer have an edcopilot_root field after removal"
         )
+
+
+class TestLogsDirDerivationNewRoot:
+    """Logs dir derivation when the env var names EDCoPilot's root."""
+
+    def test_logs_dir_is_under_the_configured_root(self, monkeypatch, tmp_path):
+        (tmp_path / "systems").mkdir()
+        root = tmp_path / "EDCoPilot"
+        (root / "User custom files").mkdir(parents=True)
+        logs = root / "logs"
+        logs.mkdir()
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.delenv("EDCG_CONTENT_DEFINITIONS_ROOT", raising=False)
+        monkeypatch.delenv("EDCG_EDCOPILOT_LOGS_DIR", raising=False)
+        monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(root))
+
+        config = load_config(os.environ)
+        assert config.edcopilot_logs_dir == logs
+
+    def test_logs_dir_falls_back_to_parent_logs(self, monkeypatch, tmp_path):
+        (tmp_path / "systems").mkdir()
+        root = tmp_path / "EDCoPilot"
+        (root / "User custom files").mkdir(parents=True)
+        logs = tmp_path / "logs"
+        logs.mkdir()
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.delenv("EDCG_CONTENT_DEFINITIONS_ROOT", raising=False)
+        monkeypatch.delenv("EDCG_EDCOPILOT_LOGS_DIR", raising=False)
+        monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(root))
+
+        config = load_config(os.environ)
+        assert config.edcopilot_logs_dir == logs
 
 
 class TestUnreadableConfigFile:

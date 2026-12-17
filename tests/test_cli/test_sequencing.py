@@ -81,12 +81,13 @@ def _define(root, name: str = NAME) -> None:
 
 def _environment(monkeypatch, tmp_path, custom_text: str | None = None):
     """A content root, an EDCoPilot runtime root, and no automatic commits."""
-    runtime = tmp_path / "runtime"
-    runtime.mkdir(exist_ok=True)
+    edcopilot_root = tmp_path / "runtime"
+    runtime = edcopilot_root / "User custom files"
+    runtime.mkdir(parents=True, exist_ok=True)
     if custom_text is not None:
         (runtime / CUSTOM_FILE_NAME).write_text(custom_text, encoding="utf-8")
     monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
-    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(edcopilot_root))
     monkeypatch.setenv("EDCG_AUTO_COMMIT", "false")
     return runtime
 

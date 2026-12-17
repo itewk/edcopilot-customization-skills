@@ -57,7 +57,10 @@ class TestWriteContentTool:
     @pytest.fixture
     def temp_edcopilot_root(self, git_repo):
         """A committed EDCoPilot root with the custom file in place."""
-        repo_path = git_repo(files={"README.md": "# Test EDCoPilot Root"})
+        repo_path = git_repo(
+            name="EDCoPilot/User custom files",
+            files={"README.md": "# Test EDCoPilot Root"},
+        )
         custom_file = repo_path / "EDCoPilot.SpeechExtensions.Custom.txt"
         custom_file.write_text(
             EXISTING_CUSTOM_CONTENT, encoding="utf-8", newline="\r\n"
@@ -69,8 +72,8 @@ class TestWriteContentTool:
     @pytest.fixture
     def temp_edcopilot_root_no_git(self, tmp_path):
         """A plain EDCoPilot root (no git) with the custom file in place."""
-        repo_path = tmp_path / "edcopilot_root"
-        repo_path.mkdir()
+        repo_path = tmp_path / "edcopilot_root" / "User custom files"
+        repo_path.mkdir(parents=True)
         (repo_path / "EDCoPilot.SpeechExtensions.Custom.txt").write_text(
             EXISTING_CUSTOM_CONTENT, encoding="utf-8", newline="\r\n"
         )
@@ -79,7 +82,7 @@ class TestWriteContentTool:
     @pytest.fixture
     def mock_config(self, temp_edcopilot_root, monkeypatch):
         """Point the content layer at the temp EDCoPilot root (env-based config)."""
-        monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(temp_edcopilot_root))
+        monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(temp_edcopilot_root.parent))
         monkeypatch.setenv("EDCG_AUTO_COMMIT", "true")
         # Return just the path, since Config no longer has edcopilot_root field
         return temp_edcopilot_root
@@ -87,7 +90,7 @@ class TestWriteContentTool:
     @pytest.fixture
     def mock_config_no_git(self, temp_edcopilot_root_no_git, monkeypatch):
         """As mock_config, for a root that is not a git repository."""
-        monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(temp_edcopilot_root_no_git))
+        monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(temp_edcopilot_root_no_git.parent))
         monkeypatch.setenv("EDCG_AUTO_COMMIT", "true")
         # Return just the path, since Config no longer has edcopilot_root field
         return temp_edcopilot_root_no_git

@@ -61,6 +61,18 @@ def resolve_runtime_root(
         resolved = resolve_edcopilot_root(content_root, env_map)
         if resolved.path is not None:
             return resolved.path
+        if resolved.diagnosis is not None:
+            raise ConfigError(
+                f"EDCoPilot root is unusable: {resolved.diagnosis}. Set "
+                "EDCG_EDCOPILOT_ROOT or update roots.edcopilot in the config file "
+                "to EDCoPilot's root."
+            )
+        if resolved.missing is not None:
+            raise ConfigError(
+                "EDCoPilot root is unusable: expected folder does not exist: "
+                f"{resolved.missing}. Set EDCG_EDCOPILOT_ROOT or update "
+                "roots.edcopilot in the config file to EDCoPilot's root."
+            )
         if resolved.stale is not None:
             raise ConfigError(
                 "EDCoPilot root is unusable: configured path no longer exists: "
