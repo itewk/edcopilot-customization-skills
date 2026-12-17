@@ -55,10 +55,12 @@ _MAX_STATION_BODIES = 20
 CONFIG_TEMPLATE = """\
 # edcg content repository configuration.
 #
-# EDCoPilot's "User custom files" folder is resolved from EDCG_EDCOPILOT_ROOT,
-# then from the roots.edcopilot key below, then by asking the caller.
+# EDCoPilot's root — the directory the game installs into — is named by
+# EDCG_EDCOPILOT_ROOT, then by the roots.edcopilot key below, then by asking
+# the caller; the skill derives the "User custom files" folder as
+# <root>\\User custom files and refuses when that child folder is missing.
 [roots]
-# edcopilot = "C:/Users/you/Saved Games/Frontier Developments/Elite Dangerous"
+# edcopilot = "C:/EDCoPilot"
 
 # The commander who prompts content generation. The provenance marker's
 # prompted-by field reads this name, or "unknown" while it is unset; doctor

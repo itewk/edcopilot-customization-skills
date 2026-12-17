@@ -153,9 +153,10 @@ Nothing is stored — the transcript is the record, so a skip is never silent.
 ## C. Write and stage the content
 
 EDCoPilot must be closed before anything writes the custom file or changes
-markers. Commits in this section land in the **runtime repository** — EDCoPilot's
-root, the directory holding `EDCoPilot.SpeechExtensions.Custom.txt` — and only
-when `EDCG_AUTO_COMMIT` is true (the default) and that root is a git repository.
+markers. Commits in this section land in the **runtime repository** — the
+derived custom-files folder (`<root>\User custom files`), the directory holding
+`EDCoPilot.SpeechExtensions.Custom.txt` — and only when `EDCG_AUTO_COMMIT` is
+true (the default) and that folder is a git repository.
 A `--no-git` bootstrap or a non-repository EDCoPilot root means no commits: the
 files are still written, so run the `git log` checks below at the runtime root
 only when it is a repository.

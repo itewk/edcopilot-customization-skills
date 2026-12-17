@@ -224,6 +224,21 @@ records the refusal-and-skip rule before the content steps.
     boundaries (`\v` `\f` `\x1c`-`\x1e` `\x85` `\u2028` `\u2029`), can still
     corrupt the single-line provenance marker; a whitelist filter on marker
     fields would close both holes.
+22. **`markdb` add/remove commit hygiene:** `markdb` still stages with
+    `repo.add_all()`, the same hygiene class finding G4 closed for
+    `write_content` (exact-path runtime commits). Follow-up: mirror the
+    `custom_file.resolve().relative_to(repo.path)` precedent in
+    `content/custom_file.py` and assert the committed paths exactly with a
+    real-git test in the style of `tests/test_content_layer/test_write_content.py`.
+23. **Logs-derivation precedence differs between the two resolvers:**
+    `load_config` (common/config.py) tries `<root>/logs` inside the root
+    first, then the parent; `repo/logs.py`'s `resolve_logs_dir` tries the
+    parent first, then inside. Both land on `<install>\logs` for a normal
+    layout; align them or document why they differ.
+24. **Cosmetic diagnosis parity:** `command_check_logs`' summary and
+    `repo/status.py`'s "not configured" wording could carry the diagnosis and
+    missing detail that doctor does. Cosmetic only — `status` always exits 0
+    and doctor is the authoritative FAIL surface.
 
 ## Accepted decisions — do not re-open without new evidence
 
