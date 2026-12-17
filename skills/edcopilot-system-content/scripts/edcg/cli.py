@@ -507,6 +507,10 @@ def command_init(args: argparse.Namespace) -> int:
         "assets/all.rules.toml.example to systems/all.rules.toml and review each "
         "section with the user, then gather facts for the system"
     )
+    _emit_next_hint(
+        "offer a feature branch for review - edcg.py branch start "
+        '"<description>"; run it only if the human accepts'
+    )
     return 0
 
 
@@ -935,7 +939,10 @@ def command_check_logs(args: argparse.Namespace) -> int:
 
 
 def command_branch_start(args: argparse.Namespace) -> int:
-    _emit(asdict(branches.start_branch(args.description)))
+    result = branches.start_branch(args.description)
+    _emit(asdict(result))
+    if "runtime root is not a git repository" in result.warnings:
+        print("warning: runtime root is not a git repository", file=sys.stderr)
     return 0
 
 

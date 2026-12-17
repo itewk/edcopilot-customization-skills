@@ -88,10 +88,23 @@ def test_init_success_prints_the_house_rules_hint(capsys):
         "next: adopt the house rules (SKILL.md Setup step 3) - copy "
         "assets/all.rules.toml.example to systems/all.rules.toml and review each "
         "section with the user, then gather facts for the system\n"
+        'next: offer a feature branch for review - edcg.py branch start '
+        '"<description>"; run it only if the human accepts\n'
     )
     data = json.loads(captured.out)
     assert set(data) == {"content_root", "state", "created", "git"}
     assert data["state"] == "blank"
+
+
+def test_init_success_prints_the_branch_offer_hint(capsys):
+    """The branch-for-review offer is mandatory, so init surfaces it itself."""
+    assert cli.main(["init", "--no-git"]) == 0
+
+    captured = capsys.readouterr()
+    assert (
+        "next: offer a feature branch for review - edcg.py branch start "
+        '"<description>"; run it only if the human accepts'
+    ) in captured.err.splitlines()
 
 
 def test_failed_init_prints_no_hint(tmp_path, capsys):
