@@ -5,14 +5,43 @@ the config is supplied through the environment (the content layer resolves
 roots lazily per call). No gate/pause case existed in the old suite.
 """
 
+import io
+import json
 import re
 import subprocess
+from unittest.mock import patch
 
 import pytest
 
+from edcg import cli
+from edcg.common import config as config_module
 from edcg.content.custom_file import VERSION, write_content
 from edcg.content.rewrite import get_system_content, rewrite_tag
 from support import run_git
+
+
+PROVENANCE_LINE_RE = re.compile(r"^<!--\s*provenance:.*-->$", re.MULTILINE)
+
+
+def _set_commander_name(monkeypatch, name):
+    """Give the resolved config a commander name.
+
+    The marker reads ``config.commander_name``; Task 5 supplies it from the
+    content repo's ``[commander] name`` key, so this injects it at the same
+    boundary the marker reads.
+    """
+    real_get_config = config_module.get_config
+
+    def with_commander(env=None):
+        config = real_get_config(env)
+        config.commander_name = name
+        return config
+
+    monkeypatch.setattr(config_module, "get_config", with_commander)
+
+
+def _last_provenance_line(content: str) -> str:
+    return PROVENANCE_LINE_RE.findall(content)[-1]
 
 
 # ============================================================
@@ -57,7 +86,10 @@ class TestWriteContentTool:
     @pytest.fixture
     def temp_edcopilot_root(self, git_repo):
         """A committed EDCoPilot root with the custom file in place."""
-        repo_path = git_repo(files={"README.md": "# Test EDCoPilot Root"})
+        repo_path = git_repo(
+            name="EDCoPilot/User custom files",
+            files={"README.md": "# Test EDCoPilot Root"},
+        )
         custom_file = repo_path / "EDCoPilot.SpeechExtensions.Custom.txt"
         custom_file.write_text(
             EXISTING_CUSTOM_CONTENT, encoding="utf-8", newline="\r\n"
@@ -69,8 +101,8 @@ class TestWriteContentTool:
     @pytest.fixture
     def temp_edcopilot_root_no_git(self, tmp_path):
         """A plain EDCoPilot root (no git) with the custom file in place."""
-        repo_path = tmp_path / "edcopilot_root"
-        repo_path.mkdir()
+        repo_path = tmp_path / "edcopilot_root" / "User custom files"
+        repo_path.mkdir(parents=True)
         (repo_path / "EDCoPilot.SpeechExtensions.Custom.txt").write_text(
             EXISTING_CUSTOM_CONTENT, encoding="utf-8", newline="\r\n"
         )
@@ -79,7 +111,7 @@ class TestWriteContentTool:
     @pytest.fixture
     def mock_config(self, temp_edcopilot_root, monkeypatch):
         """Point the content layer at the temp EDCoPilot root (env-based config)."""
-        monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(temp_edcopilot_root))
+        monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(temp_edcopilot_root.parent))
         monkeypatch.setenv("EDCG_AUTO_COMMIT", "true")
         # Return just the path, since Config no longer has edcopilot_root field
         return temp_edcopilot_root
@@ -87,7 +119,7 @@ class TestWriteContentTool:
     @pytest.fixture
     def mock_config_no_git(self, temp_edcopilot_root_no_git, monkeypatch):
         """As mock_config, for a root that is not a git repository."""
-        monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(temp_edcopilot_root_no_git))
+        monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(temp_edcopilot_root_no_git.parent))
         monkeypatch.setenv("EDCG_AUTO_COMMIT", "true")
         # Return just the path, since Config no longer has edcopilot_root field
         return temp_edcopilot_root_no_git
@@ -130,16 +162,21 @@ class TestWriteContentTool:
         custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
         content = custom_file.read_text(encoding="utf-8")
 
-        import re
         markers = re.findall(
-            r"^<!--\s*provenance:\s*edcopilot_customization_generator.*?-->\s*$",
+            r"^<!--\s*provenance:.*-->\s*$",
             content, re.MULTILINE,
         )
-        # One existing marker plus one per block in the sample.
+        # One existing (legacy) marker plus one per block in the sample.
         tag_count = sum(
             1 for line in SAMPLE_CONTENT_BLOCK.splitlines() if line.strip().startswith("@")
         )
         assert len(markers) == 1 + tag_count
+
+        # Every appended marker uses the structured body; the first is legacy.
+        for marker in markers[1:]:
+            assert marker.startswith(
+                "<!-- provenance: generator=edcopilot_customization_generator, "
+            )
 
         # Each authored tag is immediately preceded by its own marker.
         lines = [line for line in content.splitlines() if line.strip()]
@@ -158,9 +195,14 @@ class TestWriteContentTool:
         content = custom_file.read_text(encoding="utf-8")
 
         # Should have a provenance comment for the new content
-        # Format: <!-- provenance: edcopilot_customization_generator {version} — {model} — {timestamp} -->
-        import re
-        provenance_pattern = r"<!--\s*provenance:\s*edcopilot_customization_generator\s+[\d.]+.*—.*—.*\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}.*-->"
+        # Format: <!-- provenance: generator=..., version=..., prompted-by=...,
+        #          authored-by=🤖 {model} using edcopilot-system-content@{version},
+        #          timestamp={iso8601Z} -->
+        provenance_pattern = (
+            r"<!--\s*provenance:\s*generator=edcopilot_customization_generator,\s*"
+            r"version=[^,]+,\s*prompted-by=[^,]+,\s*authored-by=[^,]+,\s*"
+            r"timestamp=\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[^,]*-->"
+        )
         provenance_matches = re.findall(provenance_pattern, content)
 
         # Should have at least 2 provenance comments (original + new)
@@ -169,7 +211,7 @@ class TestWriteContentTool:
         # The last one should be for our new content
         last_provenance = provenance_matches[-1]
         assert "edcopilot_customization_generator" in last_provenance
-        assert "1.0.0-alpha.3" in last_provenance  # version from the packaged generator
+        assert f"version={VERSION}" in last_provenance  # the packaged generator's version
 
     def test_write_content_uses_crlf_line_endings(self, mock_config):
         """Test that write_content uses CRLF line endings."""
@@ -188,6 +230,41 @@ class TestWriteContentTool:
         lines = raw_bytes.split(b"\r\n")
         # At least some lines should end with CRLF
         assert len(lines) > 1
+
+    def test_write_content_normalises_crlf_in_a_direct_block(
+        self, mock_config_no_git
+    ):
+        """A direct caller's CRLF block must not double its endings (finding E)."""
+        crlf_block = SAMPLE_CONTENT_BLOCK.replace("\n", "\r\n")
+
+        write_content(system_name="Test System", content_block=crlf_block)
+
+        raw_bytes = (
+            mock_config_no_git / "EDCoPilot.SpeechExtensions.Custom.txt"
+        ).read_bytes()
+        assert b"\r\n" in raw_bytes
+        assert b"\r\r\n" not in raw_bytes
+        assert b"Welcome to Test System" in raw_bytes
+
+    def test_write_content_normalises_crlf_through_the_cli_payload(
+        self, mock_config_no_git
+    ):
+        """A CRLF payload through _payload() writes no doubled endings (finding E)."""
+        crlf_block = SAMPLE_CONTENT_BLOCK.replace("\n", "\r\n")
+        payload = json.dumps(
+            {"system_name": "Test System", "content_block": crlf_block}
+        )
+
+        with patch("sys.stdin", io.StringIO(payload)):
+            code = cli.main(["write-content", "--allow-no-definition"])
+
+        assert code == 0
+        raw_bytes = (
+            mock_config_no_git / "EDCoPilot.SpeechExtensions.Custom.txt"
+        ).read_bytes()
+        assert b"\r\n" in raw_bytes
+        assert b"\r\r\n" not in raw_bytes
+        assert b"Welcome to Test System" in raw_bytes
 
     def test_write_content_creates_git_commit(self, mock_config):
         """Test that write_content creates a git commit when EDCoPilot root is a repo."""
@@ -438,6 +515,129 @@ class TestWriteContentTool:
 
         # Should include the model name
         assert "TestModel-1.0" in last_provenance
+
+    def test_provenance_marker_names_the_authors(self, mock_config, monkeypatch):
+        """The marker names who prompted and who authored, in the pinned shape."""
+        _set_commander_name(monkeypatch, "CMDR Skyrunner42")
+
+        write_content(
+            system_name="Test System",
+            content_block=SAMPLE_CONTENT_BLOCK,
+            model="test-model",
+        )
+
+        custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
+        content = custom_file.read_text(encoding="utf-8")
+        marker = _last_provenance_line(content)
+        timestamp = re.search(r"timestamp=(\S+)", marker).group(1)
+
+        assert marker == (
+            "<!-- provenance: generator=edcopilot_customization_generator, "
+            f"version={VERSION}, prompted-by=CMDR Skyrunner42, "
+            f"authored-by=🤖 test-model using edcopilot-system-content@{VERSION}, "
+            f"timestamp={timestamp} -->"
+        )
+
+    def test_provenance_marker_reads_unknown_without_model_or_commander(
+        self, mock_config
+    ):
+        """Absent commander and model are reported honestly, not invented."""
+        write_content(
+            system_name="Test System",
+            content_block=SAMPLE_CONTENT_BLOCK,
+        )
+
+        custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
+        content = custom_file.read_text(encoding="utf-8")
+        marker = _last_provenance_line(content)
+        timestamp = re.search(r"timestamp=(\S+)", marker).group(1)
+
+        assert marker == (
+            "<!-- provenance: generator=edcopilot_customization_generator, "
+            f"version={VERSION}, prompted-by=unknown, "
+            f"authored-by=🤖 unknown using edcopilot-system-content@{VERSION}, "
+            f"timestamp={timestamp} -->"
+        )
+
+    def test_provenance_marker_sanitises_commas_and_newlines(
+        self, mock_config, monkeypatch
+    ):
+        """A comma or newline in either field cannot break the marker.
+
+        parse_kv's value class is ``[^,]+`` and the marker's invariant is one
+        line, so ``\\r``, ``\\n`` and ``,`` are stripped from both fields, and a
+        whitespace-only commander name reads as ``unknown``.
+        """
+        _set_commander_name(monkeypatch, "CMDR\r\n, Smith")
+
+        write_content(
+            system_name="Test System",
+            content_block=SAMPLE_CONTENT_BLOCK,
+            model="model,\r\nname",
+        )
+
+        custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
+        content = custom_file.read_text(encoding="utf-8")
+        marker = _last_provenance_line(content)
+        timestamp = re.search(r"timestamp=(\S+)", marker).group(1)
+
+        assert marker == (
+            "<!-- provenance: generator=edcopilot_customization_generator, "
+            f"version={VERSION}, prompted-by=CMDR Smith, "
+            f"authored-by=🤖 modelname using edcopilot-system-content@{VERSION}, "
+            f"timestamp={timestamp} -->"
+        )
+
+    def test_provenance_marker_reads_whitespace_only_commander_as_unknown(
+        self, mock_config, monkeypatch
+    ):
+        """A commander name that is only whitespace reads as an absence."""
+        _set_commander_name(monkeypatch, "   \r\n  ")
+
+        write_content(
+            system_name="Test System",
+            content_block=SAMPLE_CONTENT_BLOCK,
+        )
+
+        custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
+        content = custom_file.read_text(encoding="utf-8")
+        marker = _last_provenance_line(content)
+        timestamp = re.search(r"timestamp=(\S+)", marker).group(1)
+
+        assert marker == (
+            "<!-- provenance: generator=edcopilot_customization_generator, "
+            f"version={VERSION}, prompted-by=unknown, "
+            f"authored-by=🤖 unknown using edcopilot-system-content@{VERSION}, "
+            f"timestamp={timestamp} -->"
+        )
+
+    def test_commit_stages_only_the_custom_file(self, mock_config):
+        """An unrelated untracked file in the runtime repo is never swept in."""
+        unrelated = mock_config / "unrelated.txt"
+        unrelated.write_text("keep me\n", encoding="utf-8")
+
+        result = write_content(
+            system_name="Test System",
+            content_block=SAMPLE_CONTENT_BLOCK,
+        )
+
+        assert result.commit_hash is not None
+        committed = subprocess.run(
+            ["git", "show", "--name-only", "--format=", "HEAD"],
+            cwd=mock_config,
+            capture_output=True,
+            encoding="utf-8",
+            check=True,
+        ).stdout.split()
+        assert committed == ["EDCoPilot.SpeechExtensions.Custom.txt"]
+        status = subprocess.run(
+            ["git", "status", "--porcelain"],
+            cwd=mock_config,
+            capture_output=True,
+            encoding="utf-8",
+            check=True,
+        ).stdout
+        assert "?? unrelated.txt" in status
 
     def test_a_legacy_provenance_block_still_parses(self, mock_config, monkeypatch):
         """A 0.1.0 marker predates the alignment; the reader matches format."""

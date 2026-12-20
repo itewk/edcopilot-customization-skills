@@ -47,9 +47,14 @@ loaded progressively.
 - **EDCoPilot root, in precedence order:** `EDCG_EDCOPILOT_ROOT` if set and
   existing; then the path persisted in the content repo's
   `edcopilot-customization-generator.toml` (`[roots] edcopilot`), committed
-  deliberately — a clone on a second machine carries a stale path, and
+  deliberately - a clone on a second machine carries a stale path, and
   staleness is detected and re-asked rather than silently overwritten; then
   unresolved, and the skill asks the user, verifies, and stores the answer.
+  **Superseded (2026-12-19):** the config file is now kept out of version
+  control (gitignored in the content repository) - the root value is
+  machine-specific, and a clone should resolve its own root rather than inherit
+  a committed path. The resolver, precedence order, and staleness detection are
+  unchanged; only the tracking decision changed.
   `EDCG_EDCOPILOT_LOGS_DIR` optionally relocates the logs directory
   (default: sibling `logs/` of the EDCoPilot root).
 

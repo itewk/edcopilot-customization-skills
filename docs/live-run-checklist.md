@@ -61,8 +61,15 @@ replaced it: this rerun.
 
       ```toml
       [roots]
-      edcopilot = "C:/EDCoPilot/User custom files"
+      edcopilot = "C:/EDCoPilot"
       ```
+
+      The value names EDCoPilot's **root** — the directory the game installs
+      into, not the custom-files folder itself. The skill derives the custom
+      file as `<root>\User custom files\EDCoPilot.SpeechExtensions.Custom.txt`
+      and refuses when that folder is missing. A value that already points at
+      the custom-files folder (the old meaning) is diagnosed as such, not
+      silently reinterpreted.
 
       - [ ] `edcg.py doctor` is re-run, and the `EDCoPilot root` check is `OK`.
 - [ ] Run `edcg.py version` and note the version in this checklist.
@@ -70,6 +77,12 @@ replaced it: this rerun.
 ## B. New system: the six-phase interview
 
 Ask one phase at a time and wait for the answers. Do not merge phases.
+
+The provenance marker names both ends of the work: `prompted-by` carries the
+content repository's `[commander] name` (or `unknown` when unset), and
+`authored-by` carries the optional `model` payload field (or `unknown` when
+absent). Doctor warns when the commander name is absent; the marker still
+writes, reading `unknown` rather than inventing a name.
 
 - [ ] Run `edcg.py status --system <name>` now (after `init`) and again after
       each gate in §C and §D.
@@ -140,9 +153,10 @@ Nothing is stored — the transcript is the record, so a skip is never silent.
 ## C. Write and stage the content
 
 EDCoPilot must be closed before anything writes the custom file or changes
-markers. Commits in this section land in the **runtime repository** — EDCoPilot's
-root, the directory holding `EDCoPilot.SpeechExtensions.Custom.txt` — and only
-when `EDCG_AUTO_COMMIT` is true (the default) and that root is a git repository.
+markers. Commits in this section land in the **runtime repository** — the
+derived custom-files folder (`<root>\User custom files`), the directory holding
+`EDCoPilot.SpeechExtensions.Custom.txt` — and only when `EDCG_AUTO_COMMIT` is
+true (the default) and that folder is a git repository.
 A `--no-git` bootstrap or a non-repository EDCoPilot root means no commits: the
 files are still written, so run the `git log` checks below at the runtime root
 only when it is a repository.

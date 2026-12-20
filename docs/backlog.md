@@ -80,7 +80,37 @@ Two notes from the final review wave (same branch):
 
 Release versioning is semver with `alpha.N` pre-releases until 1.0.0
 (alpha.1 = the 2026-11-15 UX-fix batch, `8de3a44`; alpha.2 = next-step hints;
-alpha.3 = status, sequencing and the provenance-version alignment).
+alpha.3 = status, sequencing and the provenance-version alignment;
+alpha.4 = the live-run gate findings batch, 2026-12-17).
+
+### Live-run gate findings (2026-12-17) — shipped
+
+The first full gate run (session "Bleia Eohn OB-K b1-8 colonization content",
+2026-12-16) exercised the whole workflow and surfaced five findings at the
+boundaries: where writes land, how review branches are offered, and what the
+provenance marker says. The fixes that answer them are shipped on this branch:
+
+- **G1 (root semantic):** `EDCG_EDCOPILOT_ROOT` / `roots.edcopilot` name
+  EDCoPilot's root (the install directory), and the skill derives the
+  custom-files folder as `<root>\User custom files`, refusing when that child is
+  missing. The old meaning (a value that is itself the custom-files folder) is
+  diagnosed, not reinterpreted.
+- **G2 (branch offer):** `init`'s `next:` hint names the branch-for-review
+  offer; `start_branch` reports a non-repo runtime root as a stderr `warning:`
+  line.
+- **G3 (marker authors):** the provenance marker becomes one line with a
+  structured body: `generator`, `version`, `prompted-by` (the content repo's
+  `[commander] name`, or `unknown`), `authored-by` (the optional `model`
+  payload field, or `unknown`) and `timestamp`.
+- **G4 (commit hygiene):** `write_content` stages only the custom file, mirroring
+  `save-definition`'s commit hygiene.
+- **G5 (line endings):** received text is normalised `\r\n` → `\n` before the
+  writer applies its own newline policy, so a payload carrying CRLF can no longer
+  double them.
+
+**Open question:** the env-var provenance (who set `EDCG_EDCOPILOT_ROOT` outside
+OpenCode, and why) is pending the human's recollection; the diagnosis is recorded
+in the design spec, not here, until the human answers.
 
 **(gate)** The fresh-session rerun is the remaining item before `v1.0.0`. The
 failed run was not salvaged and the content repository was reverted to
@@ -187,11 +217,38 @@ records the refusal-and-skip rule before the content steps.
    `<your-github-owner>` placeholder, verify `npx skills add` and
    `npx skills update` in a real client. Then tag `v1.0.0`.
 
+## Known limitations
+
+21. **Single-line provenance marker hardening:** `-->`/`<!--` inside a marker
+    field, and control characters that `str.splitlines()` treats as line
+    boundaries (`\v` `\f` `\x1c`-`\x1e` `\x85` `\u2028` `\u2029`), can still
+    corrupt the single-line provenance marker; a whitelist filter on marker
+    fields would close both holes.
+22. **`markdb` add/remove commit hygiene:** `markdb` still stages with
+    `repo.add_all()`, the same hygiene class finding G4 closed for
+    `write_content` (exact-path runtime commits). Follow-up: mirror the
+    `custom_file.resolve().relative_to(repo.path)` precedent in
+    `content/custom_file.py` and assert the committed paths exactly with a
+    real-git test in the style of `tests/test_content_layer/test_write_content.py`.
+23. **Logs-derivation precedence differs between the two resolvers:**
+    `load_config` (common/config.py) tries `<root>/logs` inside the root
+    first, then the parent; `repo/logs.py`'s `resolve_logs_dir` tries the
+    parent first, then inside. Both land on `<install>\logs` for a normal
+    layout; align them or document why they differ.
+24. **Cosmetic diagnosis parity:** `command_check_logs`' summary and
+    `repo/status.py`'s "not configured" wording could carry the diagnosis and
+    missing detail that doctor does. Cosmetic only — `status` always exits 0
+    and doctor is the authoritative FAIL surface.
+
 ## Accepted decisions — do not re-open without new evidence
 
 - Advisory gates; no state file; no MCP server; no build step (founding spec).
 - Content root = CWD with env override; blank-directory bootstrap requires
   user confirmation; EDCoPilot root precedence env → config file → ask.
+  Superseded decision (2026-12-17): the EDCoPilot root env var names the
+  custom-files folder itself — the human ruled the env var names EDCoPilot's
+  root (the install directory), and the skill derives the custom-files folder
+  as `<root>\User custom files`, refusing when that child is missing.
 - Provenance format is byte-parity-pinned (comment shape and the historical
   package identifier); em dashes in commit subjects.
   Superseded decision (2026-11-15): the provenance version byte-pin to the old
@@ -228,3 +285,9 @@ records the refusal-and-skip rule before the content steps.
   co-author value. `init --co-author` is opt-in: without it the scaffolding
   commit is byte-identical to before, and a blank value adds no trailer
   (2026-11-15).
+- The EDCoPilot root value (`[roots] edcopilot` in
+  `edcopilot-customization-generator.toml`) is machine-specific and must not be
+  committed: content repositories gitignore the config file (or use `--no-git`),
+  so a clone on another machine resolves its own root instead of inheriting a
+  stale committed path. The resolver precedence and staleness detection are
+  unchanged (2026-12-19).

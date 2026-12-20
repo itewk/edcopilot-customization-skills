@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from edcg import cli
-from support import run_git
+from support import FixedStdin, run_git
 
 DOSSIER = "# Test System\n\nDossier body.\n"
 RULES = '[system]\nnames = ["Test System"]\n'
@@ -26,12 +26,8 @@ ALL_RULES = '[rules.content.station_landable]\nseverity = "error"\n'
 
 
 def _run(argv, stdin=""):
-    class _Stdin:
-        def read(self):
-            return stdin
-
     original = sys.stdin
-    sys.stdin = _Stdin()
+    sys.stdin = FixedStdin(stdin)
     try:
         return cli.main(argv)
     finally:
@@ -293,6 +289,42 @@ def test_bom_prefixed_dossier_is_saved_without_the_bom(
     saved = (root / "systems" / "test-system.md").read_bytes()
     assert not saved.startswith(b"\xef\xbb\xbf")
     assert saved.decode("utf-8").replace("\r\n", "\n") == DOSSIER
+
+
+def test_save_definition_normalises_a_crlf_dossier_file(
+    monkeypatch, tmp_path, capsys, git_repo
+):
+    """D5 at the file boundary: a CRLF --dossier-file must not double endings.
+
+    ``save_definition`` writes with ``newline="\\r\\n"``: a payload that still
+    carries CRLF would land on disk as ``\\r\\r\\n``. The reader boundary
+    normalises file-flag payloads like stdin ones, so the saved file carries
+    single ``\\r\\n`` endings.
+    """
+    root = git_repo(files={"README.md": "# content\n"})
+    monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(root))
+    monkeypatch.setenv("EDCG_AUTO_COMMIT", "false")
+    _write(root / "crlf-dossier.md", DOSSIER.replace("\n", "\r\n"))
+    _write(root / "rules.toml", RULES.replace("\n", "\r\n"))
+
+    code = _run(
+        [
+            "save-definition",
+            "--dossier-file",
+            "crlf-dossier.md",
+            "--rules-file",
+            "rules.toml",
+        ],
+        stdin=json.dumps({"system_name": "Test System"}),
+    )
+
+    assert code == 0
+    saved = (root / "systems" / "test-system.md").read_bytes()
+    assert b"\r\r\n" not in saved
+    assert saved.decode("utf-8").replace("\r\n", "\n") == DOSSIER
+    saved_rules = (root / "systems" / "test-system.rules.toml").read_bytes()
+    assert b"\r\r\n" not in saved_rules
+    assert saved_rules.decode("utf-8").replace("\r\n", "\n") == RULES
 
 
 def test_save_definition_maps_flags_to_md_toml_keys(

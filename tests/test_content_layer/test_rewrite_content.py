@@ -40,13 +40,15 @@ Greeting three.
 def workspace(tmp_path: Path, monkeypatch, git_repo):
     content_root = tmp_path / "content"
     (content_root / "systems").mkdir(parents=True)
-    runtime = git_repo(files={"README.md": "x"})
+    runtime = git_repo(
+        name="EDCoPilot/User custom files", files={"README.md": "x"}
+    )
 
     custom = runtime / "EDCoPilot.SpeechExtensions.Custom.txt"
     custom.write_text(CONTENT, encoding="utf-8", newline="\r\n")
 
     monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(content_root))
-    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime.parent))
     monkeypatch.setenv("EDCG_AUTO_COMMIT", "true")
     return {"runtime": runtime, "custom": custom}
 

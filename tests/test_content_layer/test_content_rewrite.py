@@ -145,8 +145,9 @@ def test_tag_roundtrip_byte_exact(tmp_path, monkeypatch):
     assert lines == expected
 
     # markdb add then remove restores the exact bytes on disk.
-    runtime = tmp_path / "runtime"
-    runtime.mkdir()
+    edcopilot_root = tmp_path / "runtime"
+    runtime = edcopilot_root / "User custom files"
+    runtime.mkdir(parents=True)
     custom = runtime / "EDCoPilot.SpeechExtensions.Custom.txt"
     plain = (
         "@SystemGreeting<~>Test System\r\n"
@@ -155,7 +156,7 @@ def test_tag_roundtrip_byte_exact(tmp_path, monkeypatch):
         "Hello once more.\r\n"
     )
     custom.write_bytes(plain.encode("utf-8"))
-    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(edcopilot_root))
     monkeypatch.setenv("EDCG_AUTO_COMMIT", "false")
 
     added = markdb_add(["@SystemGreeting<~>Test System"])

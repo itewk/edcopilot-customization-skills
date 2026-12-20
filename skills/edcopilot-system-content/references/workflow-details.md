@@ -11,10 +11,12 @@ Two root directories, never confused:
 
 - **The content root** holds the dossiers, rules, config and its git history.
   `edcg.py save-definition` and `edcg.py init` write here.
-- **The EDCoPilot root** is the game's "User custom files" folder. It holds
-  `EDCoPilot.SpeechExtensions.Custom.txt`. `edcg.py write-content`,
-  `edcg.py rewrite-tag` and the marker commands write here, and nothing else
-  does.
+- **The EDCoPilot root** is the directory the game installs into (e.g.
+  `C:\EDCoPilot`). The skill derives the custom-files folder as
+  `<root>\User custom files` and refuses when that child is missing. The
+  custom-files folder holds `EDCoPilot.SpeechExtensions.Custom.txt`;
+  `edcg.py write-content`, `edcg.py rewrite-tag` and the marker commands write
+  there, and nothing else does.
 
 The skill writes only the custom file and marker lines in the runtime folder. It
 never edits game configuration, keybinds or other EDCoPilot files.
@@ -26,9 +28,9 @@ that is unset or empty falls back to the default in the table.
 
 | Variable | Effect |
 |---|---|
-| `EDCG_EDCOPILOT_ROOT` | The runtime root (EDCoPilot's "User custom files" folder). Resolution order: this variable when it names an existing directory, then `roots.edcopilot` in the content repository's config file (a relative value resolves against the content root), then ask the user. |
+| `EDCG_EDCOPILOT_ROOT` | EDCoPilot's root — the directory the game installs into (e.g. `C:\EDCoPilot`). The custom-files folder is derived as `<root>\User custom files`; a value that names the custom-files folder itself is diagnosed, not reinterpreted. Resolution order: this variable when it names a usable root, then `roots.edcopilot` in the content repository's config file (a relative value resolves against the content root), then ask the user. |
 | `EDCG_CONTENT_DEFINITIONS_ROOT` | Content root override. Defaults to the current working directory; it must name an existing writable directory. |
-| `EDCG_EDCOPILOT_LOGS_DIR` | Logs directory override. Defaults to the `logs/` sibling of the EDCoPilot root, falling back to `logs/` inside it. |
+| `EDCG_EDCOPILOT_LOGS_DIR` | Logs directory override. Defaults to `logs/` inside the EDCoPilot root when present there, falling back to the `logs/` sibling of the root. |
 | `EDCG_JOURNAL_DIR` | Elite Dangerous journal directory override. When set, this path is checked first for Journal.*.log files. If found, it's used; otherwise falls through to the platform-specific candidates. |
 | `EDCG_AUTO_COMMIT` | Gates the runtime writes only: `write-content`, `markdb add` and `markdb remove` commit when it is true (the default). `save-definition` always commits, and `init` commits unless `--no-git` was passed. |
 | `EDCG_INARA_API_KEY` | Inara API key. When unset, Inara checks are skipped and `audit` reports "Inara API key is not configured." — the answer to "why is Inara unavailable". |
@@ -70,9 +72,12 @@ never silently drops the update.
   exit 1 with `custom file not found: <expected path> (EDCoPilot root: <root>)`.
   Nothing was marked. Write and validate the content first (`write-content`),
   then repeat the marker cycle.
-- **Unresolved EDCoPilot root** — the command exits 1 with the resolver's
+- **Unresolved EDCoPilot root** - the command exits 1 with the resolver's
   message. Set `EDCG_EDCOPILOT_ROOT` or store `roots.edcopilot` in the content
-  repository's config file.
+  repository's config file. The config file carries a machine-specific absolute
+  path: keep it out of version control (gitignore it in the content repository),
+  so a clone on another machine resolves its own root rather than inheriting a
+  stale one.
 - **Tag matched no authored content** — the command still exits 0 but prints a
   warning naming the tags: compare `modified_tags` to the tags you passed, and
   reconcile the station or tag name before proceeding.
@@ -84,7 +89,7 @@ predictable content commit covers an append and any staged rewrites.
 ## What check-logs reports
 
 `edcg.py check-logs` reads
-`<EDCoPilot root>/../logs/EDCoPilotGUI.log.<timestamp>.txt`, or
+`<EDCoPilot root>/logs/EDCoPilotGUI.log.<timestamp>.txt`, or
 `EDCG_EDCOPILOT_LOGS_DIR` when the logs live elsewhere. It reports:
 
 - `checked`, `log_path` and `since` — `--since` takes an ISO 8601 timestamp and

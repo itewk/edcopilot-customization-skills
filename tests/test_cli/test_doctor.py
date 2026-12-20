@@ -40,6 +40,20 @@ def _status(lines):
     return [line for line in lines if line.startswith(("OK", "FAIL"))]
 
 
+def _fix_hint_names_both_roots(out):
+    """True when a ``fix:`` line names both EDCG_EDCOPILOT_ROOT and roots.edcopilot.
+
+    Checked against the hint lines alone: the diagnosis text of an old-meaning
+    value also mentions both names, so a whole-output search would pass even
+    where no fix hint was printed.
+    """
+    hints = [line for line in out.splitlines() if line.strip().startswith("fix:")]
+    return any(
+        "EDCG_EDCOPILOT_ROOT" in line and "roots.edcopilot" in line
+        for line in hints
+    )
+
+
 def _journal_dir_with_logs(root):
     """A directory the journal probe accepts, plus one rotated log file."""
     journal_dir = root / "journal"
@@ -51,18 +65,20 @@ def _journal_dir_with_logs(root):
     return journal_dir
 
 
-def _plausible_edcopilot_root(root):
-    """A directory that passes the "looks like EDCoPilot" check."""
+def _healthy_edcopilot_root(root):
+    """A healthy EDCoPilot root: the runtime folder carrying its derived
+    "User custom files" child, which is what the resolver accepts."""
     runtime = root / "runtime"
-    runtime.mkdir()
-    (runtime / "EDCoPilot.SpeechExtensions.Custom.txt").write_text(
+    custom_files = runtime / "User custom files"
+    custom_files.mkdir(parents=True)
+    (custom_files / "EDCoPilot.SpeechExtensions.Custom.txt").write_text(
         "", encoding="utf-8"
     )
     return runtime
 
 
 def test_doctor_passes_every_check(tmp_path, capsys, monkeypatch):
-    runtime = _plausible_edcopilot_root(tmp_path)
+    runtime = _healthy_edcopilot_root(tmp_path)
     monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
     monkeypatch.setenv("EDCG_JOURNAL_DIR", str(_journal_dir_with_logs(tmp_path)))
 
@@ -180,12 +196,13 @@ def test_doctor_first_run_shape_is_only_the_root_check(tmp_path, capsys, monkeyp
     assert f"OK   content root: {tmp_path} (blank)" in out
 
 
-def test_doctor_accepts_a_plausible_edcopilot_root_without_a_warning(
+def test_doctor_accepts_a_healthy_edcopilot_root_without_a_warning(
     tmp_path, capsys
 ):
     runtime = tmp_path / "runtime"
-    runtime.mkdir()
-    (runtime / "EDCoPilot.SpeechExtensions.Custom.txt").write_text(
+    custom_files = runtime / "User custom files"
+    custom_files.mkdir(parents=True)
+    (custom_files / "EDCoPilot.SpeechExtensions.Custom.txt").write_text(
         "", encoding="utf-8"
     )
     cli.os.environ["EDCG_EDCOPILOT_ROOT"] = str(runtime)
@@ -195,18 +212,69 @@ def test_doctor_accepts_a_plausible_edcopilot_root_without_a_warning(
     assert "WARN EDCoPilot root" not in out
 
 
-def test_doctor_warns_when_the_edcopilot_root_has_no_edcopilot_files(
-    tmp_path, capsys
+def test_doctor_reports_a_healthy_derived_edcopilot_root(
+    tmp_path, capsys, monkeypatch
 ):
+    """A configured root with its custom-files child reports the derived folder."""
     runtime = tmp_path / "runtime"
-    runtime.mkdir()
-    cli.os.environ["EDCG_EDCOPILOT_ROOT"] = str(runtime)
+    custom_files = runtime / "User custom files"
+    custom_files.mkdir(parents=True)
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
 
     assert cli.main(["doctor"]) == 0
     out = capsys.readouterr().out
-    assert "WARN EDCoPilot root:" in out
-    assert "does not look like EDCoPilot's User custom files folder" in out
-    assert "confirm with the user" in out
+    assert f"OK   EDCoPilot root: {custom_files} (source: env)" in out
+    assert "WARN EDCoPilot root" not in out
+
+
+def test_doctor_fails_when_the_user_custom_files_child_is_missing(
+    tmp_path, capsys, monkeypatch
+):
+    """A configured root without its custom-files child fails naming the child."""
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    expected = runtime / "User custom files"
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
+
+    assert cli.main(["doctor"]) == 1
+    out = capsys.readouterr().out
+    assert f"FAIL EDCoPilot root: expected folder does not exist: {expected}" in out
+    assert _fix_hint_names_both_roots(out)
+    assert "WARN EDCoPilot root" not in out
+
+
+def test_doctor_fails_on_an_old_meaning_edcopilot_root(
+    tmp_path, capsys, monkeypatch
+):
+    """A value naming the custom-files folder itself fails with the diagnosis."""
+    custom_files = tmp_path / "User custom files"
+    custom_files.mkdir()
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(custom_files))
+
+    assert cli.main(["doctor"]) == 1
+    out = capsys.readouterr().out
+    assert "FAIL EDCoPilot root:" in out
+    assert "names the custom-files folder itself" in out
+    assert "must name EDCoPilot's root" in out
+    assert _fix_hint_names_both_roots(out)
+
+
+def test_doctor_fails_on_a_config_source_root_missing_the_child(
+    tmp_path, capsys
+):
+    """The missing-child FAIL arrives via roots.edcopilot, not the env var."""
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    expected = runtime / "User custom files"
+    (tmp_path / cli.CONFIG_FILENAME).write_text(
+        f'[roots]\nedcopilot = "{runtime.as_posix()}"\n', encoding="utf-8"
+    )
+
+    assert cli.main(["doctor"]) == 1
+    out = capsys.readouterr().out
+    assert f"FAIL EDCoPilot root: expected folder does not exist: {expected}" in out
+    assert _fix_hint_names_both_roots(out)
+    assert "WARN EDCoPilot root" not in out
 
 
 def test_doctor_reports_an_unusable_content_root(monkeypatch, tmp_path, capsys):
@@ -226,7 +294,7 @@ def test_doctor_journal_warn_when_not_found(tmp_path, capsys, monkeypatch):
     The autouse fixture already points Path.home at an empty directory and
     clears EDCG_JOURNAL_DIR, so this is deterministic on any machine.
     """
-    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(_plausible_edcopilot_root(tmp_path)))
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(_healthy_edcopilot_root(tmp_path)))
 
     assert cli.main(["doctor"]) == 0
     out = capsys.readouterr().out
@@ -237,10 +305,40 @@ def test_doctor_journal_warn_when_not_found(tmp_path, capsys, monkeypatch):
 def test_doctor_journal_ok_when_dir_has_logs(tmp_path, capsys, monkeypatch):
     """A valid override yields an OK line naming the resolved journal path."""
     journal_dir = _journal_dir_with_logs(tmp_path)
-    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(_plausible_edcopilot_root(tmp_path)))
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(_healthy_edcopilot_root(tmp_path)))
     monkeypatch.setenv("EDCG_JOURNAL_DIR", str(journal_dir))
 
     assert cli.main(["doctor"]) == 0
     out = capsys.readouterr().out
     assert f"OK   journal: {journal_dir}" in out
     assert "WARN journal:" not in out
+
+
+def test_doctor_warns_once_when_the_commander_name_is_absent(
+    tmp_path, capsys, monkeypatch
+):
+    """An unset [commander] name is one WARN line and never changes exit status."""
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(_healthy_edcopilot_root(tmp_path)))
+
+    assert cli.main(["doctor"]) == 0
+    out = capsys.readouterr().out
+    assert out.count("WARN commander:") == 1
+    assert (
+        "WARN commander: not configured - set [commander] name in the config file"
+        in out
+    )
+
+
+def test_doctor_does_not_warn_when_the_commander_name_is_configured(
+    tmp_path, capsys, monkeypatch
+):
+    """A configured [commander] name silences the WARN line."""
+    runtime = _healthy_edcopilot_root(tmp_path)
+    (tmp_path / cli.CONFIG_FILENAME).write_text(
+        '[commander]\nname = "CMDR Skyrunner42"\n', encoding="utf-8"
+    )
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
+
+    assert cli.main(["doctor"]) == 0
+    out = capsys.readouterr().out
+    assert "WARN commander" not in out

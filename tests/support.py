@@ -58,3 +58,18 @@ def seed_repo(
         path.write_text(text, encoding="utf-8")
     commit_all(root, message)
     return root
+
+
+class FixedStdin:
+    """A minimal stand-in for ``sys.stdin`` whose ``read()`` returns fixed text.
+
+    The CLI payload tests feed ``cli.main`` a JSON string on stdin; swapping
+    ``sys.stdin`` for this keeps the real stdin untouched for the rest of the
+    session. Previously each test module re-declared its own copy of this class.
+    """
+
+    def __init__(self, text: str) -> None:
+        self._text = text
+
+    def read(self) -> str:
+        return self._text

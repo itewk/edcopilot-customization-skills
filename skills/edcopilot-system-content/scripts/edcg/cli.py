@@ -29,6 +29,7 @@ from edcg.common.config import (
     ConfigError,
     ContentRootError,
     get_config,
+    read_commander_name,
     resolve_content_root,
     resolve_edcopilot_root,
 )
@@ -41,6 +42,7 @@ from edcg.facts.journal import find_journal_dir
 from edcg.repo import branches
 from edcg.repo.audit import build_audit_report
 from edcg.repo.brief import build_update_scan, system_names, writing_brief_data
+from edcg.repo.branches import RUNTIME_NOT_REPO_WARNING
 from edcg.repo.dossier import save_definition
 from edcg.repo.gitrepo import GitRepo
 from edcg.repo.logs import check_logs, scope_failures
@@ -53,10 +55,18 @@ _MAX_STATION_BODIES = 20
 CONFIG_TEMPLATE = """\
 # edcg content repository configuration.
 #
-# EDCoPilot's "User custom files" folder is resolved from EDCG_EDCOPILOT_ROOT,
-# then from the roots.edcopilot key below, then by asking the caller.
+# EDCoPilot's root — the directory the game installs into — is named by
+# EDCG_EDCOPILOT_ROOT, then by the roots.edcopilot key below, then by asking
+# the caller; the skill derives the "User custom files" folder as
+# <root>\\User custom files and refuses when that child folder is missing.
 [roots]
-# edcopilot = "C:/Users/you/Saved Games/Frontier Developments/Elite Dangerous"
+# edcopilot = "C:/EDCoPilot"
+
+# The commander who prompts content generation. The provenance marker's
+# prompted-by field reads this name, or "unknown" while it is unset; doctor
+# warns until it is configured.
+[commander]
+# name = "CMDR Your Name"
 """
 
 
@@ -104,8 +114,33 @@ def _fail(message: str) -> int:
     return 1
 
 
-def _payload() -> dict:
-    """Read one JSON object from stdin."""
+def _normalise_newlines(value: Any) -> Any:
+    """Normalise CRLF to LF in every string a payload carries (D5).
+
+    The writer applies its own newline policy; a payload that already carries
+    CRLF would otherwise double the endings. Lists and dict values (such as
+    rewrite-tag's ``replace`` map) are walked too, so every text *field* is
+    normalised; dict keys are deliberately left as sent - rewriting a key
+    could merge two keys that differ only in their line endings, and no
+    writer interprets a key as text.
+    """
+    if isinstance(value, str):
+        return value.replace("\r\n", "\n")
+    if isinstance(value, list):
+        return [_normalise_newlines(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _normalise_newlines(item) for key, item in value.items()}
+    return value
+
+
+def _payload(*, normalise_newlines: bool = True) -> dict:
+    """Read one JSON object from stdin.
+
+    ``normalise_newlines=False`` preserves the payload's own CRLF endings so a
+    validator can judge the input the caller actually sent (rules/validation.py
+    pins that ``syntax.encoding`` judges the sent input, not a normalised copy).
+    Writer commands keep the default and normalise.
+    """
     text = sys.stdin.read()
     if not text.strip():
         raise UsageError(
@@ -125,6 +160,8 @@ def _payload() -> dict:
             "error: JSON payload must be an object\n"
             "fix: the payload should be a JSON dictionary (object)"
         )
+    if normalise_newlines:
+        return _normalise_newlines(data)
     return data
 
 
@@ -247,7 +284,12 @@ def _load_payload_files(
             )
             continue
         try:
-            data[json_key] = _read_utf8(_resolve_input_path(raw), json_key)
+            # D5 at the file boundary: a CRLF file must not reach a writer with
+            # its endings intact, or the writer's own newline policy doubles them
+            # (\r\n becomes \r\r\n on disk). Same normalisation as _payload().
+            data[json_key] = _normalise_newlines(
+                _read_utf8(_resolve_input_path(raw), json_key)
+            )
         except UsageError as exc:
             errors.append(str(exc))
     if errors:
@@ -329,22 +371,6 @@ def _report_line(
     return ok
 
 
-def _looks_like_edcopilot_root(path: Path) -> bool:
-    """True when ``path`` holds at least one ``EDCoPilot*`` file.
-
-    The check is deliberately a warning, not a failure: EDCoPilot's layout is
-    the user's business, but a folder with no EDCoPilot file at all is worth
-    confirming before the workflow writes a custom file into it.
-    """
-    try:
-        return any(
-            child.is_file() and child.name.lower().startswith("edcopilot")
-            for child in path.iterdir()
-        )
-    except OSError:
-        return False
-
-
 def command_doctor(args: argparse.Namespace) -> int:
     """One OK/FAIL line per check; exit 1 when anything fails."""
     passed = True
@@ -423,11 +449,22 @@ def command_doctor(args: argparse.Namespace) -> int:
             passed &= _report_line(
                 "EDCoPilot root", True, f"{resolved.path} (source: {resolved.source})"
             )
-            if not _looks_like_edcopilot_root(resolved.path):
-                print(
-                    f"WARN EDCoPilot root: {resolved.path} does not look like "
-                    "EDCoPilot's User custom files folder — confirm with the user"
-                )
+        elif resolved.diagnosis is not None:
+            passed &= _report_line(
+                "EDCoPilot root",
+                False,
+                resolved.diagnosis,
+                "set EDCG_EDCOPILOT_ROOT or update roots.edcopilot in the config "
+                "file to EDCoPilot's root",
+            )
+        elif resolved.missing is not None:
+            passed &= _report_line(
+                "EDCoPilot root",
+                False,
+                f"expected folder does not exist: {resolved.missing}",
+                "set EDCG_EDCOPILOT_ROOT or update roots.edcopilot in the config "
+                "file to EDCoPilot's root",
+            )
         elif resolved.stale is not None:
             passed &= _report_line(
                 "EDCoPilot root",
@@ -443,6 +480,20 @@ def command_doctor(args: argparse.Namespace) -> int:
                 "first run: set EDCG_EDCOPILOT_ROOT or store roots.edcopilot "
                 "in the config file",
             )
+
+    if content_root is not None:
+        try:
+            commander = read_commander_name(content_root)
+        except ConfigError:
+            # A config fault is reported where the config is read; doctor must
+            # not turn it into a traceback on the way to its other checks.
+            commander = None
+        else:
+            if commander is None:
+                print(
+                    "WARN commander: not configured - set [commander] name "
+                    "in the config file"
+                )
 
     # Check for journal directory
     journal_dir = find_journal_dir(os.environ)
@@ -511,6 +562,10 @@ def command_init(args: argparse.Namespace) -> int:
         "adopt the house rules (SKILL.md Setup step 3) - copy "
         "assets/all.rules.toml.example to systems/all.rules.toml and review each "
         "section with the user, then gather facts for the system"
+    )
+    _emit_next_hint(
+        "offer a feature branch for review - edcg.py branch start "
+        '"<description>"; run it only if the human accepts'
     )
     return 0
 
@@ -713,7 +768,10 @@ def command_save_definition(args: argparse.Namespace) -> int:
 
 
 def command_validate_content(args: argparse.Namespace) -> int:
-    data = _payload()
+    # normalise_newlines=False: syntax.encoding must judge the payload's own
+    # endings (rules/validation.py's pinned invariant), so the reader boundary
+    # must not rewrite CRLF to LF here.
+    data = _payload(normalise_newlines=False)
     _require_fields(data, PAYLOAD_SPECS["validate-content"])
     # After payload validation, before the rules run: a refused command must
     # not report a verdict on work the repository does not define yet.
@@ -940,7 +998,10 @@ def command_check_logs(args: argparse.Namespace) -> int:
 
 
 def command_branch_start(args: argparse.Namespace) -> int:
-    _emit(asdict(branches.start_branch(args.description)))
+    result = branches.start_branch(args.description)
+    _emit(asdict(result))
+    if RUNTIME_NOT_REPO_WARNING in result.warnings:
+        print(f"warning: {RUNTIME_NOT_REPO_WARNING}", file=sys.stderr)
     return 0
 
 
@@ -1171,6 +1232,7 @@ Where content.json is:
 {
   "content_block": "@SystemGreeting<~>Test System\\nHello world.\\n",
   "system_name": "Test System",
+  "model": "<model name>",
   "commit_co_author": "<harness> (<models>) <email>"
 }""",
     )

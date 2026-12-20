@@ -6,6 +6,7 @@ and wrong-typed fields are usage errors: exit 2, one ``error:``/``fix:`` pair
 per fault on stderr, nothing on stdout, and no traceback.
 """
 
+import argparse
 import io
 import json
 from unittest.mock import patch
@@ -25,6 +26,23 @@ def test_dossier_as_object_aggregates_faults(capsys):
     assert "fix:" in captured.err
     assert "Traceback" not in captured.err
     assert captured.out == ""
+
+
+def test_write_content_help_example_documents_model():
+    """The marker's authored-by reads the payload's optional model field.
+
+    The worked example is the only place a caller learns the field exists, so
+    it must show it.
+    """
+    parser = cli.build_parser()
+    write_parser = next(
+        choice
+        for action in parser._actions
+        if isinstance(action, argparse._SubParsersAction)
+        for name, choice in action.choices.items()
+        if name == "write-content"
+    )
+    assert '"model"' in write_parser.epilog
 
 
 def test_save_definition_reports_every_missing_field(capsys):
@@ -110,7 +128,7 @@ def test_write_content_content_block_may_be_absent(
     # are already staged in the runtime repo; only a wrong type is a fault
     # (see test_write_content_wrong_type above).
     runtime = tmp_path / "runtime"
-    runtime.mkdir()
+    (runtime / "User custom files").mkdir(parents=True)
     monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
     monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
     monkeypatch.setenv("EDCG_AUTO_COMMIT", "false")

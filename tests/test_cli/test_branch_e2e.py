@@ -29,7 +29,8 @@ def _init_repo(root: Path) -> None:
 
 def _environment(tmp_path: Path) -> tuple[Path, Path, dict]:
     content_root = tmp_path / "content"
-    runtime_root = tmp_path / "runtime"
+    edcopilot_root = tmp_path / "runtime"
+    runtime_root = edcopilot_root / "User custom files"
 
     _init_repo(content_root)
     _init_repo(runtime_root)
@@ -48,7 +49,7 @@ def _environment(tmp_path: Path) -> tuple[Path, Path, dict]:
     env.update(
         {
             "EDCG_CONTENT_DEFINITIONS_ROOT": str(content_root),
-            "EDCG_EDCOPILOT_ROOT": str(runtime_root),
+            "EDCG_EDCOPILOT_ROOT": str(edcopilot_root),
             "EDCG_AUTO_COMMIT": "true",
         }
     )
@@ -76,11 +77,17 @@ def test_full_branch_workflow_across_processes(tmp_path):
     content_root, runtime_root, env = _environment(tmp_path)
 
     # branch start in one process
-    started = _json(_cli(env, content_root, "branch", "start", "test feature"))
+    started_reply = _cli(env, content_root, "branch", "start", "test feature")
+    started = _json(started_reply)
     branch_name = started["branch_name"]
     assert branch_name
     assert "content" in started["repos_branched"]
     assert "runtime" in started["repos_branched"]
+    # The runtime root IS a git repository here, so no warning line may appear.
+    assert (
+        "warning: runtime root is not a git repository"
+        not in started_reply.stderr.splitlines()
+    )
 
     # a separate process reads the active branch back from git
     status = _json(_cli(env, content_root, "branch", "status"))
@@ -179,6 +186,38 @@ def test_branch_abort_variant_across_processes(tmp_path):
     assert _json(_cli(env, content_root, "branch", "status"))["active_branch"] is None
 
 
+def test_branch_start_warns_on_stderr_when_the_runtime_root_is_not_a_repo(
+    tmp_path,
+):
+    content_root = tmp_path / "content"
+    edcopilot_root = tmp_path / "runtime"
+    runtime_root = edcopilot_root / "User custom files"
+    _init_repo(content_root)
+    (content_root / "systems").mkdir(parents=True, exist_ok=True)
+    (content_root / "README.md").write_text("# content\n", encoding="utf-8")
+    _git(content_root, "add", "-A")
+    _git(content_root, "commit", "-m", "initial")
+    runtime_root.mkdir(parents=True, exist_ok=True)
+    (runtime_root / "EDCoPilot.SpeechExtensions.Custom.txt").write_text(
+        "", encoding="utf-8"
+    )
+    env = dict(os.environ)
+    env.update(
+        {
+            "EDCG_CONTENT_DEFINITIONS_ROOT": str(content_root),
+            "EDCG_EDCOPILOT_ROOT": str(edcopilot_root),
+        }
+    )
+
+    reply = _cli(env, content_root, "branch", "start", "non repo runtime")
+
+    assert reply.returncode == 0, reply.stderr
+    data = json.loads(reply.stdout)
+    assert "runtime root is not a git repository" in data["warnings"]
+    assert "warning: runtime root is not a git repository" in reply.stderr.splitlines()
+    assert "runtime" not in data["repos_branched"]
+
+
 def test_branch_start_uses_the_stored_edcopilot_root(tmp_path):
     """With no env var, branch start resolves the root from the config file."""
     content_root, runtime_root, env = _environment(tmp_path)
@@ -188,7 +227,7 @@ def test_branch_start_uses_the_stored_edcopilot_root(tmp_path):
         if key != "EDCG_EDCOPILOT_ROOT"
     }
     (content_root / "edcopilot-customization-generator.toml").write_text(
-        f'[roots]\nedcopilot = "{runtime_root.as_posix()}"\n', encoding="utf-8"
+        f'[roots]\nedcopilot = "{runtime_root.parent.as_posix()}"\n', encoding="utf-8"
     )
 
     started = _json(_cli(stored_env, content_root, "branch", "start", "stored root"))

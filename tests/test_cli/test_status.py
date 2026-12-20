@@ -46,9 +46,10 @@ def _house_rules(root):
 
 
 def _runtime(monkeypatch, root):
-    runtime = root / "edcopilot-runtime"
-    runtime.mkdir(exist_ok=True)
-    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
+    edcopilot_root = root / "edcopilot-runtime"
+    runtime = edcopilot_root / "User custom files"
+    runtime.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(edcopilot_root))
     return runtime
 
 

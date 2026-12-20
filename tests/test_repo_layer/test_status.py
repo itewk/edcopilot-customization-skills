@@ -37,9 +37,10 @@ def _no_ambient_edcopilot_root(monkeypatch):
 @pytest.fixture
 def runtime(monkeypatch, tmp_path):
     """EDCoPilot's "User custom files" folder, resolved from the environment."""
-    directory = tmp_path / "edcopilot-runtime"
-    directory.mkdir()
-    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(directory))
+    edcopilot_root = tmp_path / "edcopilot-runtime"
+    directory = edcopilot_root / "User custom files"
+    directory.mkdir(parents=True)
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(edcopilot_root))
     return directory
 
 

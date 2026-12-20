@@ -8,11 +8,13 @@ import pytest
 from support import commit_all, init_repo, run_git as _git
 
 # Import the functions directly from our implementation (the new module paths)
+from edcg.common.config import ConfigError
 from edcg.repo.branches import (
     start_branch,
     branch_status,
     finalize_branch,
     abort_branch,
+    resolve_runtime_root,
 )
 from edcg.repo.gitrepo import GitRepo
 
@@ -26,9 +28,10 @@ def branch_paths(tmp_path, monkeypatch):
     """
     content_root = tmp_path / "content"
     content_root.mkdir(parents=True, exist_ok=True)
-    runtime_root = tmp_path / "runtime"
+    edcopilot_root = tmp_path / "runtime"
+    runtime_root = edcopilot_root / "User custom files"
     runtime_root.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime_root))
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(edcopilot_root))
 
     cfg = MagicMock()
     cfg.content_definitions_root = content_root
@@ -272,3 +275,39 @@ def test_finalize_without_push_does_not_push(branch_paths):
     assert calls == []
     assert result.pushed is False
     assert result.push_status == "not_pushed"
+
+
+class TestResolveRuntimeRoot:
+    """resolve_runtime_root's ConfigError messages name the fault exactly."""
+
+    def test_old_meaning_value_raises_with_the_diagnosis(self, tmp_path, monkeypatch):
+        """A value naming the custom-files folder itself is diagnosed by name."""
+        custom = tmp_path / "User custom files"
+        custom.mkdir()
+        monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(custom))
+        cfg = MagicMock()
+        cfg.content_definitions_root = tmp_path
+
+        with pytest.raises(ConfigError) as excinfo:
+            resolve_runtime_root(cfg)
+        message = str(excinfo.value)
+        assert "names the custom-files folder itself" in message
+        assert "must name EDCoPilot's root" in message
+        assert "EDCG_EDCOPILOT_ROOT" in message
+        assert "roots.edcopilot" in message
+
+    def test_missing_child_raises_naming_the_expected_path(self, tmp_path, monkeypatch):
+        """A configured root without its child reports the expected child path."""
+        root = tmp_path / "EDCoPilot"
+        root.mkdir()
+        monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(root))
+        cfg = MagicMock()
+        cfg.content_definitions_root = tmp_path
+
+        with pytest.raises(ConfigError) as excinfo:
+            resolve_runtime_root(cfg)
+        message = str(excinfo.value)
+        assert "expected folder does not exist" in message
+        assert str(root / "User custom files") in message
+        assert "EDCG_EDCOPILOT_ROOT" in message
+        assert "roots.edcopilot" in message

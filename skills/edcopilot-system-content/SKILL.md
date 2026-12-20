@@ -4,7 +4,7 @@ description: Author and update EDCoPilot speech extensions for colonisation syst
 license: GPL-3.0
 compatibility: Requires Windows (EDCoPilot), Python 3.14+, the httpx and GitPython packages, and git
 metadata:
-  version: "1.0.0-alpha.3"
+  version: "1.0.0"
 ---
 
 # EDCoPilot System Content
@@ -65,12 +65,17 @@ subject.
    scaffold` or `edcg: update`). For an existing repository with house rules
    already in place, this step is a reminder that house-rule changes are
    deliberate edits with their reasons.
-4. **Establish the EDCoPilot root.** EDCoPilot's "User custom files" folder is
-   resolved from `EDCG_EDCOPILOT_ROOT`, then from `roots.edcopilot` in the
-   content repository's config file, then by asking the user. Ask now if it is
-   unresolved, and store the answer in the config file when it is stable; never
-   guess a path into a game installation. If `doctor` warns that the folder does
-   not look right, confirm the path with the user before proceeding.
+4. **Establish the EDCoPilot root.** `EDCG_EDCOPILOT_ROOT` and
+   `roots.edcopilot` name EDCoPilot's **root** — the directory the game
+   installs into (e.g. `C:\EDCoPilot`). The skill derives the custom-files
+   folder as `<root>\User custom files` and refuses when that child folder is
+   missing. Ask now if the root is unresolved, and store the answer in the
+   config file when it is stable; never guess a path into a game installation.
+   The config file holds a machine-specific absolute path: keep it out of
+   version control (gitignore it in the content repository, or pass `--no-git`),
+   so a clone on another machine resolves its own root instead of inheriting a
+   stale one. If `doctor` reports the root as missing or misconfigured, confirm
+   the path with the user before proceeding.
 5. **Re-run `doctor`.** Require every check to pass before any content work.
    The environment-variable reference is the "Environment variables" section of
    [`references/workflow-details.md`](references/workflow-details.md).
@@ -104,7 +109,7 @@ Run every command from the content root as `python <skill-dir>/scripts/edcg.py <
 7. **Writing brief.** `edcg.py writing-brief-data --system <name>` supplies the exact tag lines, bounds and voices. Do not invent tag lines.
 8. **Write the block.** Compose the content from the brief. Update mode: first `edcg.py get-content --system <name>` to read the exact existing lines, then `edcg.py rewrite-tag` for every removal, replacement or addition (staged, not committed).
 9. **Validate the content.** `edcg.py validate-content` (JSON stdin). Fix every `error` and repeat until `passed` is true; present the returned rule table.
-10. **Write the content.** `edcg.py write-content` (JSON stdin, including `commit_co_author`) appends the block with provenance and commits, including any rewrites staged in step 8.
+10. **Write the content.** `edcg.py write-content` (JSON stdin, including `commit_co_author`) appends the block with a one-line provenance marker and commits, including any rewrites staged in step 8. The marker records `generator`, `version`, `prompted-by` (the content repository's `[commander] name`, or `unknown`), `authored-by` (the optional `model` payload field, or `unknown`) and `timestamp`.
 11. **Review gate.** Ask the user whether to mark for update now or to review first (static: read the file or diff; live: restart EDCoPilot and listen). Record the choice in the conversation and follow it.
 12. **Mark for update.** `edcg.py markdb add --tag <tag> ...` (or JSON `tags`). One commit. Compare `modified_tags` to the tags you passed — a missing tag matched no authored content; stop and reconcile the station/tag name before proceeding.
 13. **Restart.** Ask the user to restart EDCoPilot and confirm when done.

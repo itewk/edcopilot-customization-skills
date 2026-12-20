@@ -180,10 +180,10 @@ def test_unknown_command_is_a_usage_error():
 def test_version_prints_the_release_version(capsys):
     assert cli.main(["version"]) == 0
     assert capsys.readouterr().out.strip() == __version__
-    assert __version__ == "1.0.0-alpha.3"
+    assert __version__ == "1.0.0"
     # The provenance string written into the custom file carries the same
     # release version.
-    assert VERSION == "1.0.0-alpha.3"
+    assert VERSION == "1.0.0"
 
 
 def test_validate_definition_prints_json_and_fails_on_errors(capsys):
@@ -383,7 +383,7 @@ def test_update_scan_emits_per_system_deltas(monkeypatch, tmp_path, capsys):
 def test_get_content_emits_json(monkeypatch, tmp_path, capsys):
     monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
     monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(tmp_path / "runtime"))
-    (tmp_path / "runtime").mkdir()
+    (tmp_path / "runtime" / "User custom files").mkdir(parents=True)
     assert cli.main(["get-content", "--system", "Test System"]) == 0
     assert json.loads(capsys.readouterr().out) == {
         "system_name": "Test System",
@@ -407,14 +407,15 @@ def test_markdb_without_an_action_is_a_usage_error(capsys):
 
 
 def test_markdb_add_marks_the_tag(monkeypatch, tmp_path, capsys):
-    runtime = tmp_path / "runtime"
-    runtime.mkdir()
+    runtime_root = tmp_path / "runtime"
+    runtime = runtime_root / "User custom files"
+    runtime.mkdir(parents=True)
     tag = "@SystemGreeting<~>Test System"
     (runtime / CUSTOM_FILE_NAME).write_text(
         f"{tag}\nHello.\n", encoding="utf-8"
     )
     monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
-    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime_root))
     monkeypatch.setenv("EDCG_AUTO_COMMIT", "false")
     _write_system(tmp_path)
 
@@ -429,15 +430,16 @@ def test_markdb_add_warns_on_a_tag_that_matched_nothing(
     monkeypatch, tmp_path, capsys
 ):
     """A mistyped tag stays a no-op, but the no-op is made observable."""
-    runtime = tmp_path / "runtime"
-    runtime.mkdir()
+    runtime_root = tmp_path / "runtime"
+    runtime = runtime_root / "User custom files"
+    runtime.mkdir(parents=True)
     tag = "@SystemGreeting<~>Test System"
     typo = "@StationGreeting<~>Test System<~>Misspelt Station"
     (runtime / CUSTOM_FILE_NAME).write_text(
         f"{tag}\nHello.\n", encoding="utf-8"
     )
     monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
-    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime_root))
     monkeypatch.setenv("EDCG_AUTO_COMMIT", "false")
     _write_system(tmp_path)
 
@@ -454,15 +456,16 @@ def test_markdb_add_warns_on_a_tag_that_matched_nothing(
 def test_markdb_remove_warns_on_a_tag_that_matched_nothing(
     monkeypatch, tmp_path, capsys
 ):
-    runtime = tmp_path / "runtime"
-    runtime.mkdir()
+    runtime_root = tmp_path / "runtime"
+    runtime = runtime_root / "User custom files"
+    runtime.mkdir(parents=True)
     tag = "@SystemGreeting<~>Test System"
     typo = "@StationChatter<~>Test System<~>Misspelt Station"
     (runtime / CUSTOM_FILE_NAME).write_text(
         f"{tag}\nUPDATEDB\nHello.\n", encoding="utf-8"
     )
     monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
-    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime_root))
     monkeypatch.setenv("EDCG_AUTO_COMMIT", "false")
     _write_system(tmp_path)
 
@@ -477,10 +480,11 @@ def test_markdb_remove_with_no_custom_file_fails_clearly(
     monkeypatch, tmp_path, capsys
 ):
     """A missing custom file causes a clear error instead of silent no-op."""
-    runtime = tmp_path / "runtime"
-    runtime.mkdir()
+    runtime_root = tmp_path / "runtime"
+    runtime = runtime_root / "User custom files"
+    runtime.mkdir(parents=True)
     monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
-    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime_root))
     monkeypatch.setenv("EDCG_AUTO_COMMIT", "false")
 
     tag = "@SystemGreeting<~>Test System"
@@ -495,10 +499,11 @@ def test_markdb_add_with_no_custom_file_fails_clearly(
     monkeypatch, tmp_path, capsys
 ):
     """A missing custom file causes a clear error instead of silent no-op."""
-    runtime = tmp_path / "runtime"
-    runtime.mkdir()
+    runtime_root = tmp_path / "runtime"
+    runtime = runtime_root / "User custom files"
+    runtime.mkdir(parents=True)
     monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
-    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime_root))
     monkeypatch.setenv("EDCG_AUTO_COMMIT", "false")
 
     tag = "@SystemGreeting<~>Test System"
@@ -510,14 +515,15 @@ def test_markdb_add_with_no_custom_file_fails_clearly(
 
 
 def test_rewrite_tag_replaces_a_line(monkeypatch, tmp_path, capsys):
-    runtime = tmp_path / "runtime"
-    runtime.mkdir()
+    runtime_root = tmp_path / "runtime"
+    runtime = runtime_root / "User custom files"
+    runtime.mkdir(parents=True)
     tag = "@SystemGreeting<~>Test System"
     (runtime / CUSTOM_FILE_NAME).write_text(
         f"{tag}\nHello.\n", encoding="utf-8"
     )
     monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
-    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime_root))
     _write_system(tmp_path)
 
     payload = json.dumps(
@@ -540,8 +546,9 @@ LOG_FAILURE = (
 
 
 def _check_logs_environment(monkeypatch, tmp_path, log_text="nothing to see"):
-    runtime = tmp_path / "runtime"
-    runtime.mkdir()
+    runtime_root = tmp_path / "runtime"
+    runtime = runtime_root / "User custom files"
+    runtime.mkdir(parents=True)
     logs = tmp_path / "logs"
     logs.mkdir()
     custom_file = runtime / CUSTOM_FILE_NAME
@@ -553,7 +560,7 @@ def _check_logs_environment(monkeypatch, tmp_path, log_text="nothing to see"):
     log_path.write_text(log_text + "\n", encoding="utf-8")
 
     monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
-    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime_root))
     monkeypatch.setenv("EDCG_EDCOPILOT_LOGS_DIR", str(logs))
     return moment
 
@@ -663,7 +670,7 @@ def test_check_logs_without_a_custom_file_names_that_condition(
 ):
     """No custom file means the markers were never added, not that a log is missing."""
     runtime = tmp_path / "runtime"
-    runtime.mkdir()
+    (runtime / "User custom files").mkdir(parents=True)
     monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
     monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
 

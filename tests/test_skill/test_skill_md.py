@@ -394,7 +394,7 @@ class TestFrontmatter:
         from edcg import __version__
 
         data, _ = _body()
-        assert data["metadata"]["version"] == "1.0.0-alpha.3"
+        assert data["metadata"]["version"] == "1.0.0"
         assert data["metadata"]["version"] == __version__
 
 
@@ -446,7 +446,7 @@ class TestBodyShape:
         assert "no other failed check may be bypassed" in flattened
         assert "before any content work" in lowered
         assert "roots.edcopilot" in text
-        assert "does not look right" in flattened
+        assert "missing or misconfigured" in flattened
 
     def test_setup_documents_the_content_root_and_blank_directory_flow(self):
         _, body = _body()
