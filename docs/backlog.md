@@ -177,19 +177,19 @@ remembered across runs. Shipped on this branch as `edcopilot-canned-phrases`
   validator's "target_total is not set" warning fires only when the default is
   null AND there are no overrides, so a default-only file is unchanged.
 
-### Intrinsic `@Associate` scoping + pools descope (2026-12-22) — shipped, canned-phrases 1.2.0
+### Intrinsic `@Associate` scoping + pools descope (2026-12-22) — shipped, canned-phrases 1.1.0
 
 The 1.1.0 rules schema persisted a `managed_tags` key: the installer recorded
 every tag it wrote, and the validator scoped its count/ASCII checks to that
 list. The player ruled that scoping should be intrinsic instead — a block is
-in scope iff it carries at least one `@Associate:` line — and 1.2.0 ships it.
+in scope iff it carries at least one `@Associate:` line — and 1.1.0 ships it.
 In a follow-up ruling the owner descoped the custom-token variety mechanism
 entirely, so the `pools`/`pool_provenance` schema keys, the `pool-add`/
 `pool-remove`/`pools` CLI subcommands, the payload's `pools` key, and the
 whole collision check (it existed only to police pool tag names) are gone:
 
 - the rules schema drops `managed_tags`, `pools`, and `pool_provenance`
-  (eleven keys → eight); pre-1.2.0 files carrying any of them load through
+  (eleven keys → eight); pre-1.1.0 files carrying any of them load through
   the unknown-key tolerance and drop on the next save — no migration code;
 - the count and ASCII checks scope intrinsically: a block with ≥1
   `@Associate:` line is tracked, everything else (sibling-skill content,

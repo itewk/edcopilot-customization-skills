@@ -16,7 +16,7 @@ without BOM, in the schema's key order, with LF line endings.
 
 A file written before ``target_overrides`` existed loads with the empty list
 and behaves exactly as it did: :meth:`Rules.effective_target` then answers
-``target_total`` for every tag. A file written before 1.2.0 may carry a
+``target_total`` for every tag. A file written before 1.1.0 may carry a
 ``managed_tags``, ``pools``, or ``pool_provenance`` key; none of those is a
 schema key anymore (scoping is intrinsic — a tag is tracked iff the custom
 file carries ``@Associate:`` lines for it — and the custom-token variety

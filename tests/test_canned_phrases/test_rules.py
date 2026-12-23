@@ -13,7 +13,7 @@ keys of ``assets/rules-example.json``:
 ``target_overrides`` is the per-family count list: an ordered list of
 ``{"pattern": str, "count": int}`` objects whose order is precedence. A file
 without the key loads with ``target_overrides == []`` and behaves exactly as
-the pre-1.1 schema did. A file written before 1.2.0 may carry ``managed_tags``,
+the pre-1.1 schema did. A file written before 1.1.0 may carry ``managed_tags``,
 ``pools``, or ``pool_provenance`` keys; none is a schema key anymore (scoping
 is intrinsic, and the custom-token variety mechanism is descoped), so those
 keys load through the unknown-key tolerance and drop out on the next save —
@@ -139,7 +139,7 @@ def legacy_document(**overrides) -> str:
     """A pre-1.1 rules document: the legacy keys, no target_overrides.
 
     It carries ``managed_tags``, ``pools``, and ``pool_provenance`` — keys
-    that no longer exist in the 1.2.0 schema — so this fixture doubles as
+    that no longer exist in the 1.1.0 schema — so this fixture doubles as
     coverage for the unknown-key tolerance: the keys load, are ignored, and
     drop on the next save.
     """
@@ -188,7 +188,7 @@ def test_legacy_document_still_validates_the_same_way(tmp_path):
 
 
 def test_stale_managed_tags_key_loads_and_drops_on_save(tmp_path):
-    """Invariant: a pre-1.2.0 file's ``managed_tags`` (and the descoped
+    """Invariant: a pre-1.1.0 file's ``managed_tags`` (and the descoped
     ``pools``/``pool_provenance``) load via the unknown-key tolerance and
     drop out on the next save — no migration code, no diagnosis, no data
     loss for the schema keys."""
@@ -555,7 +555,7 @@ def test_set_unknown_key_rejected(clean_env, monkeypatch, capsys):
 
 
 def test_set_managed_tags_is_now_an_unknown_key(clean_env, monkeypatch, capsys):
-    """1.2.0: ``managed_tags`` is no longer a schema key — scoping is
+    """1.1.0: ``managed_tags`` is no longer a schema key — scoping is
     intrinsic — so ``rules set managed_tags`` is a usage error (exit 2)
     naming the key, exactly like any other unknown key."""
     pinned_state(clean_env, monkeypatch)
@@ -580,7 +580,7 @@ def test_set_list_and_string_keys(clean_env, monkeypatch, capsys):
 
 
 def test_set_pool_keys_are_now_unknown_keys(clean_env, monkeypatch, capsys):
-    """1.2.0 descope: ``pools``/``pool_provenance`` are no longer schema
+    """1.1.0 descope: ``pools``/``pool_provenance`` are no longer schema
     keys, so ``rules set`` refuses them as unknown keys (exit 2), exactly
     like any other unknown key."""
     pinned_state(clean_env, monkeypatch)

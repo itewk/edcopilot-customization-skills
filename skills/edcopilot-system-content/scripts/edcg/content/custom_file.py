@@ -23,7 +23,7 @@ COMMIT_PREFIX = "edcg"
 __all__ = ["CUSTOM_FILE_NAME", "PROVENANCE_RE", "WriteResult", "write_content"]
 
 #: Provenance triple's first field: the generator version.
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 
 @dataclass(frozen=True)

@@ -413,7 +413,7 @@ def test_validate_token_resolves_via_custom_tag():
 
 
 def test_validate_token_resolving_only_via_pool_is_now_unresolvable():
-    """1.2.0 descope: token resolution is flat — a master-file token, a
+    """1.1.0 descope: token resolution is flat — a master-file token, a
     custom-file tag, or a wiki-documented global token, nothing else. A
     ``<token>`` that only the old pool mechanism could resolve is now
     unresolvable (error with a master inventory present)."""
@@ -801,7 +801,7 @@ def test_validate_cli_token_defined_nowhere_still_errors(clean_env, monkeypatch,
 
 
 # ---------------------------------------------------------------------------
-# 1.2.0: intrinsic @Associate scoping of counts and ascii
+# 1.1.0: intrinsic @Associate scoping of counts and ascii
 # ---------------------------------------------------------------------------
 
 
@@ -841,7 +841,7 @@ def test_validate_ascii_scopes_to_blocks_with_associate_lines():
 
 
 # ---------------------------------------------------------------------------
-# 1.2.0: intrinsic @Associate scoping of structure and token resolution
+# 1.1.0: intrinsic @Associate scoping of structure and token resolution
 # ---------------------------------------------------------------------------
 
 

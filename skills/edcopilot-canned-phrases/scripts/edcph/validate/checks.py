@@ -11,7 +11,7 @@ The checks (per the plan):
 - **structure**: tag names match ``[A-Za-z0-9_]+``; every ``@Associate:<tag>=``
   key has a matching ``@<tag>`` block (an orphaned run parses as a Block with
   empty lines, which this check flags); a ``REPLACE`` line only appears as the
-  first line of a block. The check is scoped intrinsically (1.2.0), like counts
+  first line of a block. The check is scoped intrinsically (1.1.0), like counts
   and ascii: a block is in scope iff it carries at least one ``@Associate:``
   line. Foreign sibling-skill blocks carry none, so their shape is not this
   skill's to flag.
@@ -22,7 +22,7 @@ The checks (per the plan):
   :meth:`edcph.state.rules.Rules.effective_target`, the single source of
   truth); when there is nothing to count against (``target_total`` is None
   AND ``target_overrides`` is empty), ONE warning — not per-block spam
-  (Review Focus #5). The check is scoped intrinsically (1.2.0): a block is
+  (Review Focus #5). The check is scoped intrinsically (1.1.0): a block is
   in scope iff it carries at least one ``@Associate:`` line. Foreign
   sibling-skill blocks carry none, so they are not this skill's to count.
 - **ascii**: tracked-block phrase lines are ASCII (error); preserved and
@@ -36,7 +36,7 @@ The checks (per the plan):
   (:func:`master_builtin_tokens`) and resolve. When the master inventory is
   empty (master file missing), unresolvable tokens degrade to warnings — the
   validator cannot distinguish "unresolvable" from "no inventory to check
-  against" (Review Focus #6). The check is scoped intrinsically (1.2.0), like
+  against" (Review Focus #6). The check is scoped intrinsically (1.1.0), like
   counts and ascii: a block is in scope iff it carries at least one
   ``@Associate:`` line. Foreign sibling-skill blocks carry none, so their
   tokens are not this skill's to resolve.
@@ -282,7 +282,7 @@ def validate_file(
 def _check_structure(blocks: list[Block]) -> list[Finding]:
     """Tag names, orphaned associate runs, and REPLACE placement.
 
-    Intrinsic scoping (1.2.0): like counts and ascii, a block is checked only
+    Intrinsic scoping (1.1.0): like counts and ascii, a block is checked only
     when it carries ≥1 ``@Associate:`` line — foreign sibling-skill blocks in
     the shared custom file carry none, so their tag names and REPLACE
     placement are not this skill's findings. The orphaned-run check already
@@ -332,7 +332,7 @@ def _check_counts(blocks: list[Block], rules: Rules) -> list[Finding]:
     else nothing to check. A file that uses no overrides therefore behaves
     exactly as it did before the key existed.
 
-    Intrinsic scoping (1.2.0): a block is in scope iff it carries ≥1
+    Intrinsic scoping (1.1.0): a block is in scope iff it carries ≥1
     ``@Associate:`` line — foreign sibling-skill blocks in the shared custom
     file carry none, so they are not this skill's to count. Bare ``@tag``
     headers without association lines (the shape pool blocks had) are
@@ -376,7 +376,7 @@ def _check_counts(blocks: list[Block], rules: Rules) -> list[Finding]:
 def _check_ascii(blocks: list[Block], rules: Rules) -> list[Finding]:
     """Tracked-block phrase lines must be ASCII; foreign content is not seen.
 
-    Intrinsic scoping (1.2.0): only blocks carrying ≥1 ``@Associate:`` line
+    Intrinsic scoping (1.1.0): only blocks carrying ≥1 ``@Associate:`` line
     are checked — sibling-skill content in the shared custom file is
     preserved verbatim and never rewritten, and it carries no association
     lines, so its encoding is not this skill's finding.
@@ -413,7 +413,7 @@ def _check_tokens(
     degrade to warnings — the validator cannot tell "unresolvable" from "no
     inventory" (Review Focus #6).
 
-    Intrinsic scoping (1.2.0): like counts and ascii, only blocks carrying ≥1
+    Intrinsic scoping (1.1.0): like counts and ascii, only blocks carrying ≥1
     ``@Associate:`` line are token-checked — foreign sibling-skill content in
     the shared custom file carries none, so its tokens are not this skill's
     findings.

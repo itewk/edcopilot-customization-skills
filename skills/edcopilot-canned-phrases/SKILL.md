@@ -4,7 +4,7 @@ description: Generate canned NPC phrase overrides for EDCoPilot speech extension
 license: GPL-3.0
 compatibility: Requires Windows (EDCoPilot), Python 3.14+
 metadata:
-  version: "1.2.0"
+  version: "1.1.0"
 ---
 
 # EDCoPilot Canned Phrases

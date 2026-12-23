@@ -7,4 +7,4 @@ the custom file carries the same release version (see
 format, not the version, so markers from older builds still parse.
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"

@@ -188,7 +188,7 @@ def test_install_replaces_multiple_associate_keys_for_one_tag(tmp_path):
 
 
 def test_install_ignores_a_legacy_pools_key(tmp_path):
-    """1.2.0 descope: the payload's ``pools`` key is no longer part of the
+    """1.1.0 descope: the payload's ``pools`` key is no longer part of the
     schema. A legacy payload carrying it still installs (unknown extra keys
     are ignored, mirroring the rules loader's tolerance) and the pool content
     is dropped — only the payload's blocks are written."""
