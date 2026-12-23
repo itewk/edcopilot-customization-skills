@@ -149,6 +149,67 @@ therefore moves the marker's version field by design, not by tampering. The
 live-run checklist runs `edcg.py status` after `init` and after each gate, and
 records the refusal-and-skip rule before the content steps.
 
+### Per-family target counts (2026-12-22) — shipped, canned-phrases 1.1.0
+
+The canned-phrases skill's rules file stored ONE `target_total` applied to
+every NPC phrase tag; the player wants different counts per tag family (20
+generally, 50 for `CruiseLinerSCPatrol*` / `PassengerLinerPassthrough*`),
+remembered across runs. Shipped on this branch as `edcopilot-canned-phrases`
+1.1.0:
+
+- the rules schema gains an eleventh key, `target_overrides`: an ORDERED list
+  of `{"pattern": <str>, "count": <int>}` objects, placed immediately after
+  `target_total`; the list's order IS the precedence. A pre-1.1 (ten-key)
+  file loads with the empty list and behaves exactly as before.
+- ONE resolver — `Rules.effective_target(tag)` / `Rules.matched_override(tag)`
+  in `edcph/state/rules.py` — is the single source of truth for "how many
+  phrases does this tag want?": case-insensitive fnmatch glob (both sides
+  lowercased, compared with `fnmatchcase`, never `fnmatch`, whose
+  `os.path.normcase` differs by platform), first matching pattern wins, else
+  `target_total`, else None (nothing to check). The validator's count check
+  asks it, so any future top-up logic shares the same answer.
+- the CLI gains `rules target-add <pattern> <count>`,
+  `rules target-remove <pattern>` and `rules targets`; `target_overrides` is
+  deliberately NOT a `rules set` key. Exit codes stay uniform (0 success, 1
+  refusal, 2 usage): a negative count is a diagnosed refusal and a malformed
+  one a usage error, exactly as `target_total` already behaved.
+- top-up stays ADDITIVE and never trims, now scoped per EFFECTIVE count; the
+  validator's "target_total is not set" warning fires only when the default is
+  null AND there are no overrides, so a default-only file is unchanged.
+
+### Intrinsic `@Associate` scoping + pools descope (2026-12-22) — shipped, canned-phrases 1.2.0
+
+The 1.1.0 rules schema persisted a `managed_tags` key: the installer recorded
+every tag it wrote, and the validator scoped its count/ASCII checks to that
+list. The player ruled that scoping should be intrinsic instead — a block is
+in scope iff it carries at least one `@Associate:` line — and 1.2.0 ships it.
+In a follow-up ruling the owner descoped the custom-token variety mechanism
+entirely, so the `pools`/`pool_provenance` schema keys, the `pool-add`/
+`pool-remove`/`pools` CLI subcommands, the payload's `pools` key, and the
+whole collision check (it existed only to police pool tag names) are gone:
+
+- the rules schema drops `managed_tags`, `pools`, and `pool_provenance`
+  (eleven keys → eight); pre-1.2.0 files carrying any of them load through
+  the unknown-key tolerance and drop on the next save — no migration code;
+- the count and ASCII checks scope intrinsically: a block with ≥1
+  `@Associate:` line is tracked, everything else (sibling-skill content,
+  hand-written bare `@tag` blocks, the shape old pool blocks had) is out of
+  scope;
+- token resolution is flat: a `<token>` resolves to a master-file token or a
+  custom-file tag (plus the EDCoPilot core built-ins derived from the master
+  file); the pool-member expansion and recursive nesting check are gone with
+  the mechanism;
+- the collision check is deleted outright: with pools gone there are no pool
+  tag names to police, and duplicate tag names within the custom file were
+  already tolerated by design (the EDCoPilot master file itself reuses names
+  — `wastex2`);
+- install no longer writes the rules state and no longer takes a `rules_path`
+  parameter (the signature is back to the founding plan's
+  `install(payload, custom_file, state_dir)`); `rules set managed_tags`,
+  `rules set pools`, and `rules set pool_provenance` are now unknown-key
+  usage errors (exit 2), and the pool subcommands are unregistered (argparse
+  rejects them, exit 2).
+
 ## After 1.0 — features and improvements
 
 9. **`--dry-run` flags** for the stateful commands (`write-content`,
@@ -188,7 +249,9 @@ records the refusal-and-skip rule before the content steps.
     in the asset/dossier tests.
 17. **CI hardening:** `timeout-minutes`, `concurrency`, pip cache; run `ruff`
     and `mypy` (installed but never run); strip trailing whitespace in
-    `ci.yml`.
+    `ci.yml`; add the missing EOF newline to `ci.yml` (flagged by the
+    2026-12-20 canned-phrases whole-branch review; pre-existing on both diff
+    sides, not introduced by that branch).
 18. **Distribution decision:** whether zip/directory installs are supported
     (untracked `__pycache__` would travel; a clean script or packaging step if
     so). Git-based installs are clean.
@@ -200,8 +263,41 @@ records the refusal-and-skip rule before the content steps.
     second skill arrives, make the script-sharing decision (shared library,
     promoted service, or stamping build). The founding spec's "Adding a
     second skill" section is the starting point.
+    - **Resolved (partially), 2026-12-21:** the second skill,
+      `edcopilot-canned-phrases`, arrived under `skills/`. Its script-sharing
+      decision is **self-contained** per CONTRIBUTING ("each skill is
+      completely self-contained"): the skill is stdlib-only and shares no code
+      with `edcg`, so no shared library, promoted service or stamping build
+      was introduced. The remaining planned surface (chit-chat, space chatter)
+      stays open.
 20. **Promote the facts layer to a standalone capability** only if a second
     consumer appears. Do not build it speculatively.
+27. **Unify the sibling skill's provenance comment to the two-line
+    convention (`edcopilot-system-content`).** The user's 2026-12-21 ruling:
+    ALL comments generated by ALL skills follow the two-line unclosed
+    convention — `<!-- Prompted-By: <CMDR name>` then
+    `<!-- Authored-By: 🤖 OpenCode (<model>#<thinking>)` — directly above each
+    block's first @ line. The canned-phrases skill was converted 2026-12-21
+    (commit `627185c`). The sibling skill still writes the old single-line
+    closed `<!-- provenance: ... -->` marker, and its format is validation-
+    coupled: `PROVENANCE_RE` (common/layout.py), the `base.toml` provenance
+    pattern, `_collapse_provenance` (content/custom_file.py), and the
+    "latest provenance block" logic in rules/validation.py all match the old
+    shape. Converting it needs a plan (the marker shape is byte-parity-pinned
+    per the Accepted decisions below), not a rushed edit. Cost of not doing
+    it: sibling-skill authored content keeps the old marker until converted.
+26. **User-defined token layer for canned-phrase generation (deferred).**
+    The 2026-12-20/21 evening tests dropped user-defined tokens from the
+    canned-phrases port: generated content uses only the 18 global tokens from
+    the EDCoPilot wiki (`speech_extensions_tokens`). The user-defined mechanism
+    (`@RandomShipName`-style definition blocks, `<Token>` references) failed in
+    testing because generation invented tokens, fabricated pool members, and had
+    no slot contract. A future attempt needs a real plan before any generation:
+    a curated vocabulary per token (real ED lore values, never invented pool
+    members), an explicit slot contract ("would the sentence still read correctly
+    if EDCoPilot substituted every possible value?"), gates that prove declared
+    tokens == embedded tokens and that every embedded token is defined, and
+    substitution-fitness checks. Do not re-attempt without that plan.
 
 ## Release gates
 
@@ -239,6 +335,16 @@ records the refusal-and-skip rule before the content steps.
     `repo/status.py`'s "not configured" wording could carry the diagnosis and
     missing detail that doctor does. Cosmetic only — `status` always exits 0
     and doctor is the authoritative FAIL surface.
+25. **Validator cannot prove EDCoPilot core built-ins the master file never
+    references** (found during the 2026-12-20 evening tests): the token
+    inventory is derived from the master file (defined tags + content-referenced
+    built-ins), but tokens like `<mycallsign>`, `<shipCorporation>`,
+    `<powername>` are resolved by EDCoPilot at runtime yet appear in neither
+    master headers nor master content — the validator flags them unresolvable
+    even though the live file uses them successfully. A user-declared
+    extra-built-ins list in rules state (or a documented runtime probe) would
+    close the gap; until then, generated content should prefer tokens with
+    file evidence, and validate errors naming such tokens are expected.
 
 ## Accepted decisions — do not re-open without new evidence
 
@@ -291,3 +397,31 @@ records the refusal-and-skip rule before the content steps.
   so a clone on another machine resolves its own root instead of inheriting a
   stale committed path. The resolver precedence and staleness detection are
   unchanged (2026-12-19).
+- User-defined tokens dropped from the canned-phrases port (2026-12-21): the
+  evening tests showed generation inventing tokens, fabricating pool members, and
+  ignoring slot fitness. Generated content now uses only the 18 global tokens from
+  the wiki `speech_extensions_tokens` page. See backlog item 26 for the plan a
+  future user-defined-token attempt requires.
+- Attribution-comment format (2026-12-21, user ruling): ALL comments generated
+  by ALL skills follow the two-line unclosed convention —
+  `<!-- Prompted-By: <CMDR name>` then
+  `<!-- Authored-By: 🤖 OpenCode (<model>#<thinking>)` — directly above each
+  block's first @ line. The 🤖 emoji and commas inside values are preserved
+  verbatim (this supersedes the canned-phrases skill's former ASCII-only
+  single-line ruling-7 shape). The canned-phrases skill was converted
+  2026-12-21 (commit `627185c`); the sibling skill's conversion is backlog
+  item 27. The sibling skill's byte-parity-pinned `PROVENANCE_RE` shape is
+  NOT changed by this ruling until item 27 lands.
+- NPC-phrase boundary for the canned-phrases scan (2026-12-21, user ruling):
+  the ONLY `channel=npc` `ReceiveText` message excluded is the channel-join
+  notification — localization key `COMMS_entered` ("Entered Channel: X"), the
+  one behind-the-scenes mechanical message. Every other npc-channel text is a
+  valid NPC talking to the Commander and is KEPT: station mechanics
+  (`STATION_docking_*`, `Docking*`, `STATION_NoFireZone_*`), relations chatter
+  (`DockingChatter_*`), power security (`PowersSecurity_*`), emote echoes
+  (`HumanoidEmote_*`), and all ship-role dialogue. Do NOT propose excluding
+  any of those in future. Enforced by `_CHANNEL_JOIN_KEY` in
+  `edcph/scan/journal.py` and the guard test
+  `test_iter_npc_texts_excludes_only_channel_join_notifications`; the
+  exclusion keys on the raw `Message` localization key, so it is
+  locale-independent.

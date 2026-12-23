@@ -1,0 +1,15 @@
+{
+  "target_total": 5,
+  "target_overrides": [
+    {
+      "pattern": "CruiseLinerSCPatrol*",
+      "count": 50
+    }
+  ],
+  "include_original": true,
+  "themes": [],
+  "references": [],
+  "lore": [],
+  "filters": [],
+  "content_limits": ""
+}

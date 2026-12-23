@@ -47,3 +47,5 @@ jobs:
       run: |
         python skills/edcopilot-system-content/scripts/edcg.py version
         python skills/edcopilot-system-content/scripts/edcg.py --help
+        python skills/edcopilot-canned-phrases/scripts/edcph.py version
+        python skills/edcopilot-canned-phrases/scripts/edcph.py --help

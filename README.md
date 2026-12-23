@@ -14,9 +14,18 @@ Author and update EDCoPilot speech content for colonisation systems: greetings, 
 - The broadcast mix for my system feels wrong — review and rewrite it
 - Add a new station that just became landable
 
+### edcopilot-canned-phrases
+
+Generate canned NPC phrase overrides for EDCoPilot speech extensions: scan the game journal for new fixed NPC phrases, generate overrides with variety, validate them, and install with backup.
+
+**Use when:**
+- Generate canned NPC phrase overrides for my speech extensions
+- Scan the journal for new fixed NPC phrases I have no override for
+- Top phrase families up to a per-family target count so they stop repeating
+
 ## Installation
 
-Install the skill using:
+Install the skills using:
 
 ```bash
 npx skills add <your-github-owner>/edcopilot-customization-skills
@@ -24,33 +33,42 @@ npx skills add <your-github-owner>/edcopilot-customization-skills
 
 > Note: The `<your-github-owner>` should be replaced with your actual GitHub username or organization name.
 
-The CLI will ask which harness to enable (Claude Code, Cursor, Codex, OpenCode, Gemini CLI and others) and supports global vs project scope. For harnesses without skills-CLI support: copy `skills/edcopilot-system-content/` into the harness's skills directory.
+The CLI will ask which harness to enable (Claude Code, Cursor, Codex, OpenCode, Gemini CLI and others) and supports global vs project scope. For harnesses without skills-CLI support: copy the relevant `skills/<skill>/` folder into the harness's skills directory.
 
 ## Requirements
 
 - Windows with EDCoPilot installed and run at least once
 - Python 3.14 or later
-- `pip install httpx gitpython`
+- For `edcopilot-system-content` only: `pip install httpx gitpython` (the `edcopilot-canned-phrases` scripts are stdlib-only and need no third-party packages)
 - Git with `user.name`/`user.email` configured
 - A skills-compatible chat client
 
 ## Usage
 
-Skills activate on relevant tasks. The skill walks two main flows:
+Skills activate on relevant tasks.
+
+**edcopilot-system-content** walks two main flows:
 
 1. **New System Flow**: The six-phase interview process to create new colonisation systems
 2. **Update Flow**: The seven-phase flow to update existing systems after play
 
 Each workflow includes human gates: preview, review choice, restart, and listening. The agent asks for your decision at each gate.
 
-Refer to `skills/edcopilot-system-content/SKILL.md` as the full agent-facing documentation.
+**edcopilot-canned-phrases** walks a generation flow: scan your Elite Dangerous journals for fixed NPC phrases, generate themed overrides to a target total per phrase, validate, and install into EDCoPilot's custom file.
+
+Refer to each skill's `SKILL.md` as the full agent-facing documentation.
 
 ## Skill structure
 
 ```
 .
 ├── skills/
-│   └── edcopilot-system-content/            # Main skill folder
+│   ├── edcopilot-system-content/            # Main skill folder
+│   │   ├── SKILL.md                         # Skill main documentation
+│   │   ├── references/                      # Detailed reference materials
+│   │   ├── assets/                          # Supporting files
+│   │   └── scripts/                         # Python implementation
+│   └── edcopilot-canned-phrases/            # Second skill folder
 │       ├── SKILL.md                         # Skill main documentation
 │       ├── references/                      # Detailed reference materials
 │       ├── assets/                          # Supporting files
