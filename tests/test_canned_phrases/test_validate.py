@@ -23,6 +23,8 @@ from edcph.validate.checks import (
     validate_file,
 )
 
+RULES_FILE_NAME = "edcopilot-canned-phrases.rules.json"
+
 
 def rules_with(**kwargs) -> Rules:
     """A Rules with the given fields overridden (defaults otherwise)."""
@@ -352,12 +354,12 @@ def test_validate_cli_counts_per_family_override(clean_env, monkeypatch, capsys)
 
     # Default 5 alone: the tracked block meets it, so validation is clean.
     assert cli.main(["rules", "set", "target_total", "5"]) == 0
-    assert cli.main(["validate"]) == 0
+    assert cli.main(["validate", "--live"]) == 0
 
     # An override raises the Cruise family's bar: now one error, naming the
     # pattern that supplied it.
     assert cli.main(["rules", "target-add", "CruiseLinerSCPatrol*", "50"]) == 0
-    assert cli.main(["validate"]) == 1
+    assert cli.main(["validate", "--live"]) == 1
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "CruiseLinerSCPatrol*" in captured.err
@@ -365,7 +367,7 @@ def test_validate_cli_counts_per_family_override(clean_env, monkeypatch, capsys)
 
     # Removing the override restores the clean run.
     assert cli.main(["rules", "target-remove", "CruiseLinerSCPatrol*"]) == 0
-    assert cli.main(["validate"]) == 0
+    assert cli.main(["validate", "--live"]) == 0
 
 
 # ---------------------------------------------------------------------------
@@ -582,12 +584,31 @@ def write_custom(clean_env, monkeypatch, text, encoding="utf-8"):
     return root
 
 
+def write_generated(clean_env, monkeypatch, text, encoding="utf-8"):
+    """Write a synthetic generated family file under a tmp content root and
+    point the env at it; return the content root.
+
+    The v2 layout: ``validate``'s default target is the generated family
+    file (``<content_root>/generated/EdCoPilot.SpeechExtensions.Custom/
+    NPC-Phrases.txt``); ``--live`` validates the live custom file instead.
+    """
+    content = clean_env / "content"
+    generated_dir = (
+        content / "generated" / "EdCoPilot.SpeechExtensions.Custom"
+    )
+    generated_dir.mkdir(parents=True)
+    path = generated_dir / "NPC-Phrases.txt"
+    path.write_bytes(text.encode(encoding) if isinstance(text, str) else text)
+    monkeypatch.setenv("EDCPH_CONTENT_ROOT", str(content))
+    return content
+
+
 def test_validate_cli_clean_exits_0(clean_env, monkeypatch, capsys):
     """A well-formed custom file with no rules validates clean (exit 0)."""
     write_custom(clean_env, monkeypatch,
                  "@Associate:Greeting=Welcome back, Commander\n"
                  "@Greeting\nWelcome back, Commander\n")
-    assert cli.main(["validate"]) == 0
+    assert cli.main(["validate", "--live"]) == 0
     captured = capsys.readouterr()
     assert captured.out == ""
 
@@ -599,7 +620,7 @@ def test_validate_cli_errors_exit_1(clean_env, monkeypatch, capsys):
     flagged at all."""
     write_custom(clean_env, monkeypatch,
                  "@Associate:Bad-Tag!=hello\n@Bad-Tag!\nhello\n")
-    assert cli.main(["validate"]) == 1
+    assert cli.main(["validate", "--live"]) == 1
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "error:" in captured.err
@@ -609,7 +630,7 @@ def test_validate_cli_warnings_alone_exit_0(clean_env, monkeypatch, capsys):
     """Warnings alone do not fail the exit code (ruling 7)."""
     # No rules file → target_total=None → one count warning, no errors.
     write_custom(clean_env, monkeypatch, "@A\nhello\n")
-    assert cli.main(["validate"]) == 0
+    assert cli.main(["validate", "--live"]) == 0
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "warning:" in captured.err
@@ -623,7 +644,7 @@ def test_validate_cli_bom_is_tolerated(clean_env, monkeypatch, capsys):
     is gone.
     """
     write_custom(clean_env, monkeypatch, "\ufeff@A\nhello\n".encode("utf-8"))
-    assert cli.main(["validate"]) == 0
+    assert cli.main(["validate", "--live"]) == 0
     captured = capsys.readouterr()
     assert "error:" not in captured.err
 
@@ -634,7 +655,7 @@ def test_validate_cli_missing_custom_file(clean_env, monkeypatch, capsys):
     root = clean_env / "edcopilot"
     root.mkdir()
     monkeypatch.setenv("EDCPH_EDCOPILOT_ROOT", str(root))
-    assert cli.main(["validate"]) == 0
+    assert cli.main(["validate", "--live"]) == 0
 
 
 def test_validate_cli_usage_error_exits_2(clean_env, capsys):
@@ -659,7 +680,7 @@ def test_validate_cli_custom_file_tags_resolve_cross_block_tokens(
     """
     write_custom(clean_env, monkeypatch,
                  "@Associate:A=k\n@A\n<OtherTag> hello\n@OtherTag\nplain line\n")
-    assert cli.main(["validate"]) == 0
+    assert cli.main(["validate", "--live"]) == 0
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "<OtherTag>" not in captured.err
@@ -681,13 +702,13 @@ def test_validate_cli_corrupt_rules_is_diagnosed_not_silent(
         "\ufeff@A\nhello\n".encode("utf-8")
     )
     content = clean_env / "content"
-    (content / "phrases").mkdir(parents=True)
-    (content / "phrases" / "edcopilot-canned-phrases.rules.json").write_text(
+    (content / "context" / "npc-phrases").mkdir(parents=True)
+    (content / "context" / "npc-phrases" / RULES_FILE_NAME).write_text(
         "{not json at all", encoding="utf-8"
     )
     monkeypatch.setenv("EDCPH_EDCOPILOT_ROOT", str(root))
     monkeypatch.setenv("EDCPH_CONTENT_ROOT", str(content))
-    assert cli.main(["validate"]) == 1
+    assert cli.main(["validate", "--live"]) == 1
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "corrupt rules file" in captured.err
@@ -703,7 +724,7 @@ def test_validate_cli_invalid_utf8_is_error(clean_env, monkeypatch, capsys):
         b"@A\n\xff\xfe not valid utf-8\n"
     )
     monkeypatch.setenv("EDCPH_EDCOPILOT_ROOT", str(root))
-    assert cli.main(["validate"]) == 1
+    assert cli.main(["validate", "--live"]) == 1
     captured = capsys.readouterr()
     assert "error:" in captured.err
 
@@ -778,7 +799,7 @@ def test_validate_cli_builtin_tokens_resolve(clean_env, monkeypatch, capsys):
         "@Associate:Greeting=k\n@Greeting\n<Commander> welcome back\n", encoding="utf-8"
     )
     monkeypatch.setenv("EDCPH_EDCOPILOT_ROOT", str(root))
-    assert cli.main(["validate"]) == 0
+    assert cli.main(["validate", "--live"]) == 0
 
 
 def test_validate_cli_token_defined_nowhere_still_errors(clean_env, monkeypatch, capsys):
@@ -797,7 +818,7 @@ def test_validate_cli_token_defined_nowhere_still_errors(clean_env, monkeypatch,
         "@Associate:Greeting=k\n@Greeting\n<NowhereDefined> welcome back\n", encoding="utf-8"
     )
     monkeypatch.setenv("EDCPH_EDCOPILOT_ROOT", str(root))
-    assert cli.main(["validate"]) == 1
+    assert cli.main(["validate", "--live"]) == 1
 
 
 # ---------------------------------------------------------------------------
@@ -891,15 +912,21 @@ def test_validate_cli_ignores_sibling_block_defects(clean_env, monkeypatch, caps
         "@hungry\n<intensifier> hungry\n", encoding="utf-8"
     )
     assert cli.main(["rules", "set", "target_total", "5"]) == 0
-    assert cli.main(["validate"]) == 0
+    assert cli.main(["validate", "--live"]) == 0
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err == ""
 
 
-def test_install_then_validate_loop_is_clean(clean_env, monkeypatch, capsys):
-    """F-1: the documented validate→fix→repeat loop terminates. An install
-    with a tracked block at the target count validates clean (exit 0)."""
+def test_write_then_validate_loop_is_clean(clean_env, monkeypatch, capsys):
+    """F-1: the documented write→validate→fix→repeat loop terminates. A
+    write with a tracked block at the target count validates clean (exit 0).
+
+    The v2 loop: ``write`` renders the payload into the generated family
+    file (the default validate target), and the rules state stays untouched
+    — scoping is intrinsic (a tag is tracked iff the file carries
+    ``@Associate:`` lines for it).
+    """
     root = clean_env / "edcopilot"
     state = clean_env / "state"
     content = clean_env / "content"
@@ -919,17 +946,66 @@ def test_install_then_validate_loop_is_clean(clean_env, monkeypatch, capsys):
         ],
         "provenance": {
             "generator": "test", "version": "1.0.0", "prompted_by": "x",
-            "authored_by": "y", "timestamp": "2026-12-21T00:00:00Z",
+            "model": "lmstudio/qwen/qwen4-35b-a3b", "thinking_level": "medium",
+            "timestamp": "2026-12-21T00:00:00Z",
         },
     }
     payload_path = clean_env / "payload.json"
     payload_path.write_text(json.dumps(payload), encoding="utf-8")
-    assert cli.main(["install", "--payload", str(payload_path)]) == 0
+    assert cli.main(["write", "--payload", str(payload_path)]) == 0
 
-    # The install no longer records managed tags: scoping is intrinsic (a
-    # tag is tracked iff the custom file carries @Associate lines for it),
-    # so the persisted rules document carries no managed_tags key...
-    rules_file = content / "phrases" / "edcopilot-canned-phrases.rules.json"
+    # The write no longer records managed tags: scoping is intrinsic (a
+    # tag is tracked iff the generated family file carries @Associate lines
+    # for it), so the persisted rules document carries no managed_tags key...
+    rules_file = content / "context" / "npc-phrases" / RULES_FILE_NAME
     assert "managed_tags" not in json.loads(rules_file.read_text(encoding="utf-8"))
-    # ...and validate is clean: the tracked block meets the target.
+    # ...and validate (default target: the generated family file) is clean:
+    # the tracked block meets the target.
     assert cli.main(["validate"]) == 0
+
+
+def test_validate_cli_default_target_is_the_generated_family_file(
+    clean_env, monkeypatch, capsys
+):
+    """The v2 retarget: ``validate`` checks the generated family file by
+    default; ``--live`` checks the live custom file.
+
+    A defect in the live file is invisible to the default target and
+    surfaces under ``--live``; a defect in the generated family file is
+    what the default target reports.
+    """
+    root = clean_env / "edcopilot"
+    monkeypatch.setenv("EDCPH_EDCOPILOT_ROOT", str(root))
+
+    # Nothing on disk: both targets are valid empty validations (exit 0).
+    assert cli.main(["validate"]) == 0
+    assert cli.main(["validate", "--live"]) == 0
+
+    # A clean generated family file validates on its own content; the live
+    # file is still missing, so --live is clean too.
+    content = write_generated(clean_env, monkeypatch,
+                               "@Associate:Greeting=Welcome back, Commander\n"
+                               "@Greeting\nWelcome back, Commander\n")
+    assert cli.main(["validate"]) == 0
+    assert cli.main(["validate", "--live"]) == 0
+
+    # A defect in the live file: the default target ignores it, --live flags it.
+    custom_dir = root / "User custom files"
+    custom_dir.mkdir(parents=True)
+    (custom_dir / "EDCoPilot.SpeechExtensions.Custom.txt").write_text(
+        "@Associate:Bad-Tag!=hello\n@Bad-Tag!\nhello\n", encoding="utf-8"
+    )
+    assert cli.main(["validate"]) == 0, "the default target ignores the live file"
+    assert cli.main(["validate", "--live"]) == 1
+
+    # A defect in the generated family file: the default target flags it.
+    generated = (
+        content / "generated" / "EdCoPilot.SpeechExtensions.Custom"
+        / "NPC-Phrases.txt"
+    )
+    generated.write_text("@Associate:Bad-Tag!=hello\n@Bad-Tag!\nhello\n",
+                        encoding="utf-8")
+    assert cli.main(["validate"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "error:" in captured.err

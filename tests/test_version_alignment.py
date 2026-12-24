@@ -35,4 +35,4 @@ def test_the_three_version_strings_are_aligned():
     from edcg.content.custom_file import VERSION
 
     metadata_version = _metadata_version()
-    assert metadata_version == __version__ == VERSION == "1.1.0"
+    assert metadata_version == __version__ == VERSION == "2.0.0"

@@ -34,7 +34,7 @@ def test_validate_content_via_cli_judges_crlf_payload_as_crlf(
 ):
     """A CRLF payload reaches the validator with CRLF intact: no finding."""
     monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
-    systems = tmp_path / "systems"
+    systems = tmp_path / "context" / "systems"
     systems.mkdir(parents=True, exist_ok=True)
     (systems / "test-system.md").write_text("# Test System\n", encoding="utf-8")
     (systems / "test-system.rules.toml").write_text(
@@ -61,7 +61,7 @@ def test_validate_content_via_cli_judges_crlf_payload_as_crlf(
 def test_validate_content_via_cli_judges_lf_payload_as_lf(monkeypatch, tmp_path, capsys):
     """An LF payload reaches the validator with LF intact: the finding fires."""
     monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
-    systems = tmp_path / "systems"
+    systems = tmp_path / "context" / "systems"
     systems.mkdir(parents=True, exist_ok=True)
     (systems / "test-system.md").write_text("# Test System\n", encoding="utf-8")
     (systems / "test-system.rules.toml").write_text(

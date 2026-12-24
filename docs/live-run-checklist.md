@@ -20,14 +20,16 @@ replaced it: this rerun.
 ## A. Bootstrap from a blank directory
 
 - [ ] Create an empty directory and make it the working directory. It holds
-      nothing: no `systems/`, no config file, no git repository.
+      nothing: no `context/`, no `generated/`, no config file, no git
+      repository.
 - [ ] Run `edcg.py doctor`.
       - [ ] Every check prints `OK` or `FAIL`; no traceback, no silence.
       - [ ] A `FAIL` carries its `fix:` hint, and you relay every one of them.
       - [ ] The content root is reported `blank`.
 - [ ] Run `edcg.py init`.
-      - [ ] It writes the config file and `systems/` — nothing else; it does not
-            copy the house-rules example.
+      - [ ] It writes the config file, `context/systems/` and `generated/`
+            (including the `generated/README.md` template) — nothing else; it
+            does not copy the house-rules example.
       - [ ] It makes an initial commit unless `--no-git` was passed.
       - [ ] `git log` at the content root shows that commit, and `git status` is
             clean.
@@ -39,11 +41,11 @@ replaced it: this rerun.
             in this checklist commits. Say so before starting, and skip the
             commit checks below.
 - [ ] Adopt the house rules before any content work.
-      - [ ] If `systems/all.rules.toml` does not exist: if a legacy
-            `systems/all.rules.toml.example` exists, promote it — copy it to
-            `systems/all.rules.toml` and delete the redundant example;
-            otherwise copy `assets/all.rules.toml.example` →
-            `systems/all.rules.toml`.
+      - [ ] If `context/systems/all.rules.toml` does not exist: if a legacy
+            `context/systems/all.rules.toml.example` exists, promote it — copy
+            it to `context/systems/all.rules.toml` and delete the redundant
+            example; otherwise copy `assets/all.rules.toml.example` →
+            `context/systems/all.rules.toml`.
       - [ ] The rules are reviewed with the user — each section the example
             contains (logo, banned filters, conversation floors); they may
             modify, add or remove a rule.
@@ -78,11 +80,12 @@ replaced it: this rerun.
 
 Ask one phase at a time and wait for the answers. Do not merge phases.
 
-The provenance marker names both ends of the work: `prompted-by` carries the
-content repository's `[commander] name` (or `unknown` when unset), and
-`authored-by` carries the optional `model` payload field (or `unknown` when
-absent). Doctor warns when the commander name is absent; the marker still
-writes, reading `unknown` rather than inventing a name.
+The two-line attribution pair names both ends of the work: the `Prompted-By`
+line carries the content repository's `[commander] name` (or `unknown` when
+unset), and the `Authored-By` line carries the optional `model` and
+`thinking_level` payload fields (each `unknown` when absent). Doctor warns when
+the commander name is absent; the pair still writes, reading `unknown` rather
+than inventing a name.
 
 - [ ] Run `edcg.py status --system <name>` now (after `init`) and again after
       each gate in §C and §D.
@@ -123,16 +126,16 @@ writes, reading `unknown` rather than inventing a name.
       - [ ] The save accepts the file flags in place of `dossier_md` and
             `rules_toml`, and rejects a field supplied both ways.
       - [ ] The commit lands in the **content repository**, the root holding
-            `systems/`. `save-definition` always commits when that root is a git
-            repository — `EDCG_AUTO_COMMIT` gates the runtime writes in §C, not
-            this one; a `--no-git` bootstrap means no commit here either.
+            `context/systems/`. `save-definition` always commits when that root
+            is a git repository — `EDCG_AUTO_COMMIT` gates the commits in §C,
+            not this one; a `--no-git` bootstrap means no commit here either.
       - [ ] One commit, subject `edcg: scaffold <system> — <summary>` (em dash).
-      - [ ] `git show --stat HEAD` names exactly `systems/<slug>.md`,
-            `systems/<slug>.rules.toml` and, on the first save,
-            `systems/all.rules.toml`. A staging file left in the content root —
-            or any other stray file — is absent from that stat.
-      - [ ] In the content repository: `systems/all.rules.toml` is tracked and
-            present at HEAD (it landed with the definition commit).
+      - [ ] `git show --stat HEAD` names exactly `context/systems/<slug>.md`,
+            `context/systems/<slug>.rules.toml` and, on the first save,
+            `context/systems/all.rules.toml`. A staging file left in the
+            content root — or any other stray file — is absent from that stat.
+      - [ ] In the content repository: `context/systems/all.rules.toml` is
+            tracked and present at HEAD (it landed with the definition commit).
       - [ ] The staging files the flags read live outside the content root, or
             were deleted once the save returned; `git status` in the content
             repository is clean afterwards.
@@ -152,14 +155,17 @@ Nothing is stored — the transcript is the record, so a skip is never silent.
 
 ## C. Write and stage the content
 
-EDCoPilot must be closed before anything writes the custom file or changes
-markers. Commits in this section land in the **runtime repository** — the
-derived custom-files folder (`<root>\User custom files`), the directory holding
-`EDCoPilot.SpeechExtensions.Custom.txt` — and only when `EDCG_AUTO_COMMIT` is
-true (the default) and that folder is a git repository.
-A `--no-git` bootstrap or a non-repository EDCoPilot root means no commits: the
-files are still written, so run the `git log` checks below at the runtime root
-only when it is a repository.
+EDCoPilot must be closed before `push` or `markdb` writes the live custom file
+or its markers. In this section `write-content` commits the **content
+repository** (when it is a git repository), while `push` and `markdb` commit
+the **runtime repository** — the derived custom-files folder
+(`<root>\User custom files`), the directory holding
+`EDCoPilot.SpeechExtensions.Custom.txt` — when that folder is a git
+repository. Every one of these commits happens only when `EDCG_AUTO_COMMIT` is
+true (the default). A `--no-git` bootstrap leaves the content root not a git
+repository (no content commits), and a non-repository EDCoPilot root means no
+runtime commits: the files are still written, so run the `git log` checks
+below at the runtime root only when it is a repository.
 
 - [ ] Ask the user to close EDCoPilot, and confirm it is closed.
       - [ ] EDCoPilot is closed; nothing writes the custom file while it runs.
@@ -173,9 +179,17 @@ only when it is a repository.
       - [ ] Findings are reported with their rule id and line.
       - [ ] No rule is weakened to make a block pass.
 - [ ] Run `edcg.py write-content` with the approved block.
-      - [ ] One commit in the runtime repository, subject
-            `edcg: content <system>`.
-      - [ ] The block carries its provenance marker, and the file uses CRLF.
+      - [ ] One commit in the **content repository**, subject
+            `edcg: content <system>`; the block goes to the generated family
+            file
+            (`generated/EdCoPilot.SpeechExtensions.Custom/System-Colonization.txt`)
+            with its two-line attribution pair, and the file uses CRLF.
+- [ ] Run `edcg.py push --system <name>`.
+      - [ ] Deploys that system's blocks from the generated family file into
+            the live custom file
+            (`<root>\User custom files\EDCoPilot.SpeechExtensions.Custom.txt`).
+      - [ ] One commit in the **runtime repository**, subject
+            `edcg: deploy <system>`; the live file is backed up first.
 - [ ] Run `edcg.py markdb add` with the tags to stage.
       - [ ] One commit in the runtime repository, subject
             `edcg: markdb add <n> tag(s)`.
@@ -201,7 +215,8 @@ only when it is a repository.
             `edcg: markdb remove <n> tag(s)`.
       - [ ] The custom file carries no `UPDATEDB` for those tags.
       - [ ] `git log` at the runtime root shows exactly three commits for this
-            cycle: content, marker add, marker remove.
+            cycle: deploy, marker add, marker remove (the content commit is in
+            the content repository).
 
 ## D. Update an existing system end-to-end
 
@@ -211,11 +226,10 @@ only when it is a repository.
       applied silently.
 - [ ] **Phase 2 — lore and theme updates.** New lore is consistent with the
       existing tone rules.
-- [ ] **Phase 2B — reconcile existing content.** Close EDCoPilot first: every
-      rewrite writes the custom file. Read the exact lines with
+- [ ] **Phase 2B — reconcile existing content.** Read the exact lines with
       `edcg.py get-content --system <name>`, then invalidate what is no longer
-      true with `edcg.py rewrite-tag`.
-      - [ ] EDCoPilot was closed before the rewrite.
+      true with `edcg.py rewrite-tag` (it edits the generated family file in
+      the content repository).
       - [ ] The rewrite staged nothing and committed nothing: the next
             `write-content` owns that commit.
 - [ ] **Phase 3 — station and character updates.** Changed stations and voices
@@ -229,7 +243,7 @@ only when it is a repository.
 - [ ] **Phase 7 — save.** Run `edcg.py save-definition`.
       - [ ] The commit lands in the **content repository**. As in §B phase 6 it
             is made whenever that root is a git repository: `EDCG_AUTO_COMMIT`
-            gates the runtime writes in §C, not this one.
+            gates the commits in §C, not this one.
       - [ ] One commit, subject `edcg: update <system> — <summary>` (em dash).
       - [ ] `git show --stat HEAD` names the dossier and rules files only; a
             staging file left in the content root stays untracked.
@@ -238,9 +252,11 @@ only when it is a repository.
             content steps read next.
 - [ ] Run `edcg.py writing-brief-data` and `edcg.py get-content` again, then
       revise with `edcg.py rewrite-tag` and `edcg.py write-content`.
-      - [ ] EDCoPilot was closed before the first rewrite.
-      - [ ] One commit in the **runtime repository**, subject
+      - [ ] `write-content` commits the **content repository**, subject
             `edcg: content <system>`; `rewrite-tag` itself never commits.
+      - [ ] EDCoPilot was closed before the push; `edcg.py push --system <name>`
+            runs after `write-content` and commits the **runtime repository**,
+            subject `edcg: deploy <system>`, after backing the live file up.
       - [ ] Untouched lines are carried forward byte-for-byte.
       - [ ] New lines land once, on the latest occurrence of the tag.
 - [ ] Repeat the marker cycle: close EDCoPilot → `markdb add` → start EDCoPilot
@@ -249,7 +265,7 @@ only when it is a repository.
             reliable path is offered for a tag that already existed.
       - [ ] An existing tag refreshes in game, or the user accepts that it did
             not and says so.
-      - [ ] `git log` at the runtime root shows the content, marker-add and
+      - [ ] `git log` at the runtime root shows the deploy, marker-add and
             marker-remove commits for this update.
 - [ ] Run `edcg.py status --system <name>` at the end of the cycle.
       - [ ] The marker line reports what the cycle left behind, so a marker that
@@ -259,10 +275,11 @@ only when it is a repository.
 
 - [ ] `edcg.py doctor` is still all `OK` at the end of the run.
 - [ ] No commit in either repository was made by hand. When a repository is in
-      use, both the **content repository** (scaffold and update commits) and the
-      **runtime repository** (content and marker commits) are clean.
+      use, both the **content repository** (scaffold, update and content
+      commits) and the **runtime repository** (deploy and marker commits) are
+      clean.
 - [ ] No validation rule was changed to make a run pass.
-- [ ] Every authored tag in the custom file traces to a provenance marker the
+- [ ] Every authored tag in the custom file traces to an attribution pair the
       skill wrote.
 - [ ] Nothing was written to a repository that was not the one under test.
 

@@ -68,7 +68,7 @@ Refined Industrial Probabilities · Plundered Probabilities · Probably Redshirt
 
 VALID_RULES = """[system]
 names = ["Test System"]
-dossier = "systems/test-system.md"
+dossier = "test-system.md"
 voices = ["Foreman", "Welder", "Researcher", "LabTech", "GuardSarge", "GuardTrooper"]
 """
 
@@ -86,7 +86,7 @@ class TestSaveDefinitionTool:
     def temp_content_definitions(self, git_repo):
         """A committed repository with the content layout ``save_definition`` expects."""
         repo_path = git_repo(files={"README.md": "# Test Content Definitions\n"})
-        (repo_path / "systems").mkdir()
+        (repo_path / "context" / "systems").mkdir(parents=True)
         return repo_path
 
     @pytest.fixture
@@ -115,7 +115,7 @@ class TestSaveDefinitionTool:
         assert len(result.files_changed) >= 2
 
         # Files should exist
-        systems_dir = mock_config.content_definitions_root / "systems"
+        systems_dir = mock_config.content_definitions_root / "context" / "systems"
         dossier_file = systems_dir / "test-system.md"
         rules_file = systems_dir / "test-system.rules.toml"
 
@@ -170,7 +170,7 @@ class TestSaveDefinitionTool:
         import subprocess
 
         # First, create the system files (simulate existing system)
-        systems_dir = temp_content_definitions / "systems"
+        systems_dir = temp_content_definitions / "context" / "systems"
         dossier_file = systems_dir / "test-system.md"
         rules_file = systems_dir / "test-system.rules.toml"
         dossier_file.write_text(VALID_DOSSIER)
@@ -180,7 +180,7 @@ class TestSaveDefinitionTool:
 
         # Now update with new content
         updated_dossier = VALID_DOSSIER.replace("Test lore.", "Updated lore.")
-        updated_rules = VALID_RULES.replace('dossier = "systems/test-system.md"', 'dossier = "systems/test-system.md"')
+        updated_rules = VALID_RULES.replace('dossier = "test-system.md"', 'dossier = "test-system.md"')
 
         with patch("edcg.repo.dossier.get_config", return_value=mock_config):
             result = save_definition(
@@ -220,7 +220,7 @@ class TestSaveDefinitionTool:
         for system_name, expected_slug in test_cases:
             rules = f"""[system]
 names = ["{system_name}"]
-dossier = "systems/{expected_slug}.md"
+dossier = "{expected_slug}.md"
 voices = ["Voice1"]
 """
             with patch("edcg.repo.dossier.get_config", return_value=mock_config):
@@ -230,7 +230,7 @@ voices = ["Voice1"]
                     rules_toml=rules,
                 )
 
-            systems_dir = mock_config.content_definitions_root / "systems"
+            systems_dir = mock_config.content_definitions_root / "context" / "systems"
             assert (systems_dir / f"{expected_slug}.md").exists(), f"Failed for {system_name}"
             assert (systems_dir / f"{expected_slug}.rules.toml").exists(), f"Failed for {system_name}"
 
@@ -277,7 +277,7 @@ voices = ["Voice1"]
         expected_slug = "test-system-alpha"
         rules = f"""[system]
 names = ["{system_name}"]
-dossier = "systems/{expected_slug}.md"
+dossier = "{expected_slug}.md"
 voices = ["Voice1"]
 """
 
@@ -289,7 +289,7 @@ voices = ["Voice1"]
             )
 
         assert result.commit_hash is not None
-        systems_dir = mock_config.content_definitions_root / "systems"
+        systems_dir = mock_config.content_definitions_root / "context" / "systems"
         assert (systems_dir / f"{expected_slug}.md").exists()
         assert (systems_dir / f"{expected_slug}.rules.toml").exists()
 
@@ -306,15 +306,15 @@ voices = ["Voice1"]
                 rules_toml=VALID_RULES,
             )
 
-        expected = {"systems/test-system.md", "systems/test-system.rules.toml"}
+        expected = {"context/systems/test-system.md", "context/systems/test-system.rules.toml"}
         assert {Path(f).as_posix() for f in result.files_changed} == expected
         assert committed_files(repo_root) == expected
         assert "?? final_payload.json" in _git(repo_root, "status", "--porcelain")
 
     def test_house_rules_ride_along_on_first_save(self, mock_config):
-        """An untracked systems/all.rules.toml rides along with the first save."""
+        """An untracked context/systems/all.rules.toml rides along with the first save."""
         repo_root = mock_config.content_definitions_root
-        all_rules = repo_root / "systems" / "all.rules.toml"
+        all_rules = repo_root / "context" / "systems" / "all.rules.toml"
         all_rules.write_text("[rules]\nversion = 1\n", encoding="utf-8")
 
         with patch("edcg.repo.dossier.get_config", return_value=mock_config):
@@ -325,25 +325,25 @@ voices = ["Voice1"]
             )
 
         expected = {
-            "systems/test-system.md",
-            "systems/test-system.rules.toml",
-            "systems/all.rules.toml",
+            "context/systems/test-system.md",
+            "context/systems/test-system.rules.toml",
+            "context/systems/all.rules.toml",
         }
         assert {Path(f).as_posix() for f in result.files_changed} == expected
         assert committed_files(repo_root) == expected
-        assert "?? systems/all.rules.toml" not in _git(repo_root, "status", "--porcelain")
+        assert "?? context/systems/all.rules.toml" not in _git(repo_root, "status", "--porcelain")
 
     def test_house_rules_not_readded_when_tracked(self, mock_config):
-        """A tracked systems/all.rules.toml stays out of the definition commit.
+        """A tracked context/systems/all.rules.toml stays out of the definition commit.
 
         House-rule edits are deliberate commits of their own, so a tracked file
         that is dirty at save time is neither staged nor reported — and it is
         left dirty for that next commit.
         """
         repo_root = mock_config.content_definitions_root
-        all_rules = repo_root / "systems" / "all.rules.toml"
+        all_rules = repo_root / "context" / "systems" / "all.rules.toml"
         all_rules.write_text("[rules]\nversion = 1\n", encoding="utf-8")
-        _git(repo_root, "add", "systems/all.rules.toml")
+        _git(repo_root, "add", "context/systems/all.rules.toml")
         _git(repo_root, "commit", "-m", "house rules")
         # An uncommitted house-rule edit, the state a live run is often in.
         all_rules.write_text("[rules]\nversion = 2\n", encoding="utf-8")
@@ -355,17 +355,17 @@ voices = ["Voice1"]
                 rules_toml=VALID_RULES,
             )
 
-        expected = {"systems/test-system.md", "systems/test-system.rules.toml"}
+        expected = {"context/systems/test-system.md", "context/systems/test-system.rules.toml"}
         assert {Path(f).as_posix() for f in result.files_changed} == expected
         assert committed_files(repo_root) == expected
         # Still dirty, and not by accident: this save never touched it.
-        assert " M systems/all.rules.toml" in _git(repo_root, "status", "--porcelain")
+        assert " M context/systems/all.rules.toml" in _git(repo_root, "status", "--porcelain")
         assert all_rules.read_text(encoding="utf-8") == "[rules]\nversion = 2\n"
 
         # The status above is a literal, so prove git can report the edit at
         # all: the same porcelain line disappears once the file is committed.
-        _git(repo_root, "add", "systems/all.rules.toml")
+        _git(repo_root, "add", "context/systems/all.rules.toml")
         _git(repo_root, "commit", "-m", "house rules v2")
-        assert "M systems/all.rules.toml" not in _git(repo_root, "status", "--porcelain")
+        assert "M context/systems/all.rules.toml" not in _git(repo_root, "status", "--porcelain")
 
 

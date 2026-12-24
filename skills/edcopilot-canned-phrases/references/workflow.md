@@ -2,12 +2,12 @@
 
 One run is one pass of the loop:
 
-**scan → report new fixed phrases → interview → generate → validate → install
-with backup → report.**
+**scan → report new fixed phrases → interview → generate → validate → write →
+push → report.**
 
 The rules file makes repeat runs start from "same as last time": every run
 pre-fills the interview from the persisted rules and confirms the answers with
-the player before generating anything. It lives in `<content_root>/phrases/` —
+the player before generating anything. It lives in `<content_root>/context/npc-phrases/` —
 the content root resolves `EDCPH_CONTENT_ROOT` →
 `EDCG_CONTENT_DEFINITIONS_ROOT` → the working directory, the same root the
 sibling skill uses — so a Context repo version-controls the rules alongside
@@ -114,18 +114,24 @@ never flagged. Findings print as
 exists, 0 when clean (warnings alone do not fail), 2 on usage error. Fix every
 error and repeat until clean; understand the warnings, do not ignore them.
 
-## 6. Install with backup
+## 6. Write and push
 
-`edcph.py install --payload <file>` (or `--payload -` for stdin) writes the
-payload's managed blocks into the custom file:
+`edcph.py write --payload <file>` (or `--payload -` for stdin) writes the
+payload's managed blocks into the generated family file
+(`generated/EdCoPilot.SpeechExtensions.Custom/NPC-Phrases.txt`);
+`edcph.py push` deploys that file into the live custom file:
 
 - The payload is `{"blocks": [...], "provenance": {...}}` —
   see [`format.md`](format.md) for the block shape. There is no `replace`
   field: the `@Associate` mechanism already performs the replacement. Set
   `provenance.prompted_by` to the commander name to attribute to (e.g.
-  "CMDR Skyrunner42") and `provenance.authored_by` to
-  "🤖 OpenCode (<model>#<thinking>)" naming the model(s) that actually
-  generated the content.
+  "CMDR Skyrunner42"), and carry the structured attribution fields
+  `provenance.model` (the full `provider/model` id of the model that
+  generated the content, e.g. "lmstudio/qwen/qwen4-35b-a3b") and
+  `provenance.thinking_level` (that model's reasoning effort, e.g.
+  "medium"); the writer renders them as the Authored-By comment
+  `<!-- Authored-By: 🤖 OpenCode (<model>#<thinking_level>) using
+  edcopilot-canned-phrases@2.0.0`.
 - **Surgical replacement**: every non-managed line is preserved verbatim —
   header comments, system-content tags, blank lines. Managed blocks are
   replaced in place, position preserved; new managed blocks are appended.
@@ -138,18 +144,18 @@ payload's managed blocks into the custom file:
   `error:`/`fix:` lines, never a traceback); 2 on usage error.
 
 Attribution comments are **retrospective records, not directives**:
-`provenance.authored_by` records which model actually generated or updated the
-content — a history of what was done, updated with the last model to review or
-change each block. It is never an instruction about which model to use next;
-model selection is the current session's decision, made independently of any
-existing comment.
+`provenance.model` + `provenance.thinking_level` record which model actually
+generated or updated the content — a history of what was done, updated with
+the last model to review or change each block. It is never an instruction
+about which model to use next; model selection is the current session's
+decision, made independently of any existing comment.
 
-Close EDCoPilot while install writes the file, and restart it afterwards so
+Close EDCoPilot while push writes the live file, and restart it afterwards so
 the new lines load.
 
 ## 7. Report
 
-Tell the player what happened: the install result (blocks written, tags
+Tell the player what happened: the push result (blocks written, tags
 preserved, backup path), the validation findings that were fixed, and the
 coverage numbers. Remind them to restart EDCoPilot and
 test in game; a phrase that never fires is usually an `@Associate` key that

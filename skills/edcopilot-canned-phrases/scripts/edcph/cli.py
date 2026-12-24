@@ -6,11 +6,14 @@ a usage error's message goes to stderr, so stdout stays parseable. argparse
 owns the parse-error exit (2, message on stderr); the ``version`` subcommand
 prints the release version, ``doctor`` checks the local environment, ``scan``
 prints the journal coverage report as JSON on stdout, ``rules`` shows and
-edits the persistent rules state file, ``validate`` checks the custom
-phrases file, printing aggregated ``error:``/``warning:`` findings to stderr
-(exit 1 when any error-level finding exists), and ``install`` writes a
-payload's managed blocks into the custom phrases file, refusing an invalid
-payload with aggregated ``error:``/``fix:`` lines on stderr (exit 1).
+edits the persistent rules state file, ``validate`` checks the generated
+family file (or the live custom file with ``--live``), printing aggregated
+``error:``/``warning:`` findings to stderr
+(exit 1 when any error-level finding exists), ``write`` renders a payload's
+managed blocks into the generated family file, refusing an invalid payload
+with aggregated ``error:``/``fix:`` lines on stderr (exit 1), and ``push``
+deploys the generated family file into the live custom file, backing it up
+first.
 """
 
 from __future__ import annotations
@@ -26,7 +29,12 @@ from typing import Mapping
 
 from edcph import __version__
 from edcph.common import config
-from edcph.install.writer import PayloadError, install
+from edcph.install.writer import (
+    PayloadError,
+    push_family,
+    refresh_generated_readme,
+    write_family,
+)
 from edcph.scan import coverage, journal
 from edcph.state import rules as rules_state
 from edcph.state.rules import RulesError, load_rules, save_rules
@@ -79,6 +87,11 @@ def command_doctor(args: argparse.Namespace) -> int:
     ``FAIL label: detail`` status lines with an indented ``fix:`` hint under
     failures, plus bare ``WARN label: ...`` lines for the informational
     checks (journal, custom/master/rules files) that never move the exit code.
+
+    A content root still holding the v1 top-level ``phrases/`` or ``systems/``
+    directory is a FAIL naming the one-time migration hints (Review Focus #2):
+    the v2 layout moves the rules under ``context/``, and no automatic
+    migration happens.
     """
     passed = True
 
@@ -108,7 +121,10 @@ def command_doctor(args: argparse.Namespace) -> int:
 
     # The content root governs where the rules file lives; like the sibling
     # skill's doctor, an unresolvable or unwritable root is a FAIL, probed
-    # with a real temp file (os.access is unreliable on Windows).
+    # with a real temp file (os.access is unreliable on Windows). A root that
+    # is writable but still holds the v1 top-level ``phrases/`` or ``systems/``
+    # directory is refused with the one-time migration hints: the v2 layout
+    # nests the rules under ``context/``, and migrating is a manual act.
     content_root = config.content_root(os.environ)
     source = _env_source(os.environ, config.CONTENT_ROOT_ENV_NAMES)
     source_label = source if source is not None else "default"
@@ -123,9 +139,18 @@ def command_doctor(args: argparse.Namespace) -> int:
             "existing writable directory, or run from the content repo",
         )
     else:
-        passed &= _report_line(
-            "content root", True, f"{content_root} (source: {source_label})"
-        )
+        if config.old_layout_dirs(os.environ):
+            passed &= _report_line(
+                "content root",
+                False,
+                "v1 layout detected: migrate once before authoring - "
+                "`git mv phrases context/npc-phrases` and "
+                "`git mv systems context/systems`",
+            )
+        else:
+            passed &= _report_line(
+                "content root", True, f"{content_root} (source: {source_label})"
+            )
 
     journal = config.journal_dir(os.environ)
     if journal.is_dir():
@@ -437,19 +462,25 @@ def cmd_rules(argv: list[str]) -> int:
 
 
 def _validate(args: argparse.Namespace) -> int:
-    """The validate handler: check the custom file, print findings to stderr.
+    """The validate handler: check a phrases file, print findings to stderr.
 
-    Exit 1 when any error-level finding exists, 0 when clean (warnings alone
-    do not fail — ruling 7); usage errors exit 2 via argparse. Every read is
-    ``utf-8-sig`` (F-4 ruling: tolerant everywhere), so a BOM on the custom
-    file is tolerated, not a finding; bytes that are not valid UTF-8 remain an
-    error-level finding. A missing custom file is a valid empty validation
-    (first run), not a crash.
+    The target is the generated family file (``npc_phrases_path``) by default —
+    the file this skill authors — or the live custom file (``custom_file_path``)
+    with ``--live``, the file EDCoPilot actually loads. Exit 1 when any
+    error-level finding exists, 0 when clean (warnings alone do not fail —
+    ruling 7); usage errors exit 2 via argparse. Every read is ``utf-8-sig``
+    (F-4 ruling: tolerant everywhere), so a BOM is tolerated, not a finding;
+    bytes that are not valid UTF-8 remain an error-level finding. A missing
+    target file is a valid empty validation (first run), not a crash.
     """
     env = dict(os.environ)
     findings: list[Finding] = []
 
-    custom = config.custom_file_path(env)
+    custom = (
+        config.custom_file_path(env)
+        if getattr(args, "live", False)
+        else config.npc_phrases_path(env)
+    )
     text: str | None = None
     try:
         text = custom.read_text(encoding="utf-8-sig")
@@ -498,7 +529,7 @@ def cmd_validate(argv: list[str]) -> int:
 
 
 # ---------------------------------------------------------------------------
-# install
+# write and push
 # ---------------------------------------------------------------------------
 
 
@@ -508,7 +539,7 @@ def _read_payload(source: str) -> str | None:
     Returns None after printing an ``error:``/``fix:`` refusal when the
     source cannot be read or decoded, so the caller exits 1 without a
     traceback. The file read uses ``utf-8-sig`` so a BOM-prefixed payload
-    (common from Windows PowerShell) installs symmetrically with the
+    (common from Windows PowerShell) writes symmetrically with the
     custom-file handling; undecodable bytes on either path take the same
     aggregated refusal.
     """
@@ -526,15 +557,15 @@ def _read_payload(source: str) -> str | None:
         return None
 
 
-def _install(args: argparse.Namespace) -> int:
-    """The install handler: read the payload, install it, report the result.
+def _write(args: argparse.Namespace) -> int:
+    """The write handler: read the payload, write the generated family file.
 
     Exit 0 on success; 1 on refusal — an invalid payload (aggregated
     ``error:``/``fix:`` lines on stderr), an unreadable/unwritable file, or
-    an unwritable state dir or content root, never a traceback; 2 on usage
-    error, which argparse owns (the required ``--payload`` flag). The
-    installer no longer writes the rules state: scoping is intrinsic (a tag
-    is tracked iff the custom file carries ``@Associate:`` lines for it).
+    an unwritable content root, never a traceback; 2 on usage error, which
+    argparse owns (the required ``--payload`` flag). The generated family
+    file is git-tracked, so no backup is made; the writer replaces managed
+    blocks in place and appends the absent ones.
     """
     raw = _read_payload(args.payload)
     if raw is None:
@@ -551,11 +582,7 @@ def _install(args: argparse.Namespace) -> int:
         return 1
 
     try:
-        result = install(
-            payload,
-            config.custom_file_path(os.environ),
-            config.state_dir(os.environ),
-        )
+        result = write_family(payload, config.npc_phrases_path(os.environ))
     except PayloadError as exc:
         for error, fix in exc.errors:
             print(f"error: {error}", file=sys.stderr)
@@ -563,37 +590,104 @@ def _install(args: argparse.Namespace) -> int:
         return 1
     except (OSError, UnicodeDecodeError) as exc:
         print(
-            f"error: cannot install into the custom phrases file: {exc}",
+            f"error: cannot write the generated family file: {exc}",
             file=sys.stderr,
         )
         print(
-            "fix: check the custom file and its folder, then install again",
+            "fix: check the generated family file and its folder, then "
+            "write again",
+            file=sys.stderr,
+        )
+        return 1
+
+    # Refresh the generated/README.md template after the family write. The
+    # copy is byte-identical to the shipped asset, so it never perturbs the
+    # family file's bytes; the agent commits both as a SKILL.md workflow step.
+    try:
+        refresh_generated_readme(
+            config.content_root(os.environ)
+            / config.GENERATED_DIR_NAME
+            / "README.md"
+        )
+    except OSError as exc:
+        print(
+            f"error: cannot refresh generated/README.md: {exc}",
+            file=sys.stderr,
+        )
+        print(
+            "fix: check the content root and its generated/ folder, then "
+            "write again",
+            file=sys.stderr,
+        )
+        return 1
+
+    print(
+        f"edcph: wrote {result.blocks_written} block(s), preserved "
+        f"{result.preserved_tags} tag(s); file: {result.file_path}"
+    )
+    return 0
+
+
+def cmd_write(argv: list[str]) -> int:
+    """The write subcommand from a raw argv list.
+
+    e.g. ``["write", "--payload", "payload.json"]`` or
+    ``["write", "--payload", "-"]``. Parses with the CLI's own parser, so
+    a bad flag exits 2 with the message on stderr and nothing on stdout.
+    """
+    args = build_parser().parse_args(argv)
+    return _write(args)
+
+
+def _push(args: argparse.Namespace) -> int:
+    """The push handler: deploy the generated family file into the live file.
+
+    Exit 0 on success (including the no-op: a missing or empty family file
+    deploys 0 blocks and never touches the live file); 1 on refusal — an
+    unreadable family file, an unwritable live file or state dir, never a
+    traceback. The previous live file is backed up to
+    ``<state_dir>/backups/`` before it is overwritten.
+    """
+    try:
+        result = push_family(
+            config.npc_phrases_path(os.environ),
+            config.custom_file_path(os.environ),
+            config.state_dir(os.environ),
+        )
+    except (OSError, UnicodeDecodeError) as exc:
+        print(
+            f"error: cannot push the family file into the live custom file: "
+            f"{exc}",
+            file=sys.stderr,
+        )
+        print(
+            "fix: check the generated family file, the live custom file, and "
+            "the state directory, then push again",
             file=sys.stderr,
         )
         return 1
 
     if result.backup_path is not None:
         print(
-            f"edcph: installed {result.blocks_written} block(s), preserved "
+            f"edcph: pushed {result.blocks_written} block(s), preserved "
             f"{result.preserved_tags} tag(s); backup: {result.backup_path}"
         )
     else:
         print(
-            f"edcph: installed {result.blocks_written} block(s), preserved "
+            f"edcph: pushed {result.blocks_written} block(s), preserved "
             f"{result.preserved_tags} tag(s)"
         )
     return 0
 
 
-def cmd_install(argv: list[str]) -> int:
-    """The install subcommand from a raw argv list.
+def cmd_push(argv: list[str]) -> int:
+    """The push subcommand from a raw argv list.
 
-    e.g. ``["install", "--payload", "payload.json"]`` or
-    ``["install", "--payload", "-"]``. Parses with the CLI's own parser, so
-    a bad flag exits 2 with the message on stderr and nothing on stdout.
+    e.g. ``["push"]``. Parses with the CLI's own parser, so a bad flag
+    exits 2 with the message on stderr and nothing on stdout.
     """
     args = build_parser().parse_args(argv)
-    return _install(args)
+    return _push(args)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -608,15 +702,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="Available commands; each one's --help documents its flags",
     )
 
-    install_parser = subparsers.add_parser(
-        "install", help="Install a payload into the custom phrases file"
+    write_parser = subparsers.add_parser(
+        "write",
+        help="Write a payload into the generated family file",
     )
-    install_parser.add_argument(
+    write_parser.add_argument(
         "--payload",
         required=True,
         help="payload JSON file, or - to read the payload from stdin",
     )
-    install_parser.set_defaults(func=_install)
+    write_parser.set_defaults(func=_write)
+
+    push_parser = subparsers.add_parser(
+        "push",
+        help="Deploy the generated family file into the live custom file",
+    )
+    push_parser.set_defaults(func=_push)
 
     scan_parser = subparsers.add_parser(
         "scan", help="Scan journals for new fixed NPC phrases (JSON on stdout)"
@@ -659,7 +760,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     validate_parser = subparsers.add_parser(
-        "validate", help="Validate the custom phrases file (findings on stderr)"
+        "validate",
+        help="Validate a phrases file (findings on stderr)",
+    )
+    validate_parser.add_argument(
+        "--live",
+        action="store_true",
+        help="validate the live custom file instead of the generated family file",
     )
     validate_parser.set_defaults(func=_validate)
 

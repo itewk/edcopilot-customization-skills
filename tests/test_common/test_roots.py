@@ -22,12 +22,20 @@ class TestContentRootResolution:
         assert content_root_state(tmp_path) == "blank"
 
     def test_existing_content_root_state(self, tmp_path):
-        """Test that existing content root returns state 'existing'."""
-        # Create a directory with systems/
-        systems_dir = tmp_path / "systems"
-        systems_dir.mkdir()
+        """Test that a v2 content root returns state 'existing'."""
+        # Create a directory with the v2 context/systems/ layout
+        systems_dir = tmp_path / "context" / "systems"
+        systems_dir.mkdir(parents=True)
 
         assert content_root_state(tmp_path) == "existing"
+
+    def test_v1_content_root_state(self, tmp_path):
+        """The pre-2.0 top-level systems/ or phrases/ directory reads as 'v1'."""
+        (tmp_path / "systems").mkdir()
+        assert content_root_state(tmp_path) == "v1"
+
+        (tmp_path / "phrases").mkdir()
+        assert content_root_state(tmp_path) == "v1"
 
     def test_existing_content_root_with_config_file(self, tmp_path):
         """Test that existing content root with config file returns state 'existing'."""
@@ -252,9 +260,9 @@ class TestEddcopilotRootResolution:
         assert result.diagnosis is None
 
     def test_existing_root_not_rescaffolded(self, tmp_path):
-        """Test that existing root returns state 'existing'."""
-        # Create a directory with systems/
-        systems_dir = tmp_path / "systems"
-        systems_dir.mkdir()
+        """Test that an existing v2 root returns state 'existing'."""
+        # Create a directory with the v2 context/systems/ layout
+        systems_dir = tmp_path / "context" / "systems"
+        systems_dir.mkdir(parents=True)
 
         assert content_root_state(tmp_path) == "existing"

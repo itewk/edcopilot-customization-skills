@@ -66,11 +66,17 @@ volume is a matter of taste and the writer may have a reason.
 """
 
 [provenance]
-# The authored region begins at the first provenance line. Everything above it
-# is EDCoPilot's own default content: exempt from content policy, but still
-# checked for malformed syntax, because a broken filter is a bug wherever it
-# sits. Scope applies to policy, not to bugs.
-pattern = '^<!--\s*provenance:(?P<body>.*?)-->\s*$'
+# Documentation only: no code reads this key. The marker grammar lives in
+# edcg.common.layout (PROVENANCE_RE and _is_provenance_comment_line).
+# The authored region begins at the first attribution comment line. Everything
+# above it is EDCoPilot's own default content: exempt from content policy, but
+# still checked for malformed syntax, because a broken filter is a bug wherever
+# it sits. Scope applies to policy, not to bugs.
+# Current shape: the two-line pair, two unclosed comment lines:
+#   <!-- Prompted-By: <commander>
+#   <!-- Authored-By: 🤖 OpenCode (<model>#<thinking_level>) using edcopilot-system-content@<version>
+# Legacy shape (still consumed): <!-- provenance: <kv body> -->
+pattern = '^<!--\s*(?:provenance:(?P<body>.*?)-->|(?:Prompted-By|Authored-By):.*)\s*$'
 
 [vocab]
 # EDCoPilot's tokens: the <names> a phrase may carry for EDCoPilot to substitute
@@ -181,7 +187,8 @@ why = """
 A (word) in a filter's position that is not a real filter is not stripped from
 the phrase, so the word is spoken aloud. The rule runs file-wide, because a
 broken filter is a bug wherever it sits, but it only fails inside the authored
-region: everything above the first provenance line is EDCoPilot's own text.
+region: everything above the first attribution comment line is EDCoPilot's own
+text.
 """
 # Accepted because EDCoPilot's own content uses them, and documented nowhere, so
 # no meaning is claimed for them here.

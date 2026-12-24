@@ -16,7 +16,7 @@ Author and update EDCoPilot speech content for colonisation systems: greetings, 
 
 ### edcopilot-canned-phrases
 
-Generate canned NPC phrase overrides for EDCoPilot speech extensions: scan the game journal for new fixed NPC phrases, generate overrides with variety, validate them, and install with backup.
+Generate canned NPC phrase overrides for EDCoPilot speech extensions: scan the game journal for new fixed NPC phrases, generate overrides with variety, validate them, write the generated family file, and push it into EDCoPilot's live custom file with backup.
 
 **Use when:**
 - Generate canned NPC phrase overrides for my speech extensions
@@ -54,7 +54,9 @@ Skills activate on relevant tasks.
 
 Each workflow includes human gates: preview, review choice, restart, and listening. The agent asks for your decision at each gate.
 
-**edcopilot-canned-phrases** walks a generation flow: scan your Elite Dangerous journals for fixed NPC phrases, generate themed overrides to a target total per phrase, validate, and install into EDCoPilot's custom file.
+**edcopilot-canned-phrases** walks a generation flow: scan your Elite Dangerous journals for fixed NPC phrases, generate themed overrides to a target total per phrase, validate, write the generated family file, and push it into EDCoPilot's custom file with backup.
+
+Both skills author into the context repository they run in: the design sources live under `context/` and the deployable family files under `generated/EdCoPilot.SpeechExtensions.Custom/`. EDCoPilot's live custom file changes only via an explicit `push` (surgical, preserves every non-managed line) or a documented manual copy. Each skill's `generated/README.md` documents the layout and the manual-copy option.
 
 Refer to each skill's `SKILL.md` as the full agent-facing documentation.
 

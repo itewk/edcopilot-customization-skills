@@ -271,11 +271,11 @@ def _read_stored_raw(root: Path) -> Optional[str]:
 def read_commander_name(root: Path) -> Optional[str]:
     """Read the content repo's ``[commander] name``, or None when unset.
 
-    The value labels the provenance marker's ``prompted-by`` field. An absent,
-    blank or non-string value is reported as missing, never invented; a
+    The value labels the Prompted-By line of the two-line attribution pair. An
+    absent, blank or non-string value is reported as missing, never invented; a
     malformed config file still fails loudly through ``_read_config_data``.
     A configured value is returned ``strip()``-ed: surrounding whitespace is
-    not part of the name the marker should carry.
+    not part of the name the line should carry.
     """
     data = _read_config_data(_config_file(root))
     commander = data.get("commander")

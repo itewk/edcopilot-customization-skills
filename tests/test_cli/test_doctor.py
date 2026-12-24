@@ -243,6 +243,29 @@ def test_doctor_fails_when_the_user_custom_files_child_is_missing(
     assert "WARN EDCoPilot root" not in out
 
 
+def test_doctor_fails_on_a_v1_layout_root(tmp_path, capsys, monkeypatch):
+    """The pre-2.0 top-level systems/ + phrases/ root is refused with hints."""
+    (tmp_path / "systems").mkdir()
+    (tmp_path / "phrases").mkdir()
+
+    assert cli.main(["doctor"]) == 1
+    out = capsys.readouterr().out
+    assert "FAIL content root: v1 layout detected" in out
+    assert "git mv systems context/systems" in out
+    assert "git mv phrases context/npc-phrases" in out
+
+
+def test_doctor_reports_a_v1_layout_from_either_old_directory(
+    tmp_path, capsys, monkeypatch
+):
+    """One top-level design directory is enough to mark the root as v1."""
+    (tmp_path / "phrases").mkdir()
+
+    assert cli.main(["doctor"]) == 1
+    out = capsys.readouterr().out
+    assert "FAIL content root: v1 layout detected" in out
+
+
 def test_doctor_fails_on_an_old_meaning_edcopilot_root(
     tmp_path, capsys, monkeypatch
 ):

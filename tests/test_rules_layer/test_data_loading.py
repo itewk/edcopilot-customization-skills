@@ -14,17 +14,26 @@ def test_rule_data_lives_in_package():
 
 def test_no_script_references_assets():
     # assets/ is agent-facing only: no script may load rule data or templates
-    # from it. The single permitted mention lives in cli.py - the init command's
-    # next-step hint, which is prose telling the agent to copy the example rules
-    # file, not a path this package reads. It must appear exactly once there and
-    # nowhere else.
-    permitted = "assets/all.rules.toml.example"
+    # from it. Two deliberate exceptions ship as runtime-copied data, each
+    # permitted exactly once in one named file:
+    # - cli.py's next-step hint names assets/all.rules.toml.example: prose
+    #   telling the agent to copy the example rules file, not a path this
+    #   package reads.
+    # - content/custom_file.py names the generated/README.md template it copies
+    #   byte-for-byte into the content root (the v2 generated-output plan's
+    #   Task 6): the asset is data copied at runtime, never rule data or a
+    #   render template.
+    permitted_cli = "assets/all.rules.toml.example"
     cli_py = SCRIPTS / "edcg" / "cli.py"
-    assert cli_py.read_text(encoding="utf-8").count(permitted) == 1
+    assert cli_py.read_text(encoding="utf-8").count(permitted_cli) == 1
+    custom_file_py = SCRIPTS / "edcg" / "content" / "custom_file.py"
+    assert custom_file_py.read_text(encoding="utf-8").count('"assets"') == 1
     for py in SCRIPTS.rglob("*.py"):
         text = py.read_text(encoding="utf-8")
         if py == cli_py:
-            text = text.replace(permitted, "")
+            text = text.replace(permitted_cli, "")
+        if py == custom_file_py:
+            text = text.replace('"assets"', "")
         assert "assets" not in text, py
 
 def test_loader_is_module_relative():
@@ -60,4 +69,4 @@ def test_loader_finds_data_beside_relocated_module(tmp_path):
 
 def test_assets_is_agent_facing_only():
     assert sorted(p.name for p in ASSETS.iterdir()) == [
-        "all.rules.toml.example", "dossier-template.md"]
+        "all.rules.toml.example", "dossier-template.md", "generated-readme.md"]

@@ -9,17 +9,17 @@ Related references: [`new-system-interview.md`](new-system-interview.md),
 
 Two root directories, never confused:
 
-- **The content root** holds the dossiers, rules, config and its git history.
-  `edcg.py save-definition` and `edcg.py init` write here.
+- **The content root** holds the dossiers, rules, config, the generated family
+  files and its git history. `edcg.py save-definition` and `edcg.py init` write
+  here.
 - **The EDCoPilot root** is the directory the game installs into (e.g.
   `C:\EDCoPilot`). The skill derives the custom-files folder as
   `<root>\User custom files` and refuses when that child is missing. The
   custom-files folder holds `EDCoPilot.SpeechExtensions.Custom.txt`;
-  `edcg.py write-content`, `edcg.py rewrite-tag` and the marker commands write
-  there, and nothing else does.
+  `edcg.py push` and the marker commands write there, and nothing else does.
 
-The skill writes only the custom file and marker lines in the runtime folder. It
-never edits game configuration, keybinds or other EDCoPilot files.
+The skill writes only the live custom file and marker lines in the runtime
+folder. It never edits game configuration, keybinds or other EDCoPilot files.
 
 ## Environment variables
 
@@ -32,7 +32,7 @@ that is unset or empty falls back to the default in the table.
 | `EDCG_CONTENT_DEFINITIONS_ROOT` | Content root override. Defaults to the current working directory; it must name an existing writable directory. |
 | `EDCG_EDCOPILOT_LOGS_DIR` | Logs directory override. Defaults to `logs/` inside the EDCoPilot root when present there, falling back to the `logs/` sibling of the root. |
 | `EDCG_JOURNAL_DIR` | Elite Dangerous journal directory override. When set, this path is checked first for Journal.*.log files. If found, it's used; otherwise falls through to the platform-specific candidates. |
-| `EDCG_AUTO_COMMIT` | Gates the runtime writes only: `write-content`, `markdb add` and `markdb remove` commit when it is true (the default). `save-definition` always commits, and `init` commits unless `--no-git` was passed. |
+| `EDCG_AUTO_COMMIT` | Gates the tool's commits: `push`, `write-content`, `markdb add` and `markdb remove` commit when it is true (the default). `save-definition` always commits, and `init` commits unless `--no-git` was passed. |
 | `EDCG_INARA_API_KEY` | Inara API key. When unset, Inara checks are skipped and `audit` reports "Inara API key is not configured." — the answer to "why is Inara unavailable". |
 | `EDCG_SPANSH_ENABLED` | Whether Spansh is queried. Defaults to true. |
 | `EDCG_RAVEN_API_URL` | Raven Colonial base URL. Defaults to the hosted Raven Colonial service. |
@@ -46,16 +46,21 @@ Content is invisible to EDCoPilot's database until a tag carries an `UPDATEDB`
 line. The marker goes on the line **after** its tag line.
 
 1. Write and validate the content; close EDCoPilot first.
-2. Run `edcg.py write-content`. It appends each block below a provenance
-   comment and makes one commit.
-3. Run `edcg.py markdb add` with every tag in the block (repeat `--tag` or send
+2. Run `edcg.py write-content`. It appends each block below its two-line
+   attribution pair to the generated family file and makes one commit in the
+   content repository.
+3. Run `edcg.py push --system <name>`. It deploys that system's blocks from
+   the generated family file into the live custom file — surgical, system-scoped,
+   backing the live file up first — and commits the runtime repository when it
+   is a git repo and auto-commit is on.
+4. Run `edcg.py markdb add` with every tag in the block (repeat `--tag` or send
    a JSON payload with `tags`). Every marker lands in one write and one commit.
    The command prints a warning for any requested tag that matched no authored
    content: compare `modified_tags` to the tags you passed, and stop and
    reconcile the station or tag name before proceeding.
-4. Ask the user to restart EDCoPilot, then confirm they did.
-5. Run `edcg.py check-logs` and show the report.
-6. Ask the user to test the content in game and upload the database from inside
+5. Ask the user to restart EDCoPilot, then confirm they did.
+6. Run `edcg.py check-logs` and show the report.
+7. Ask the user to test the content in game and upload the database from inside
    EDCoPilot, then run `edcg.py markdb remove` with the same tags. Every marker
    clears in one write and one commit. A missing tag in `modified_tags` matched
    no authored content: stop and reconcile the station or tag name before
@@ -66,12 +71,22 @@ marker and the commit. If a tag disappears from the file, stop and find out why
 before adding it back. Each marker is preserved by a rewrite, so editing lines
 never silently drops the update.
 
+**Push selection and the attribution pair.** `edcg.py push --system <name>`
+selects blocks by tag-name containment: a block is a target when its tag line
+contains the system name as a case-insensitive substring. Current blocks carry
+the two-line pair, which has no `system=` field, so every one of them selects
+this way (the live file already works this way). Legacy `<!-- provenance: … -->`
+markers that still carry `system=<slug>` continue to select by that exact slug
+match. Containment is deliberately broad: a short system name can over-match a
+block that belongs to another system, so review what a push selected before
+restarting EDCoPilot.
+
 ### markdb failure modes
 
 - **Missing custom file** — `edcg.py markdb add` and `edcg.py markdb remove`
   exit 1 with `custom file not found: <expected path> (EDCoPilot root: <root>)`.
   Nothing was marked. Write and validate the content first (`write-content`),
-  then repeat the marker cycle.
+  push it (`push`), then repeat the marker cycle.
 - **Unresolved EDCoPilot root** - the command exits 1 with the resolver's
   message. Set `EDCG_EDCOPILOT_ROOT` or store `roots.edcopilot` in the content
   repository's config file. The config file carries a machine-specific absolute
@@ -83,8 +98,9 @@ never silently drops the update.
   reconcile the station or tag name before proceeding.
 
 A tag rewritten by `edcg.py rewrite-tag` stays uncommitted until the next
-`edcg.py write-content`, which owns the content commit. That is deliberate: one
-predictable content commit covers an append and any staged rewrites.
+`edcg.py write-content`, which owns the content commit in the content
+repository. That is deliberate: one predictable content commit covers an append
+and any staged rewrites.
 
 ## What check-logs reports
 
@@ -135,8 +151,8 @@ None of these gates refuses; the agent asks and then obeys the answer.
 Show a **progress table** at every gate, derived from the repository rather than
 stored: `edcg.py branch status` for the active branch,
 `edcg.py get-content --system <name>` for authored tags and their counts, the
-custom file for open `UPDATEDB` markers, and `systems/` for the dossier and
-rules files. Read them together; the content repository is the state.
+live custom file for open `UPDATEDB` markers, and `context/systems/` for the
+dossier and rules files. Read them together; the content repository is the state.
 
 ## Audit
 
@@ -166,9 +182,9 @@ edcg.py branch abort            # --confirm to actually discard
 ```
 
 `edcg.py branch start` creates and checks out a matching branch in both
-repositories; it keeps no system list — read `systems/` and the branch diff for
-that. When the runtime root is not a git repository, it makes a timestamped
-**backup** of the custom file instead.
+repositories; it keeps no system list — read `context/systems/` and the branch
+diff for that. When the runtime root is not a git repository, it makes a
+timestamped **backup** of the custom file instead.
 `edcg.py branch status` reports the active branch, each repository's current
 branch and its uncommitted changes. `edcg.py branch review` prints the diff.
 `edcg.py branch finalize` merges into the default branch and reports the merge
@@ -193,32 +209,41 @@ a branch the user did not ask for.
 ## Git rules
 
 - A design or update cycle leaves exactly **three commits** in the runtime
-  repository: content, marker add, marker remove. The content repository gets
-  one commit per saved definition.
+  repository: deploy, marker add, marker remove. The content repository gets one
+  commit per saved definition and one for the authored content.
 - Subjects: `edcg: scaffold <system> — <summary>` and
   `edcg: update <system> — <summary>` for definitions, `edcg: content <system>`
-  for content, `edcg: markdb add <n> tag(s)` and `edcg: markdb remove <n> tag(s)`
-  for markers (the tag list goes in the commit body).
+  for authored content (both content repo), `edcg: deploy <system>` for the push
+  into the live custom file, and `edcg: markdb add <n> tag(s)` and
+  `edcg: markdb remove <n> tag(s)` for markers — the tag list goes in the commit body,
+  and the marker commits land in the runtime repo.
 - Every commit names its producer through a `Co-authored-by:` trailer. Pass the
   harness and model(s) actually in use as `commit_co_author`; the script adds
   the trailer. If you create a commit yourself, append the same trailer.
-- `EDCG_AUTO_COMMIT` gates the runtime writes: `write-content`, `markdb add` and
-  `markdb remove` commit only when it is true. `save-definition` always commits
-  the content repository, and `init` commits the initial scaffold unless
-  `--no-git` was passed. Turn the setting off only when the user explicitly
-  wants to inspect runtime changes before committing.
+- `EDCG_AUTO_COMMIT` gates the tool's commits: `push`, `markdb add` and
+  `markdb remove` commit in the runtime repository only when it is true, and
+  `write-content` commits the authored content in the content repository only
+  when it is true. `save-definition` always commits the content repository, and
+  `init` commits the initial scaffold unless `--no-git` was passed. Turn the
+  setting off only when the user explicitly wants to inspect changes before
+  committing.
 - A **dirty** tree is a stop condition: each script stages all changes in its
   repository, so unrelated edits would be swept into the tool's commit. Ask the
   user to commit or stash first.
-- A provenance comment marks the start of authored content, one marker per tag block. Validation reads from the last provenance marker, and the rewrite path
-  collapses intermediate markers before validating so an edit is still checked
-  against every authored block. The comment keeps the historical package
-  identifier, deliberately, because that identifier is part of the marker
-  format earlier builds wrote and is what keeps their markers parsing; it is
-  not the skill version. The version field carries the skill release version
-  from `1.0.0-alpha.3` onward; markers from earlier builds carry `0.1.0` and
-  remain valid, because `PROVENANCE_RE` matches the comment format, not the
-  version (2026-11-15 ruling).
+- A two-line attribution pair (`<!-- Prompted-By: …` / `<!-- Authored-By: …`)
+  marks the start of authored content, one marker per tag block. Validation
+  reads from the last attribution marker, and `rewrite-tag` collapses
+  intermediate markers before validating so an edit is still checked against
+  every authored block. `rewrite-tag` does not commit; the next `write-content`
+  owns the content commit. Legacy single-line `<!-- provenance: … -->` markers
+  remain consumable (backward compatibility): the legacy comment keeps the
+  historical package identifier deliberately, because that identifier is what
+  keeps their markers parsing, and it is not the skill version. On legacy
+  markers the version field carries the skill release version from
+  `1.0.0-alpha.3` onward; markers from earlier builds carry `0.1.0` and remain
+  valid, because `PROVENANCE_RE` matches the comment format, not the version
+  (2026-11-15 ruling). The current pair carries the release version in its
+  Authored-By line (`using edcopilot-system-content@<version>`).
 
 ## Stop and ask the human
 

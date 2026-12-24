@@ -12,7 +12,11 @@ from pathlib import Path
 from typing import Any
 
 from edcg.common.config import get_config
-from edcg.common.layout import PROVENANCE_RE, systems_dir as layout_systems_dir
+from edcg.common.layout import (
+    PROVENANCE_RE,
+    _is_provenance_comment_line,
+    systems_dir as layout_systems_dir,
+)
 from edcg.rules.dossier import (
     DOSSIER_SECTIONS,
     SECTION_RE,
@@ -326,7 +330,15 @@ def load_system_rules(system_path: Path | None, base_rules: dict[str, dict]) -> 
 
 
 def load_all_system_rules(systems_dir: Path, base_rules: dict[str, dict]) -> dict[str, dict]:
-    """Load all system rules from every systems/*.rules.toml file."""
+    """Load all system rules from every systems/*.rules.toml file.
+
+    ``systems_dir`` is the layout's systems directory (``<root>/context/systems``
+    under v2). A rules file's ``dossier`` declaration is a path relative to the
+    content root, so it may carry a ``context/`` prefix (the canonical v2 form)
+    or none at all (shorthand for ``context/systems/``); the bare ``systems/``
+    prefix of pre-v2 declarations keeps resolving, so an unmigrated rules file
+    does not break validation.
+    """
     paths = sorted(systems_dir.glob("*.rules.toml"))
     system_paths = [p for p in paths if p.name != ALL_RULES]
     if not system_paths:
@@ -338,7 +350,7 @@ def load_all_system_rules(systems_dir: Path, base_rules: dict[str, dict]) -> dic
         declared, patches = _flatten_rules(cfg.get("rules", {}))
         if declared:
             raise ValueError(f"{path.name} declares {', '.join(sorted(declared))}: a rule that "
-                          f"applies to every system belongs in systems/{ALL_RULES}")
+                          f"applies to every system belongs in context/systems/{ALL_RULES}")
         _reject_patches(set(base_rules), patches, path.name)
         cfg["overrides"] = patches
         for name in cfg.get("system", {}).get("names", []):
@@ -347,15 +359,58 @@ def load_all_system_rules(systems_dir: Path, base_rules: dict[str, dict]) -> dic
         rel = cfg.get("system", {}).get("dossier")
         if not rel:
             raise ValueError(f"{cfg.get('_path', path.name)} declares no dossier for {name}")
-        # Resolve dossier path: try systems_dir first (for test setups), then parent (for production)
-        dossier_path = systems_dir / rel
-        if not dossier_path.exists():
-            # Fall back to parent directory (production layout: systems/ under repo root)
-            dossier_path = systems_dir.parent / rel
-        if not dossier_path.exists():
-            raise ValueError(f"dossier for {name} not found at {systems_dir / rel} or {systems_dir.parent / rel}")
-        cfg["_dossier_path"] = dossier_path
+        cfg["_dossier_path"] = _resolve_dossier_path(systems_dir, rel, name)
     return per_system
+
+
+def _resolve_dossier_path(systems_dir: Path, rel: str, name: str) -> Path:
+    """Resolve a rules file's ``dossier`` declaration to a real file.
+
+    The declaration is a path relative to the content root. The content root
+    is the anchor the v2 layout builds on: the systems directory lives at
+    ``<content_root>/context/systems``. Three spellings resolve, all landing
+    on the dossier inside the systems directory:
+
+    - ``context/systems/<slug>.md`` — the canonical v2 form, written out from
+      the content root.
+    - ``<slug>.md`` — shorthand for the dossier inside the systems directory.
+    - ``systems/<slug>.md`` — the pre-v2 form, kept for backward compatibility
+      (Finding 2): under v2 the designs moved to ``context/systems``, so the
+      old spelling resolves to the same file the shorthand does.
+
+    Resolution joins the declaration against the content root where the
+    declaration carries a ``context/`` or ``systems/`` prefix, and against the
+    systems directory itself for the bare shorthand. A declaration that resolves
+    to no existing file is refused, naming every candidate that was tried.
+    """
+    normalized = rel.replace("\\", "/")
+    # The content root: strip the v2 ``context/systems`` (or a bare v1-style
+    # ``systems``) tail from the systems directory, so a declaration written
+    # from the content root joins against the right anchor.
+    content_root = systems_dir
+    if content_root.name == "systems" and content_root.parent.name == "context":
+        content_root = content_root.parent.parent
+    elif content_root.name == "systems":
+        content_root = content_root.parent
+
+    candidates: list[Path] = []
+    if normalized.startswith(("context/", "systems/")):
+        # A prefixed declaration is written from the content root; join it
+        # against that anchor. The ``systems/`` pre-v2 form lands on the same
+        # file under v2 because the content root's systems directory is now
+        # ``context/systems`` — but a stray ``systems/`` that names nothing
+        # there falls through to the systems directory as a last resort.
+        candidates.append(content_root / Path(normalized))
+        candidates.append(systems_dir / Path(normalized.split("/", 1)[1]))
+    else:
+        # Bare shorthand: the dossier sits inside the systems directory.
+        candidates.append(systems_dir / Path(normalized))
+        candidates.append(content_root / Path(normalized))
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    tried = ", ".join(str(candidate) for candidate in candidates)
+    raise ValueError(f"dossier for {name} not found; tried: {tried}")
 
 
 def merge_rules(
@@ -438,6 +493,11 @@ def parse_content(path: Path, prov_pattern: re.Pattern, kinds: dict[str, Kind]) 
         m = prov_pattern.match(line)
         if m:
             provenance.append((idx, parse_kv(m.group("body"))))
+            continue
+        # Recognise the two-line pair shape (edcph convention) additively:
+        # these lines open the authored region but carry no kv body.
+        if _is_provenance_comment_line(line.strip()):
+            provenance.append((idx, {}))
             continue
         tm = TAG_RE.match(line)
         if tm:
@@ -972,7 +1032,7 @@ def _tag_block_range(lines: list[str], tag_index: int) -> tuple[int, int]:
         candidate = lines[end]
         if not candidate.strip() or candidate.strip().startswith("@"):
             break
-        if PROVENANCE_RE.match(candidate):
+        if _is_provenance_comment_line(candidate.strip()):
             break
         end += 1
     return start, end
@@ -1012,7 +1072,7 @@ def rewrite_tag_lines(
         raise ValueError("nothing to change: give remove, replace or add")
 
     first_authored = next(
-        (idx for idx, line in enumerate(lines) if PROVENANCE_RE.match(line)), 0
+        (idx for idx, line in enumerate(lines) if _is_provenance_comment_line(line.strip())), 0
     )
     occurrences = [
         idx for idx, line in enumerate(lines)
@@ -1173,9 +1233,9 @@ def validate_content(
         system_name: The name of the system to validate against (used to find system rules)
         base_rules_path: Optional path to base.toml (defaults to package rules)
         house_rules_path: Optional path to all.rules.toml (defaults to the
-            configured content definitions root's systems/all.rules.toml)
-        systems_dir: Optional path to systems directory (defaults to the
-            configured content definitions root's systems/)
+            configured content definitions root's context/systems/all.rules.toml)
+        systems_dir: Optional path to the systems directory (defaults to the
+            configured content definitions root's context/systems/)
         
     Returns:
         ValidationResult with findings. Line numbers in findings are relative to
@@ -1189,9 +1249,9 @@ def validate_content(
     # The author's house and system rules live in the configured content
     # definitions repository, not beside the installed package. The content
     # root defaults to the working directory, so an unconfigured run simply
-    # finds no systems/ directory and validates against the base rules. A
-    # configuration that cannot be loaded is a bug and must not be hidden, so
-    # get_config's exception propagates.
+    # finds no context/systems/ directory and validates against the base
+    # rules. A configuration that cannot be loaded is a bug and must not be
+    # hidden, so get_config's exception propagates.
     if systems_dir is None:
         systems_dir = layout_systems_dir(get_config())
     if house_rules_path is None:
@@ -1204,7 +1264,7 @@ def validate_content(
     provenance_indices = []
     
     for idx, line in enumerate(lines):
-        if PROVENANCE_RE.match(line.rstrip("\r\n")):
+        if _is_provenance_comment_line(line.rstrip("\r\n").strip()):
             provenance_indices.append(idx)
     
     if provenance_indices:

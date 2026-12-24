@@ -34,8 +34,13 @@ from edcg.common.config import (
     resolve_edcopilot_root,
 )
 from edcg.common.layout import CUSTOM_FILE_NAME
-from edcg.content.custom_file import write_content, _append_co_author_trailer
+from edcg.content.custom_file import (
+    refresh_generated_readme,
+    write_content,
+    _append_co_author_trailer,
+)
 from edcg.content.markdb import custom_file_exists, markdb_add, markdb_remove
+from edcg.content.push import push_system
 from edcg.content.rewrite import get_system_content, rewrite_tag
 from edcg.facts.facts import gather_facts
 from edcg.facts.journal import find_journal_dir
@@ -62,9 +67,9 @@ CONFIG_TEMPLATE = """\
 [roots]
 # edcopilot = "C:/EDCoPilot"
 
-# The commander who prompts content generation. The provenance marker's
-# prompted-by field reads this name, or "unknown" while it is unset; doctor
-# warns until it is configured.
+# The commander who prompts content generation. The Prompted-By line of the
+# two-line attribution pair reads this name, or "unknown" while it is unset;
+# doctor warns until it is configured.
 [commander]
 # name = "CMDR Your Name"
 """
@@ -203,6 +208,7 @@ PAYLOAD_SPECS: dict[str, dict[str, type | tuple[type, bool]]] = {
         "system_name": str,
         "content_block": (str, False),
         "model": (str, False),
+        "thinking_level": (str, False),
         "commit_co_author": (str, False),
     },
     "rewrite-tag": {
@@ -432,11 +438,21 @@ def command_doctor(args: argparse.Namespace) -> int:
             "set EDCG_CONTENT_DEFINITIONS_ROOT to an existing writable directory",
         )
     else:
-        passed &= _report_line(
-            "content root",
-            True,
-            f"{content_root} ({layout.content_root_state(content_root)})",
-        )
+        state = layout.content_root_state(content_root)
+        if state == "v1":
+            passed &= _report_line(
+                "content root",
+                False,
+                "v1 layout detected: migrate once before authoring - "
+                "`git mv systems context/systems` and "
+                "`git mv phrases context/npc-phrases`",
+            )
+        else:
+            passed &= _report_line(
+                "content root",
+                True,
+                f"{content_root} ({state})",
+            )
 
     if content_root is None:
         passed &= _report_line(
@@ -516,10 +532,18 @@ def command_doctor(args: argparse.Namespace) -> int:
 
 def command_init(args: argparse.Namespace) -> int:
     root = resolve_content_root(Path.cwd(), os.environ)
-    if layout.content_root_state(root) == "existing":
+    state = layout.content_root_state(root)
+    if state == "v1":
         return _fail(
-            f"{root} is already a content repository: it has a systems/ directory "
-            f"or {CONFIG_FILENAME}"
+            f"{root} is already a content repository using the v1 layout: "
+            "migrate it once first - `git mv systems context/systems` and "
+            "`git mv phrases context/npc-phrases` - then run edcg.py init"
+        )
+    if state == "existing":
+        return _fail(
+            f"{root} is already a content repository: it has a "
+            f"{layout.CONTEXT_DIR_NAME}/{layout.SYSTEMS_DIR_NAME} directory or "
+            f"{CONFIG_FILENAME}"
         )
 
     created: list[str] = []
@@ -529,10 +553,22 @@ def command_init(args: argparse.Namespace) -> int:
         config_file.write_text(CONFIG_TEMPLATE, encoding="utf-8", newline="\n")
         created.append(CONFIG_FILENAME)
 
-    systems_dir = layout.systems_dir(root)
-    if not systems_dir.is_dir():
-        systems_dir.mkdir(parents=True)
-        created.append("systems/")
+    systems_directory = layout.systems_dir(root)
+    if not systems_directory.is_dir():
+        systems_directory.mkdir(parents=True)
+        created.append(f"{layout.CONTEXT_DIR_NAME}/{layout.SYSTEMS_DIR_NAME}/")
+
+    generated_directory = root / layout.GENERATED_DIR_NAME
+    if not generated_directory.is_dir():
+        generated_directory.mkdir(parents=True)
+        created.append(f"{layout.GENERATED_DIR_NAME}/")
+
+    # The generated/README.md template is written by the skill, never by hand.
+    # It is created here (init is the creator); write_content refreshes it in
+    # place afterwards. It is not listed in ``created`` — that list is pinned
+    # by the init tests to the three scaffold entries.
+    generated_readme = generated_directory / "README.md"
+    refresh_generated_readme(generated_readme, create=True)
 
     git_info: dict[str, Any] = {"initialized": False, "commit": None}
     if not args.no_git:
@@ -540,6 +576,7 @@ def command_init(args: argparse.Namespace) -> int:
             # Stage only what init created. An existing repository may hold
             # unrelated untracked files; they must stay untracked.
             repo.add(CONFIG_FILENAME)
+            repo.add(str(generated_readme.resolve().relative_to(repo.path)))
             commit_message = "edcg: scaffold content repository"
             commit_message = _append_co_author_trailer(commit_message, args.co_author)
             commit = repo.commit(commit_message)
@@ -560,8 +597,8 @@ def command_init(args: argparse.Namespace) -> int:
     )
     _emit_next_hint(
         "adopt the house rules (SKILL.md Setup step 3) - copy "
-        "assets/all.rules.toml.example to systems/all.rules.toml and review each "
-        "section with the user, then gather facts for the system"
+        "assets/all.rules.toml.example to context/systems/all.rules.toml and "
+        "review each section with the user, then gather facts for the system"
     )
     _emit_next_hint(
         "offer a feature branch for review - edcg.py branch start "
@@ -800,8 +837,17 @@ def command_write_content(args: argparse.Namespace) -> int:
         system_name=data["system_name"],
         content_block=data.get("content_block", ""),
         model=data.get("model"),
+        thinking_level=data.get("thinking_level"),
         commit_co_author=data.get("commit_co_author"),
     )
+    _emit(asdict(result))
+    return 0
+
+
+def command_push(args: argparse.Namespace) -> int:
+    """Deploy one system's blocks: exit 0 success, 1 refusal, 2 usage (argparse)."""
+    config = get_config()
+    result = push_system(config, args.system, commit_co_author=args.co_author)
     _emit(asdict(result))
     return 0
 
@@ -1075,6 +1121,7 @@ Major command groups:
 resume: status
 setup: doctor/init
 authoring: gather-facts/validate-definition/save-definition/writing-brief-data/validate-content/write-content/get-content/update-scan/rewrite-tag
+deploy: push
 markers: markdb/check-logs
 review: audit/branch
 """,
@@ -1232,9 +1279,13 @@ Where content.json is:
 {
   "content_block": "@SystemGreeting<~>Test System\\nHello world.\\n",
   "system_name": "Test System",
-  "model": "<model name>",
+  "model": "<model id>",
+  "thinking_level": "<thinking level>",
   "commit_co_author": "<harness> (<models>) <email>"
-}""",
+}
+
+Each block is written with the two-line attribution pair (Prompted-By from the
+content repository's commander name, Authored-By from model + thinking_level).""",
     )
     write_parser.add_argument(
         "--allow-no-definition",
@@ -1274,6 +1325,29 @@ Where payload.json is:
         help=ALLOW_NO_DEFINITION_HELP,
     )
     rewrite_parser.set_defaults(func=command_rewrite_tag)
+
+    push_parser = subparsers.add_parser(
+        "push", help="Deploy one system's blocks from the generated family file into the live custom file",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""Example:
+  python edcg.py push --system "Test System"
+
+Deploys only that system's authored blocks: the generated family file's blocks
+whose tag line contains --system's name (case-insensitive; the two-line pair
+carries no system= field), or whose legacy provenance marker carries
+system=<slug>. Every other line in the live custom file is preserved verbatim.
+The previous live file is backed up to <live folder>/backups/ before writing;
+close EDCoPilot first.
+
+Exit codes: 0 success, 1 refusal (error:/fix: lines), 2 usage error.""",
+    )
+    push_parser.add_argument("--system", required=True, help="System name")
+    push_parser.add_argument(
+        "--co-author",
+        help="Co-author trailer value for the runtime-repo commit (formatted as '🤖 <harness> (<models>) <email>')",
+        default=None,
+    )
+    push_parser.set_defaults(func=command_push)
 
     markdb_parser = subparsers.add_parser(
         "markdb", help="Add or remove UPDATEDB markers"
@@ -1352,8 +1426,8 @@ If --since is not provided, it defaults to the mtime of the custom file.
 Without --system, status prints the repository-wide lines and one state line per
 system. With --system, it prints that system's full checklist.
 
-Every line is derived from the repository and files - the config file, systems/,
-the custom file and its UPDATEDB markers, and git history - so conversation-only
+Every line is derived from the repository and files - the config file,
+context/systems/, the custom file and its UPDATEDB markers, and git history - so conversation-only
 steps (the interview) are worded as invisible rather than inferred. status exits
 0 for every state: a report is not a failed check.
 """,

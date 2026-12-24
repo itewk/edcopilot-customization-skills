@@ -22,7 +22,41 @@ CUSTOM_FILE_NAME = "EDCoPilot.SpeechExtensions.Custom.txt"
 # one is EDCoPilot's own text.
 PROVENANCE_RE = re.compile(r"^<!--\s*provenance:(?P<body>.*?)-->\s*$")
 
+# The two-line pair shape (edcph convention): two unclosed comment lines.
+_PROMPTED_BY_PREFIX = "<!-- Prompted-By:"
+_AUTHORED_BY_PREFIX = "<!-- Authored-By:"
+
+
+def _is_provenance_comment_line(stripped: str) -> bool:
+    """True when the line is a provenance/attribution comment line.
+
+    Two shapes qualify: the legacy closed single-line
+    ``<!-- provenance: ... -->`` and the current unclosed pair's lines
+    ``<!-- Prompted-By: ...`` / ``<!-- Authored-By: ...`` (case-sensitive,
+    exactly this spelling).
+    """
+    return (
+        PROVENANCE_RE.match(stripped) is not None
+        or stripped.startswith(_PROMPTED_BY_PREFIX)
+        or stripped.startswith(_AUTHORED_BY_PREFIX)
+    )
+
+
 SYSTEMS_DIR_NAME = "systems"
+
+# v2 layout: authored definitions live under ``context/``, deployed artifacts
+# under ``generated/<destination>/``. The destination folder's name *is* the
+# live file's basename, so the mapping stays structural.
+CONTEXT_DIR_NAME = "context"
+GENERATED_DIR_NAME = "generated"
+DESTINATION_DIR_NAME = "EdCoPilot.SpeechExtensions.Custom"
+
+# The generated file edcg owns inside the destination folder.
+SYSTEM_COLONIZATION_FILE_NAME = "System-Colonization.txt"
+
+# The v1 layout kept edcg's designs in a top-level ``systems/`` and edcph's in
+# a top-level ``phrases/``; either one marks an unmigrated content root.
+V1_LAYOUT_DIR_NAMES = (SYSTEMS_DIR_NAME, "phrases")
 
 
 def slugify(name: str) -> str:
@@ -45,9 +79,30 @@ def slugify(name: str) -> str:
 
 
 def systems_dir(config: Config | Path) -> Path:
-    """The directory holding every system's dossier and rules file."""
+    """The directory holding every system's dossier and rules file.
+
+    Under the v2 layout the authored designs live at
+    ``<root>/context/systems``; the v1 top-level ``systems/`` is detected by
+    :func:`content_root_state` and refused, never read.
+    """
     root = config if isinstance(config, Path) else config.content_definitions_root
-    return Path(root) / SYSTEMS_DIR_NAME
+    return Path(root) / CONTEXT_DIR_NAME / SYSTEMS_DIR_NAME
+
+
+def system_colonization_path(config: Config | Path) -> Path:
+    """The generated family file edcg authors into.
+
+    ``<root>/generated/EdCoPilot.SpeechExtensions.Custom/System-Colonization.txt``
+    — the deployable artifact, not EDCoPilot's live file (that stays
+    :func:`resolve_custom_file`'s answer).
+    """
+    root = config if isinstance(config, Path) else config.content_definitions_root
+    return (
+        Path(root)
+        / GENERATED_DIR_NAME
+        / DESTINATION_DIR_NAME
+        / SYSTEM_COLONIZATION_FILE_NAME
+    )
 
 
 def dossier_path(config: Config, system_name: str) -> Path:
@@ -76,16 +131,25 @@ def has_definition(config: Config, system_name: str) -> bool:
 
 
 def content_root_state(root: Path) -> str:
-    """Return ``"blank"`` or ``"existing"`` for a content root.
+    """Return ``"blank"``, ``"existing"`` or ``"v1"`` for a content root.
 
-    A root is "existing" when it has a ``systems/`` directory or a config file;
-    anything else is blank (and blank is not an error).
+    A root is "v1" when it still holds a top-level ``systems/`` or ``phrases/``
+    directory: the pre-2.0 layout, which the v2 commands refuse with migration
+    hints rather than reading or migrating automatically. "v1" wins over
+    "existing" - a half-migrated root is still the old layout until the move
+    is complete.
+
+    A root is "existing" when it has the v2 ``context/systems/`` directory or a
+    config file; anything else is blank (and blank is not an error).
     """
     from edcg.common.config import CONFIG_FILENAME
 
+    root = Path(root)
+    if any((root / name).is_dir() for name in V1_LAYOUT_DIR_NAMES):
+        return "v1"
     if systems_dir(root).is_dir():
         return "existing"
-    if (Path(root) / CONFIG_FILENAME).is_file():
+    if (root / CONFIG_FILENAME).is_file():
         return "existing"
     return "blank"
 

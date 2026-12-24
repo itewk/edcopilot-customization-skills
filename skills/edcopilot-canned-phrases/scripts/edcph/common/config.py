@@ -2,9 +2,10 @@
 
 Everything here is stdlib only: each resolver maps an environment mapping to a
 path and never touches the filesystem — existence checks belong to the caller
-(``edcph doctor``). The writability probe is the one deliberate filesystem
-touch, mirroring the sibling skill's ``edcg.common.config``. Call sites pass
-``os.environ``.
+(``edcph doctor``). Two helpers are the deliberate exceptions, because only the
+filesystem can answer their question: :func:`probe_writable` (the writability
+probe, mirroring the sibling skill's ``edcg.common.config``) and
+:func:`old_layout_dirs` (the v1-layout scan). Call sites pass ``os.environ``.
 """
 
 from __future__ import annotations
@@ -32,7 +33,28 @@ CUSTOM_FILES_DIR_NAME = "User custom files"
 CUSTOM_FILE_NAME = "EDCoPilot.SpeechExtensions.Custom.txt"
 MASTER_FILE_NAME = "EDCoPilot.SpeechExtensions.txt"
 RULES_FILE_NAME = "edcopilot-canned-phrases.rules.json"
-PHRASES_DIR_NAME = "phrases"
+
+# The v2 layout, mirroring ``edcg.common.layout``: authored sources live under
+# ``context/``, deployed artifacts under ``generated/<destination>/``. The
+# destination folder's name *is* the live file's basename, so the family-to-
+# destination mapping stays structural rather than a naming convention.
+CONTEXT_DIR_NAME = "context"
+GENERATED_DIR_NAME = "generated"
+DESTINATION_DIR_NAME = "EdCoPilot.SpeechExtensions.Custom"
+
+# The generated family file edcph owns inside the destination folder.
+NPC_PHRASES_FILE_NAME = "NPC-Phrases.txt"
+
+# This skill's rules directory, as a path fragment under the content root:
+# ``<content_root>/context/npc-phrases``. It is a fragment rather than a single
+# name because the v2 layout nests the rules one level deeper than the v1
+# top-level ``phrases/`` folder.
+PHRASES_DIR_NAME = f"{CONTEXT_DIR_NAME}/npc-phrases"
+
+# The v1 layout kept edcph's rules in a top-level ``phrases/`` and the sibling
+# skill's designs in a top-level ``systems/``; either one marks an unmigrated
+# content root (see :func:`old_layout_dirs`).
+V1_LAYOUT_DIR_NAMES = ("phrases", "systems")
 
 
 class ContentRootError(Exception):
@@ -121,15 +143,49 @@ def content_root(env: Mapping[str, str]) -> Path:
 
 
 def phrases_dir(env: Mapping[str, str]) -> Path:
-    """The directory holding this skill's phrases state inside the content
-    root: ``<content_root>/phrases``."""
+    """The directory holding this skill's rules inside the content root:
+    ``<content_root>/context/npc-phrases``.
+
+    Under the v2 layout the authored rules live under ``context/``, alongside
+    the sibling skill's ``context/systems``; the v1 top-level ``phrases/``
+    folder is detected by :func:`old_layout_dirs` and refused, never read.
+    """
     return content_root(env) / PHRASES_DIR_NAME
 
 
 def rules_file_path(env: Mapping[str, str]) -> Path:
-    """The canned-phrases rules file inside the content root's ``phrases/``
-    folder."""
+    """The canned-phrases rules file inside the content root's
+    ``context/npc-phrases/`` folder."""
     return phrases_dir(env) / RULES_FILE_NAME
+
+
+def npc_phrases_path(env: Mapping[str, str]) -> Path:
+    """The generated family file edcph authors into.
+
+    ``<content_root>/generated/EdCoPilot.SpeechExtensions.Custom/NPC-Phrases.txt``
+    — the deployable artifact, not EDCoPilot's live file (that stays
+    :func:`custom_file_path`'s answer). The destination folder's name is the
+    live file's basename, so the mapping stays structural.
+    """
+    return (
+        content_root(env)
+        / GENERATED_DIR_NAME
+        / DESTINATION_DIR_NAME
+        / NPC_PHRASES_FILE_NAME
+    )
+
+
+def old_layout_dirs(env: Mapping[str, str]) -> list[Path]:
+    """The v1-layout directories that exist under the content root.
+
+    The pre-2.0 layout kept this skill's rules in a top-level ``phrases/`` and
+    the sibling skill's designs in a top-level ``systems/``; either one marks
+    an unmigrated content root, which the v2 commands refuse with migration
+    hints rather than reading or migrating automatically. Empty when neither
+    exists — the usual v2 state.
+    """
+    root = content_root(env)
+    return [root / name for name in V1_LAYOUT_DIR_NAMES if (root / name).is_dir()]
 
 
 def probe_writable(directory: Path) -> None:

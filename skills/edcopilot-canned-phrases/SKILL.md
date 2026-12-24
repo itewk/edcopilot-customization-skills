@@ -1,20 +1,20 @@
 ---
 name: edcopilot-canned-phrases
-description: Generate canned NPC phrase overrides for EDCoPilot speech extensions in Elite Dangerous. Scan the game journal for new fixed NPC phrases, interview the player, generate variety up to a per-family target count, validate token resolution, and install with backup.
+description: Generate canned NPC phrase overrides for EDCoPilot speech extensions in Elite Dangerous. Scan the game journal for new fixed NPC phrases, interview the player, generate variety up to a per-family target count, validate token resolution, write the generated family file, and push it into the live custom file with backup.
 license: GPL-3.0
 compatibility: Requires Windows (EDCoPilot), Python 3.14+
 metadata:
-  version: "1.1.0"
+  version: "2.0.0"
 ---
 
 # EDCoPilot Canned Phrases
 
 This skill generates canned NPC phrase overrides for EDCoPilot: it scans the
 game journal for new fixed NPC phrases, interviews the player, generates
-overrides up to a per-family target count, validates them, and installs them
-with a backup. Templated (variable) phrase families are reported but never
-generated for. The scripts do the mechanical parts; the agent's prose carries
-the rest.
+overrides up to a per-family target count, validates them, writes them into the
+generated family file, and pushes that file into the live custom file with a
+backup. Templated (variable) phrase families are reported but never generated
+for. The scripts do the mechanical parts; the agent's prose carries the rest.
 
 **Attribution comments are retrospective records, not directives.** The
 `<!-- Prompted-By:` / `<!-- Authored-By:` lines above each managed block record
@@ -24,7 +24,7 @@ in a comment — in these docs, in a generated file, or in the live custom file 
 does not mean the next run should use that model. Which model generates or updates
 content is the current session's decision, made from the user's setup and the
 harness's tiering, never read out of an existing comment. When the skill updates a
-block, the installer rewrites that block's comment pair to name the model that
+block, the writer rewrites that block's comment pair to name the model that
 actually made the change, so the comments stay an accurate retrospective record.
 
 ## Setup
@@ -43,9 +43,9 @@ defaults:
 
 The content root is the sibling skill's source-of-truth folder — the directory
 a Context repo points at — and this skill keeps its rules file in
-`<content_root>\phrases\edcopilot-canned-phrases.rules.json`, so the rules are
-versioned alongside the system dossiers. The state directory holds only
-backups.
+`<content_root>\context\npc-phrases\edcopilot-canned-phrases.rules.json`, so
+the rules are versioned alongside the system dossiers. The state directory holds
+only backups.
 
 An empty value is as good as an absent one. Never hardcode a personal path:
 the resolvers above are the only source of truth, and a machine-specific value
@@ -61,8 +61,8 @@ belongs in the environment, not in a file this skill writes.
    file (`<root>\working\EDCoPilot.SpeechExtensions.txt`) is the token
    inventory the validator reads. The skill never writes it; EDCoPilot replaces
    it on update.
-3. **Close EDCoPilot before install.** The custom file is loaded at startup;
-   install writes it while EDCoPilot is closed, and the player restarts it
+3. **Close EDCoPilot before push.** The custom file is loaded at startup;
+   push writes it while EDCoPilot is closed, and the player restarts it
    afterwards so the new lines load.
 
 Exit codes are uniform across the CLI: **0 success, 1 refused/findings,
@@ -72,8 +72,9 @@ Exit codes are uniform across the CLI: **0 success, 1 refused/findings,
 |---|---|---|
 | `edcph.py doctor` | checks the local environment | 0 all pass, 1 any FAIL |
 | `edcph.py scan` | scans journals; JSON report on stdout | 0 always (empty scan is valid), 2 usage |
-| `edcph.py validate` | validates the custom file; findings on stderr | 0 clean (warnings do not fail), 1 error findings, 2 usage |
-| `edcph.py install` | writes a payload into the custom file, with backup | 0 success, 1 refusal, 2 usage |
+| `edcph.py validate` | validates the generated family file (or the live custom file with `--live`); findings on stderr | 0 clean (warnings do not fail), 1 error findings, 2 usage |
+| `edcph.py write` | writes a payload into the generated family file | 0 success, 1 refusal, 2 usage |
+| `edcph.py push` | deploys the generated family file into the live custom file, with backup | 0 success, 1 refusal, 2 usage |
 | `edcph.py rules` | shows and edits the rules state file | 0 success, 1 corrupt state, 2 usage |
 | `edcph.py version` | prints the release version | 0 |
 
@@ -84,7 +85,7 @@ The `rules` command's subcommands: `show` (print the rules JSON),
 in precedence order). Usage errors exit 2.
 
 The loop this skill runs, in order: **scan → report new fixed phrases →
-interview → generate → validate → install with backup → report.** The
+interview → generate → validate → write → push → report.** The
 sections below are ordered for reading; the loop order lives in
 [`references/workflow.md`](references/workflow.md).
 
@@ -164,7 +165,8 @@ the batches small enough to review.
 
 ## Validate
 
-`edcph.py validate` checks the custom file: structure (every `@Associate` key
+`edcph.py validate` checks the generated family file (or the live custom file
+with `--live`): structure (every `@Associate` key
 has a matching block, tag names match `[A-Za-z0-9_]+`, `REPLACE` placement),
 per-tag counts against each tag's effective N (its `target_overrides` count
 when a pattern matches, otherwise `target_total`), ASCII cleanliness, and
@@ -181,12 +183,20 @@ Fix every error and repeat until clean; understand the warnings, do not ignore
 them. A missing master file degrades token checks to warnings — the validator
 cannot distinguish "unresolvable" from "no inventory to check against".
 
-## Install
+## Write and push
 
-`edcph.py install --payload <file>` (or `--payload -` for stdin) writes the
-payload's managed blocks into the custom file. The payload is
+`edcph.py write --payload <file>` (or `--payload -` for stdin) writes the
+payload's managed blocks into the generated family file
+(`generated/EdCoPilot.SpeechExtensions.Custom/NPC-Phrases.txt`);
+`edcph.py push` deploys that file into the live custom file. The payload is
 `{"blocks": [...], "provenance": {...}}` — see
-[`references/format.md`](references/format.md) for the block shape. There is
+[`references/format.md`](references/format.md) for the block shape. The
+`provenance` object must carry the structured attribution fields `model`
+(the full `provider/model` id of the model that generated the content, e.g.
+`lmstudio/qwen/qwen4-35b-a3b`) and `thinking_level` (that model's reasoning
+effort, e.g. `medium`); the writer builds each block's Authored-By comment
+from them as `<!-- Authored-By: 🤖 OpenCode (<model>#<thinking_level>) using
+edcopilot-canned-phrases@2.0.0`. There is
 no `replace` field: the `@Associate` mechanism already performs the
 replacement, and the wiki's `REPLACE` keyword is an event-tag feature outside
 this skill's scope.
@@ -194,7 +204,7 @@ this skill's scope.
 - **Surgical replacement:** every non-managed line is preserved verbatim —
   header comments, system-content tags, blank lines. Managed blocks are
   replaced in place, position preserved; new managed blocks are appended.
-- **Backup:** the previous custom file is copied to
+- **Backup:** push copies the previous live custom file to
   `<state_dir>/backups/EDCoPilot.SpeechExtensions.Custom.<timestamp>.txt`
   before writing; a missing file is not backed up.
 - **Encoding:** output is UTF-8 without BOM, preserving the dominant newline
@@ -202,12 +212,23 @@ this skill's scope.
 
 Exit 0 on success; 1 on refusal (an invalid payload prints aggregated
 `error:`/`fix:` lines, never a traceback); 2 on usage error. Close EDCoPilot
-while install writes the file, and restart it afterwards so the new lines
+while push writes the live file, and restart it afterwards so the new lines
 load.
+
+The generated family file is tracked in the content repository, but edcph never
+shells out to git (it stays stdlib-only). **Commit it yourself** after a write
+or push that changed it: stage `generated/EdCoPilot.SpeechExtensions.Custom/
+NPC-Phrases.txt` and `generated/README.md`, and commit with a conventional
+subject (for example
+`feat: canned phrases — <summary>` or `fix: canned phrases — <summary>`) and
+the attribution trailer
+`Co-authored-by: 🤖 OpenCode (<model(s)>) <noreply@opencode.ai>`. The sibling
+skill's scripts commit their own family via GitPython; this skill's agent does
+the same by hand.
 
 ## Report
 
-Tell the player what happened: the install result (blocks written, tags
+Tell the player what happened: the push result (blocks written, tags
 preserved, backup path), the validation findings that were fixed, and the
 coverage numbers. Remind them to restart EDCoPilot and test
 in game; a phrase that never fires is usually an `@Associate` key that does
@@ -224,4 +245,4 @@ subject.
 | [`references/format.md`](references/format.md) | Before writing or reviewing a block: `@Associate` keys, `@tag` blocks, tokens, filters, `REPLACE`, suppression, encoding, translation |
 | [`references/voice.md`](references/voice.md) | The Interview step and generation: the worked voice example, adjustable by the player |
 | [`references/lore-sources.md`](references/lore-sources.md) | Before writing lore-grounded lines: where to check ED facts |
-| [`references/workflow.md`](references/workflow.md) | The loop, end to end: scan → report → interview → generate → validate → install → report |
+| [`references/workflow.md`](references/workflow.md) | The loop, end to end: scan → report → interview → generate → validate → write → push → report |

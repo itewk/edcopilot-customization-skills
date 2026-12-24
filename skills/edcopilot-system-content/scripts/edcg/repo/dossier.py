@@ -40,17 +40,17 @@ def save_definition(
         nothing to commit.
 
     Files written:
-    - systems/<slug>.md (dossier)
-    - systems/<slug>.rules.toml (rules)
+    - context/systems/<slug>.md (dossier)
+    - context/systems/<slug>.rules.toml (rules)
 
     Commit contents:
     - the two files above, always;
-    - systems/all.rules.toml on the first save, when it exists and is still
-      untracked — the reviewed house rules ride along with the definition that
-      first needs them;
+    - context/systems/all.rules.toml on the first save, when it exists and is
+      still untracked — the reviewed house rules ride along with the definition
+      that first needs them;
     - nothing else. A stray or staging file left in the content root stays
-      untracked. A tracked ``systems/all.rules.toml`` is deliberately NOT
-      committed by this save even when it is modified: house-rule edits are
+      untracked. A tracked ``context/systems/all.rules.toml`` is deliberately
+      NOT committed by this save even when it is modified: house-rule edits are
       deliberate commits of their own.
 
     Commit message format:

@@ -694,8 +694,8 @@ class TestValidateContentConfiguration:
             if name.upper().startswith("EDCG_"):
                 monkeypatch.delenv(name, raising=False)
 
-        systems_dir = tmp_path / "systems"
-        systems_dir.mkdir()
+        systems_dir = tmp_path / "context" / "systems"
+        systems_dir.mkdir(parents=True)
         (systems_dir / "all.rules.toml").write_text(
             '[rules.content.commander_token]\nseverity = "off"\n',
             encoding="utf-8",

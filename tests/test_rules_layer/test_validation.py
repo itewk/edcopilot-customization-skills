@@ -10,6 +10,7 @@ from pathlib import Path
 from edcg.rules.validation import (
     Context,
     ValidationResult,
+    _tag_block_range,
     PROVENANCE_RE,
     RULE_DATA_DIR,
     load_all_system_rules,
@@ -19,6 +20,7 @@ from edcg.rules.validation import (
     merge_rules,
     parse_content,
     parse_kv,
+    rewrite_tag_lines,
     rule_filters_banned,
     rule_syntax_filter_known,
     validate_content,
@@ -1489,6 +1491,63 @@ class TestValidateContentAPI:
         result = validate_content(_payload(content_file), SYSTEM, systems_dir=tmp_path)
         assert isinstance(result, ValidationResult)
 
+    def test_validate_content_two_line_pair_shape(self, tmp_path):
+        """validate_content should extract the latest provenance block from a pair shape.
+
+        The pair-shaped payload carries an unknown filter above the pair, in
+        EDCoPilot's own header region. The pair lines open the authored region
+        exactly like the legacy closed marker, so the block is trimmed to the
+        pair and the payload validates identically to its legacy equivalent:
+        the same findings, and no out-of-scope warning for the header filter.
+        If validate_content recognised only the legacy marker, the pair payload
+        would not be trimmed and would gain that warning.
+        """
+        pair_content = """@StationGreeting<~>Test System
+(unknown_filter)Header line.
+<!-- Prompted-By: CMDR Test
+<!-- Authored-By: 🤖 TestModel
+@StationGreeting<~>Test System
+(unknown_filter)Authored line.
+"""
+        legacy_content = """@StationGreeting<~>Test System
+(unknown_filter)Header line.
+<!-- provenance: tool=test model=test -->
+@StationGreeting<~>Test System
+(unknown_filter)Authored line.
+"""
+        pair_file = tmp_path / "pair.txt"
+        pair_file.write_text(pair_content, encoding="utf-8", newline="\r\n")
+        legacy_file = tmp_path / "legacy.txt"
+        legacy_file.write_text(legacy_content, encoding="utf-8", newline="\r\n")
+
+        pair_result = validate_content(
+            _payload(pair_file), SYSTEM,
+            house_rules_path=HOUSE_RULES, systems_dir=SYSTEMS_DIR,
+        )
+        legacy_result = validate_content(
+            _payload(legacy_file), SYSTEM,
+            house_rules_path=HOUSE_RULES, systems_dir=SYSTEMS_DIR,
+        )
+
+        # The header filter above the pair is trimmed away, exactly as the
+        # legacy marker trims it: no out-of-scope warning, only the in-scope
+        # error for the authored filter.
+        assert not any(
+            f.rule == "syntax.filter_known" and f.severity == "warn"
+            for f in pair_result.findings
+        )
+        assert any(
+            f.rule == "syntax.filter_known" and f.severity == "error"
+            for f in pair_result.findings
+        )
+
+        # The pair-shaped payload validates identically to the legacy one.
+        assert sorted(
+            (f.rule, f.severity, f.message) for f in pair_result.findings
+        ) == sorted(
+            (f.rule, f.severity, f.message) for f in legacy_result.findings
+        )
+
 
 # ============================================================
 # Parsing helper tests
@@ -1539,6 +1598,101 @@ Authored line.
         
         assert content_obj.authored_from == 3  # Line after provenance
         assert len(content_obj.provenance) == 1
+
+    def test_parse_content_two_line_pair_shape(self, tmp_path):
+        """parse_content should recognise the two-line pair attribution shape."""
+        content = """<!-- Prompted-By: CMDR Test
+<!-- Authored-By: 🤖 TestModel
+@SystemGreeting<~>Test System
+UPDATEDB
+(allbusiness)Line 1.
+Line 2.
+"""
+        content_file = tmp_path / "content.txt"
+        content_file.write_text(content, encoding="utf-8", newline="\r\n")
+        
+        base = load_base_config(RULE_DATA_DIR)
+        kinds = load_kinds(base)
+        content_obj = parse_content(content_file, PROVENANCE_RE, kinds)
+        
+        # The pair shape should be recognised: authored_from points to the first pair line
+        assert content_obj.authored_from == 1
+        assert len(content_obj.tags) == 1
+        assert content_obj.tags[0].kind == "SystemGreeting"
+
+    def _pair_shape_lines(self):
+        """A file whose authored region opens with the two-line pair shape.
+
+        The first tag line sits ABOVE the pair (EDCoPilot's own header text);
+        the second is the authored occurrence.
+        """
+        return [
+            "@StationChatter<~>Test System<~>Test Station (ii-42)",
+            "(allbusiness)Header line.",
+            "<!-- Prompted-By: CMDR Test",
+            "<!-- Authored-By: 🤖 TestModel",
+            "@StationChatter<~>Test System<~>Test Station (ii-42)",
+            "UPDATEDB",
+            "(allbusiness)Authored line.",
+        ]
+
+    def test_rewrite_tag_lines_two_line_pair_shape(self):
+        """rewrite_tag_lines should recognise the two-line pair attribution shape.
+
+        The pair shape opens the authored region exactly like the legacy closed
+        marker: removals apply to the authored occurrence below the first pair
+        line, and a line that exists only above it (EDCoPilot's own header) is
+        refused, never rewritten.
+        """
+        TAG = "@StationChatter<~>Test System<~>Test Station (ii-42)"
+
+        # Removal of an authored line works.
+        result, counts = rewrite_tag_lines(
+            self._pair_shape_lines(), TAG, remove=["(allbusiness)Authored line."]
+        )
+        assert counts["removed"] == 1
+        assert "(allbusiness)Authored line." not in result
+        assert "(allbusiness)Header line." in result
+
+        # A line that only exists above the first pair line (the unmanaged
+        # header occurrence) is refused: the pair shape opened the authored
+        # region, so the header is out of scope — same as the legacy marker.
+        with pytest.raises(ValueError, match="not found"):
+            rewrite_tag_lines(
+                self._pair_shape_lines(), TAG, remove=["(allbusiness)Header line."]
+            )
+
+    def test_tag_block_range_two_line_pair_shape(self):
+        """_tag_block_range should end a tag's body at a pair-shaped marker line.
+
+        The pair lines sit inside the tag's contiguous body (no blank line
+        separating them): the body ends at the first pair line, exactly as it
+        ends at a legacy closed marker. If _tag_block_range recognised only the
+        legacy marker, the pair lines would not end the body and the range would
+        run on to the next blank line, swallowing the next block's lines.
+        """
+        lines = [
+            "@StationChatter<~>Test System<~>Test Station (ii-42)",
+            "(allbusiness)First line.",
+            "<!-- Prompted-By: CMDR Test",
+            "<!-- Authored-By: 🤖 TestModel",
+            "(allbusiness)Next block's line.",
+            "",
+            "@StationChatter<~>Test System<~>Test Station (ii-42)",
+        ]
+        # The body ends at the first pair line, not at the next blank line.
+        assert _tag_block_range(lines, 0) == (1, 2)
+
+        # The legacy closed marker ends the body the same way.
+        legacy_lines = [
+            "@StationChatter<~>Test System<~>Test Station (ii-42)",
+            "(allbusiness)First line.",
+            "<!-- provenance: tool=test model=test -->",
+            "(allbusiness)Next block's line.",
+            "",
+            "@StationChatter<~>Test System<~>Test Station (ii-42)",
+        ]
+        assert _tag_block_range(legacy_lines, 0) == (1, 2)
 
 
 # ============================================================
@@ -1639,6 +1793,95 @@ Welcome.
         
         # UPDATEDB should not trigger any content rules
         assert isinstance(result, ValidationResult)
+
+
+# ============================================================
+# Dossier declaration contract tests (v2 layout)
+# ============================================================
+
+class TestDossierDeclarationContract:
+    """The ``dossier`` declaration resolves under the v2 content root.
+
+    A rules file's ``dossier`` value is a path relative to the content root.
+    Three spellings resolve (Addendum 1, Finding 1):
+
+    - ``context/systems/<slug>.md`` — the canonical v2 form;
+    - ``<slug>.md`` — shorthand for the systems directory itself;
+    - ``systems/<slug>.md`` — the pre-v2 form, kept for backward compat.
+    """
+
+    def _base_rules(self):
+        return load_base_config(RULE_DATA_DIR)["rules"]
+
+    def test_legacy_systems_prefix_resolves_under_v2_layout(self, tmp_path):
+        """A pre-v2 ``dossier = "systems/<slug>.md"`` still resolves.
+
+        The v1 layout kept the designs in a top-level ``systems/``; the v2
+        layout moves them under ``context/systems/``. A rules file written
+        before the migration must not break validation: the old spelling
+        resolves against the content root, where ``context/systems/<slug>.md``
+        now lives.
+        """
+        root = tmp_path
+        systems = root / "context" / "systems"
+        systems.mkdir(parents=True)
+        (systems / "alpha.rules.toml").write_text(
+            '[system]\nnames = ["Alpha System"]\ndossier = "systems/alpha.md"\n',
+            encoding="utf-8",
+        )
+        (systems / "alpha.md").write_text("# Alpha\n", encoding="utf-8")
+
+        per_system = load_all_system_rules(systems, self._base_rules())
+
+        assert "Alpha System" in per_system
+        resolved = per_system["Alpha System"]["_dossier_path"]
+        assert resolved == systems / "alpha.md"
+        assert resolved.is_file()
+
+    def test_context_prefix_form_resolves(self, tmp_path):
+        """The canonical v2 form ``dossier = "context/systems/<slug>.md"`` resolves."""
+        root = tmp_path
+        systems = root / "context" / "systems"
+        systems.mkdir(parents=True)
+        (systems / "alpha.rules.toml").write_text(
+            '[system]\nnames = ["Alpha System"]\n'
+            'dossier = "context/systems/alpha.md"\n',
+            encoding="utf-8",
+        )
+        (systems / "alpha.md").write_text("# Alpha\n", encoding="utf-8")
+
+        per_system = load_all_system_rules(systems, self._base_rules())
+
+        resolved = per_system["Alpha System"]["_dossier_path"]
+        assert resolved == systems / "alpha.md"
+        assert resolved.is_file()
+
+    def test_bare_shorthand_resolves_inside_systems_dir(self, tmp_path):
+        """The bare ``dossier = "<slug>.md"`` shorthand resolves in the systems dir."""
+        systems = tmp_path / "context" / "systems"
+        systems.mkdir(parents=True)
+        (systems / "alpha.rules.toml").write_text(
+            '[system]\nnames = ["Alpha System"]\ndossier = "alpha.md"\n',
+            encoding="utf-8",
+        )
+        (systems / "alpha.md").write_text("# Alpha\n", encoding="utf-8")
+
+        per_system = load_all_system_rules(systems, self._base_rules())
+
+        resolved = per_system["Alpha System"]["_dossier_path"]
+        assert resolved == systems / "alpha.md"
+
+    def test_missing_dossier_is_refused_naming_the_candidates(self, tmp_path):
+        """A declaration that resolves to no file is refused, naming every candidate."""
+        systems = tmp_path / "context" / "systems"
+        systems.mkdir(parents=True)
+        (systems / "alpha.rules.toml").write_text(
+            '[system]\nnames = ["Alpha System"]\ndossier = "context/systems/ghost.md"\n',
+            encoding="utf-8",
+        )
+
+        with pytest.raises(ValueError, match="dossier for Alpha System not found"):
+            load_all_system_rules(systems, self._base_rules())
 
 
 if __name__ == "__main__":

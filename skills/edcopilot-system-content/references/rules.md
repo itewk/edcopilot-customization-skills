@@ -17,8 +17,8 @@ why = "Only a station with landing pads can greet a Commander."
 | Layer | File | Holds |
 |---|---|---|
 | base | the skill's `scripts/edcg/rules/data/base.toml` | Tool-wide defaults and the dossier spine. Not copied into the content repository. |
-| house | `systems/all.rules.toml` | Project policy for every system: image style, banned filters, extra rules. |
-| system | `systems/<slug>.rules.toml` | What one system overrides. |
+| house | `context/systems/all.rules.toml` | Project policy for every system: image style, banned filters, extra rules. |
+| system | `context/systems/<slug>.rules.toml` | What one system overrides. |
 
 Override **precedence** is base, then house, then system: the most specific
 layer wins for every key it declares, and the other keys keep their inherited
@@ -66,14 +66,14 @@ a rule without one.
 
 ## Authoring a system rules file
 
-A system's rules file is small: at `systems/<slug>.rules.toml`, it names the
-system, points at its dossier, lists the voices and, when a section needs a
+A system's rules file is small: at `context/systems/<slug>.rules.toml`, it names
+the system, points at its dossier, lists the voices and, when a section needs a
 different size, overrides that bound. Everything else is inherited.
 
 ```toml
 [system]
 names = ["Example System", "Example System Alt"]
-dossier = "systems/example-system.md"
+dossier = "context/systems/example-system.md"
 voices = ["Foreman", "Quartermaster"]
 
 [content.bounds.stations."Primary Station (AB-1)"]
@@ -81,15 +81,18 @@ StationChatter = [12, 24]
 ```
 
 `names` must include the exact in-game system name, and further spellings the
-writer may use. `dossier` is the dossier's path relative to the content root.
+writer may use. `dossier` is the dossier's path relative to the content root;
+the canonical form spells it `context/systems/<slug>.md`, and the bare
+`<slug>.md` shorthand (resolved inside `context/systems/`) also works. The
+pre-v2 `systems/<slug>.md` spelling keeps resolving for backward compatibility.
 `voices` must match the dossier's section 8 (`Writing rules`) exactly — here
 `Foreman` and `Quartermaster`, one token each, no spaces. The station table is
 the per-station bound override described under Bounds below; it wins over the
 system's kind bound, which wins over the base default.
 
 Do not declare rules here. A rule that applies to every system belongs in
-`systems/all.rules.toml`; a layer that only overrides may not declare rules, and
-a system file that tries is refused.
+`context/systems/all.rules.toml`; a layer that only overrides may not declare
+rules, and a system file that tries is refused.
 
 `edcg.py validate-definition` is the checker for the pair. Its findings name
 the rule and what to change — a voice used in section 8 but missing from

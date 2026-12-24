@@ -4,7 +4,7 @@ description: Author and update EDCoPilot speech extensions for colonisation syst
 license: GPL-3.0
 compatibility: Requires Windows (EDCoPilot), Python 3.14+, the httpx and GitPython packages, and git
 metadata:
-  version: "1.1.0"
+  version: "2.0.0"
 ---
 
 # EDCoPilot System Content
@@ -49,16 +49,16 @@ subject.
    state. If `doctor` reports the root as `blank`, do not invent a layout:
    confirm with the user first ("this directory isn't a content repository yet
    — set one up here?"), then run `edcg.py init`. It writes the config file, a
-   `systems/` directory and, unless `--no-git` is passed, an initial commit. Offer
+   `context/systems/` directory and, unless `--no-git` is passed, an initial commit. Offer
    `--no-git` when the user does not want a repository. If your harness requires
    commit trailers, pass `--co-author "🤖 <harness> (<models>) <email>"` naming
    your own harness and model(s) so the scaffolding commit records attribution.
-3. **Adopt the house rules.** If `systems/all.rules.toml` does not exist: if
-   `systems/all.rules.toml.example` exists (a legacy scaffold), promote it —
-   copy it to `systems/all.rules.toml` and delete the redundant example;
+3. **Adopt the house rules.** If `context/systems/all.rules.toml` does not exist: if
+   `context/systems/all.rules.toml.example` exists (a legacy scaffold), promote it —
+   copy it to `context/systems/all.rules.toml` and delete the redundant example;
    otherwise copy
    [`assets/all.rules.toml.example`](assets/all.rules.toml.example) →
-   `systems/all.rules.toml`. Then review the rules with the user — walk each
+   `context/systems/all.rules.toml`. Then review the rules with the user — walk each
    section the example contains (logo, banned filters, conversation floors)
    and let them modify, add, or remove before any content work. The house-rules
    file rides into the first definition commit the workflow makes (`edcg:
@@ -91,13 +91,13 @@ and say so. Never create a branch the user did not ask for. Branch mechanics,
 and how the active branch is read back from git, are in
 [`references/workflow-details.md`](references/workflow-details.md).
 
-EDCoPilot must be closed whenever a step writes the custom file or changes
-markers (steps 10, 12 and 16). Ask the user to close it, and to restart it when
+EDCoPilot must be closed whenever a step writes the live custom file or changes
+markers (steps 11, 12 and 16). Ask the user to close it, and to restart it when
 a step calls for a restart.
 
 Run every command from the content root as `python <skill-dir>/scripts/edcg.py <subcommand>`. The top-level `--help` lists every command and the exit codes (0 success, 1 check failure, 2 usage error); each stateful command's `--help` carries a worked example of its payload.
 
-1. **Resume.** Run `edcg.py status` for the checklist derived from the repository, then `edcg.py audit --system <name>` (or `edcg.py update-scan` when facts may have moved). Read the repository state: `systems/`, the custom file, `UPDATEDB` markers, git log.
+1. **Resume.** Run `edcg.py status` for the checklist derived from the repository, then `edcg.py audit --system <name>` (or `edcg.py update-scan` when facts may have moved). Read the repository state: `context/systems/`, the generated family file, the live custom file, `UPDATEDB` markers, git log.
 2. **Gather facts.** New: `edcg.py gather-facts --system <name>`. When Raven
    has no entry, skip gathering and start the interview from the user's
    description. Update: `edcg.py update-scan` and read this system's delta
@@ -109,23 +109,24 @@ Run every command from the content root as `python <skill-dir>/scripts/edcg.py <
 7. **Writing brief.** `edcg.py writing-brief-data --system <name>` supplies the exact tag lines, bounds and voices. Do not invent tag lines.
 8. **Write the block.** Compose the content from the brief. Update mode: first `edcg.py get-content --system <name>` to read the exact existing lines, then `edcg.py rewrite-tag` for every removal, replacement or addition (staged, not committed).
 9. **Validate the content.** `edcg.py validate-content` (JSON stdin). Fix every `error` and repeat until `passed` is true; present the returned rule table.
-10. **Write the content.** `edcg.py write-content` (JSON stdin, including `commit_co_author`) appends the block with a one-line provenance marker and commits, including any rewrites staged in step 8. The marker records `generator`, `version`, `prompted-by` (the content repository's `[commander] name`, or `unknown`), `authored-by` (the optional `model` payload field, or `unknown`) and `timestamp`.
-11. **Review gate.** Ask the user whether to mark for update now or to review first (static: read the file or diff; live: restart EDCoPilot and listen). Record the choice in the conversation and follow it.
+10. **Write the content.** `edcg.py write-content` (JSON stdin, including `model`, `thinking_level` and `commit_co_author`) appends the block with the two-line attribution pair to the generated family file (`generated/EdCoPilot.SpeechExtensions.Custom/System-Colonization.txt`) and commits the content repo, including any rewrites staged in step 8. The pair is `<!-- Prompted-By: <commander>` (the content repository's `[commander] name`, or `unknown`) and `<!-- Authored-By: 🤖 OpenCode (<model>#<thinking_level>) using edcopilot-system-content@<version>` (each absent payload field reads `unknown`); no structured `system` or `timestamp` fields are rendered.
+11. **Review gate and push.** Ask the user whether to deploy now or to review first (static: read the generated family file or diff; live: push, restart EDCoPilot and listen). Record the choice in the conversation and follow it. On deployment, `edcg.py push --system <name>` deploys that system's blocks from the generated family file into EDCoPilot's live custom file — surgical, system-scoped, backing the live file up first — and commits the runtime repo when it is a git repo. Nothing goes live until this system's own gate has run.
 12. **Mark for update.** `edcg.py markdb add --tag <tag> ...` (or JSON `tags`). One commit. Compare `modified_tags` to the tags you passed — a missing tag matched no authored content; stop and reconcile the station/tag name before proceeding.
 13. **Restart.** Ask the user to restart EDCoPilot and confirm when done.
 14. **Check the logs.** `edcg.py check-logs --system <name>`. Show the per-tag report. A failed tag is the user's decision: fix and repeat the cycle, or accept.
 15. **In-game test and upload.** Ask the user to test the content in game and upload the database from inside EDCoPilot. Only after they confirm, clear the markers.
-16. **Clear the markers.** `edcg.py markdb remove --tag <tag> ...`. One commit. Compare `modified_tags` to the tags you passed — a missing tag matched no authored content; stop and reconcile the station/tag name before proceeding. The cycle is complete: exactly three runtime commits (content, marker add, marker remove).
+16. **Clear the markers.** `edcg.py markdb remove --tag <tag> ...`. One commit. Compare `modified_tags` to the tags you passed — a missing tag matched no authored content; stop and reconcile the station/tag name before proceeding. The cycle is complete: the content commit lands in the content repository; the runtime repository gains `edcg: deploy <system>`, marker add and marker remove.
 
 ## Resume rule
 
 For any system-touching request, run `edcg.py audit --system <name>` (or
 `edcg.py update-scan` when several systems may have moved) **before** writing
 anything and read where things stand. The content repository is the state:
-`systems/` shows what is defined, the custom file shows what is written,
-provenance markers show who wrote it, `UPDATEDB` lines show an open marker
-cycle, and the git log shows what has landed. Nothing is stored in a running
-process, so a new session resumes from the repository alone.
+`context/systems/` shows what is defined, the generated family file shows what
+is written, the live custom file shows what is deployed, attribution pairs
+show who wrote it, `UPDATEDB` lines show an open marker cycle, and the git log
+shows what has landed. Nothing is stored in a running process, so a new session
+resumes from the repository alone.
 
 ## New system
 
@@ -155,17 +156,17 @@ them.
 ## Advisory gates
 
 None of these gates refuses; ask, and treat the answer as the instruction. Each
-gate is a Process step: **preview** (6), **review choice** (11), **restart**
-(13), **log check** (14) and **in-game test and upload** (15). The step carries
-what to offer; the operational detail — what a static review can and cannot
-show, what a failed tag means, and how the progress table is built — is in
-[`references/workflow-details.md`](references/workflow-details.md).
+gate is a Process step: **preview** (6), **review choice and push** (11),
+**restart** (13), **log check** (14) and **in-game test and upload** (15). The
+step carries what to offer; the operational detail — what a static review can
+and cannot show, what a failed tag means, and how the progress table is built —
+is in [`references/workflow-details.md`](references/workflow-details.md).
 
 Derive the state before each gate rather than assuming it: `edcg.py branch
 status` for the active branch, `edcg.py get-content --system <name>` for authored
-tags and their counts, the custom file for `UPDATEDB` markers, and `systems/`
-for the dossier and rules files. Read them together so the user can see where
-the cycle is.
+tags and their counts, the live custom file for `UPDATEDB` markers, and
+`context/systems/` for the dossier and rules files. Read them together so the
+user can see where the cycle is.
 
 The definition prerequisite is a refusal, not a gate: when a content command
 refuses, show the human all three parts — the missing step, the cost of
@@ -179,18 +180,20 @@ command, so every gated call for a skipped system needs it again. It cannot help
 The scripts commit for you, with the co-author trailer you pass as
 `commit_co_author` (`🤖 <harness> (<models>) <email>`). Subjects:
 
-- `edcg: scaffold <system> — <summary>` — a new dossier and rules pair;
-- `edcg: update <system> — <summary>` — a changed dossier and rules pair;
-- `edcg: content <system>` — appended content and any staged rewrites;
+- `edcg: scaffold <system> — <summary>` — a new dossier and rules pair (content repo);
+- `edcg: update <system> — <summary>` — a changed dossier and rules pair (content repo);
+- `edcg: content <system>` — appended content and any staged rewrites (content repo);
+- `edcg: deploy <system>` — the system's blocks pushed into the live custom file (runtime repo);
 - `edcg: markdb add <n> tag(s)` — the markers added in one commit, with the tag
-  list in the body;
+  list in the body (runtime repo);
 - `edcg: markdb remove <n> tag(s)` — the markers removed in one commit, with
-  the tag list in the body.
+  the tag list in the body (runtime repo).
 
-One design or update cycle leaves exactly three commits in the runtime
-repository: content, marker add, marker remove. Never commit by hand what a
-script is about to commit, and stop before a writing step when the tree is
-dirty: the scripts stage all changes in their repository.
+One design or update cycle leaves the content commit in the **content** repository
+and `edcg: deploy <system>`, marker add and marker remove in the **runtime**
+repository (when the runtime folder is a git repo and auto-commit is on). Never
+commit by hand what a script is about to commit, and stop before a writing step
+when the tree is dirty: the scripts stage all changes in their repository.
 
 ## Human gates
 

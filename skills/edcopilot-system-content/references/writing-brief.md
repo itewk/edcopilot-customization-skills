@@ -45,8 +45,9 @@ gets all three station tags; non-landable sites get none.
 6. **Station Fact format** — tag line, then `img_url=...`, then the title, then
    the paragraphs.
 7. **Station tag naming** — case-sensitive, exact in-game name.
-8. **Provenance marker** — a provenance comment marks the start of authored
-   content; the writer inserts one per tag block.
+8. **Attribution pair** — the two-line comment pair (`Prompted-By` /
+   `Authored-By`) marks the start of authored content; the writer inserts one
+   pair per tag block.
 9. **Line endings** — CRLF, no BOM.
 10. **Database marker** — `UPDATEDB` is added on the line after a tag by
     `edcg.py markdb add`, after content is written and validated.
@@ -106,11 +107,12 @@ content needs them.
 
 ## WHERE THE RULES LIVE
 
-- House rules for this content repository: `systems/all.rules.toml`. That is
-  where the banned-filter list, the image style and any project policy live.
+- House rules for this content repository: `context/systems/all.rules.toml`.
+  That is where the banned-filter list, the image style and any project policy
+  live.
 - Tool-wide rules, `[rules.syntax.filter_known]` and the `[vocab]`
   documented/undocumented lists: this skill's `scripts/edcg/rules/data/base.toml`.
-- One system's overrides: `systems/<slug>.rules.toml`.
+- One system's overrides: `context/systems/<slug>.rules.toml`.
 - The per-kind bounds: in the `writing-brief-data` output, resolved from the
   system rules and `scripts/edcg/rules/data/base.toml`.
 
@@ -172,6 +174,7 @@ one pass, warn, error or manual row per rule, including the policy rules the
 user confirms by hand.
 
 Only then run `edcg.py write-content` with `system_name`, `content_block`,
-`model` and `commit_co_author`. It appends the block below a provenance comment;
+`model`, `thinking_level` and `commit_co_author`. It appends the block below
+its two-line attribution pair;
 it never replaces or reorders existing content, and it commits any rewrites
 already staged by `edcg.py rewrite-tag`.

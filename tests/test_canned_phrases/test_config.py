@@ -111,19 +111,82 @@ def test_empty_content_root_value_is_unset(clean_env, monkeypatch):
     assert config.content_root(os.environ) == Path.cwd()
 
 
-def test_phrases_dir_is_child_of_content_root(clean_env, monkeypatch):
+def test_phrases_dir_is_under_context_npc_phrases(clean_env, monkeypatch):
+    """The v2 rules directory: ``<content_root>/context/npc-phrases``.
+
+    The sibling skill puts its definitions under ``<root>/context/systems``;
+    both families share the one ``context/`` directory of the context repo.
+    """
     monkeypatch.setenv("EDCPH_CONTENT_ROOT", str(clean_env / "content"))
-    assert config.phrases_dir(os.environ) == clean_env / "content" / "phrases"
+    assert config.phrases_dir(os.environ) == (
+        clean_env / "content" / "context" / "npc-phrases"
+    )
 
 
-def test_rules_file_path_is_in_phrases_dir(clean_env, monkeypatch):
-    """The rules file lives in the content root's ``phrases/`` folder — the
-    state directory governs backups only and never moves the rules file."""
+def test_rules_file_path_is_under_context_npc_phrases(clean_env, monkeypatch):
+    """The rules file lives in the content root's ``context/npc-phrases/``
+    folder — the state directory governs backups only and never moves the
+    rules file."""
     monkeypatch.setenv("EDCPH_CONTENT_ROOT", str(clean_env / "content"))
     monkeypatch.setenv("EDCPH_STATE_DIR", str(clean_env / "state"))
     assert config.rules_file_path(os.environ) == (
-        clean_env / "content" / "phrases" / "edcopilot-canned-phrases.rules.json"
+        clean_env / "content" / "context" / "npc-phrases"
+        / "edcopilot-canned-phrases.rules.json"
     )
+
+
+def test_npc_phrases_path_is_the_generated_family_file(clean_env, monkeypatch):
+    """The generated artifact: ``<content_root>/generated/
+    EdCoPilot.SpeechExtensions.Custom/NPC-Phrases.txt``.
+
+    The folder name *is* the live file's basename, so the family-to-destination
+    mapping stays structural; the live file itself stays
+    :func:`config.custom_file_path`'s answer.
+    """
+    monkeypatch.setenv("EDCPH_CONTENT_ROOT", str(clean_env / "content"))
+    assert config.npc_phrases_path(os.environ) == (
+        clean_env
+        / "content"
+        / "generated"
+        / "EdCoPilot.SpeechExtensions.Custom"
+        / "NPC-Phrases.txt"
+    )
+
+
+def test_destination_dir_name_is_the_live_file_basename():
+    """The destination folder mirrors EDCoPilot's live file's basename."""
+    assert config.DESTINATION_DIR_NAME == "EdCoPilot.SpeechExtensions.Custom"
+
+
+def test_old_layout_dirs_lists_both_v1_directories(clean_env, monkeypatch):
+    """A top-level ``phrases/`` and ``systems/`` each mark the v1 layout."""
+    content = clean_env / "content"
+    (content / "phrases").mkdir(parents=True)
+    (content / "systems").mkdir(parents=True)
+    monkeypatch.setenv("EDCPH_CONTENT_ROOT", str(content))
+
+    assert config.old_layout_dirs(os.environ) == [
+        content / "phrases",
+        content / "systems",
+    ]
+
+
+def test_old_layout_dirs_is_empty_for_a_v2_root(clean_env, monkeypatch):
+    """The v2 ``context/npc-phrases/`` directory is not an old-layout marker."""
+    content = clean_env / "content"
+    (content / "context" / "npc-phrases").mkdir(parents=True)
+    monkeypatch.setenv("EDCPH_CONTENT_ROOT", str(content))
+
+    assert config.old_layout_dirs(os.environ) == []
+
+
+def test_old_layout_dirs_reports_a_half_migrated_root(clean_env, monkeypatch):
+    """One old directory is enough: a half-migrated root is still v1."""
+    content = clean_env / "content"
+    (content / "phrases").mkdir(parents=True)
+    monkeypatch.setenv("EDCPH_CONTENT_ROOT", str(content))
+
+    assert config.old_layout_dirs(os.environ) == [content / "phrases"]
 
 
 def test_empty_env_value_is_unset(clean_env, monkeypatch):

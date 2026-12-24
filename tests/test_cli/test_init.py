@@ -31,14 +31,15 @@ def test_init_scaffolds_a_blank_root_without_git(tmp_path, capsys):
     assert not (tmp_path / ".git").exists()
 
     assert (tmp_path / cli.CONFIG_FILENAME).is_file()
-    assert (tmp_path / "systems").is_dir()
-    assert not (tmp_path / "systems" / "all.rules.toml.example").exists()
+    assert (tmp_path / "context" / "systems").is_dir()
+    assert not (tmp_path / "context" / "systems" / "all.rules.toml.example").exists()
     assert (
         Path(__file__).resolve().parents[2] / "skills" / "edcopilot-system-content" / "assets" / "all.rules.toml.example"
     ).is_file()
     assert set(data["created"]) == {
         cli.CONFIG_FILENAME,
-        "systems/",
+        "context/systems/",
+        "generated/",
     }
 
 
@@ -62,15 +63,32 @@ def test_init_makes_one_scaffolding_commit_with_git(tmp_path, monkeypatch, capsy
     assert _git(tmp_path, "status", "--porcelain").strip() == ""
 
 
-def test_init_refuses_when_systems_already_exists(tmp_path, capsys):
-    (tmp_path / "systems").mkdir()
-    (tmp_path / "systems" / "keep.md").write_text("keep", encoding="utf-8")
+def test_init_refuses_when_the_v2_layout_already_exists(tmp_path, capsys):
+    (tmp_path / "context" / "systems").mkdir(parents=True)
+    (tmp_path / "context" / "systems" / "keep.md").write_text("keep", encoding="utf-8")
 
     assert cli.main(["init", "--no-git"]) == 1
     error = _json(capsys)["error"]
     assert "already a content repository" in error
-    assert (tmp_path / "systems" / "keep.md").read_text(encoding="utf-8") == "keep"
+    assert (tmp_path / "context" / "systems" / "keep.md").read_text(
+        encoding="utf-8"
+    ) == "keep"
     assert not (tmp_path / cli.CONFIG_FILENAME).exists()
+
+
+def test_init_refuses_a_v1_layout_root_with_migration_hints(tmp_path, capsys):
+    """The old top-level ``systems/``/``phrases/`` root is refused, not adopted."""
+    (tmp_path / "systems").mkdir()
+    (tmp_path / "phrases").mkdir()
+
+    assert cli.main(["init", "--no-git"]) == 1
+    error = _json(capsys)["error"]
+    assert "already a content repository" in error
+    assert "git mv systems context/systems" in error
+    assert "git mv phrases context/npc-phrases" in error
+    assert not (tmp_path / cli.CONFIG_FILENAME).exists()
+    assert not (tmp_path / "context").exists()
+    assert not (tmp_path / "generated").exists()
 
 
 def test_init_refuses_when_a_config_file_already_exists(tmp_path, capsys):
@@ -78,7 +96,7 @@ def test_init_refuses_when_a_config_file_already_exists(tmp_path, capsys):
 
     assert cli.main(["init", "--no-git"]) == 1
     assert "already a content repository" in _json(capsys)["error"]
-    assert not (tmp_path / "systems").exists()
+    assert not (tmp_path / "context").exists()
 
 
 def test_init_refuses_a_second_run(tmp_path, capsys):
@@ -89,9 +107,10 @@ def test_init_refuses_a_second_run(tmp_path, capsys):
 
 
 def test_init_stages_only_config(tmp_path, monkeypatch, capsys):
-    # D8: the skeleton commit stages ONLY the config file — never a sweep.
+    # D8: the skeleton commit stages ONLY the config file and the
+    # generated/README.md template init writes — never a sweep.
     # Build an existing repo with an unrelated untracked file, run init,
-    # and assert the commit contains only the config file while the
+    # and assert the commit contains exactly those two files while the
     # unrelated file stays untracked.
     monkeypatch.setenv("GIT_AUTHOR_NAME", "Init Test")
     monkeypatch.setenv("GIT_AUTHOR_EMAIL", "init@example.com")
@@ -112,7 +131,7 @@ def test_init_stages_only_config(tmp_path, monkeypatch, capsys):
 
     committed = _git(tmp_path, "show", "--name-only", "--format=", "HEAD").split()
     assert "unrelated.txt" not in committed
-    assert committed == [cli.CONFIG_FILENAME]
+    assert committed == [cli.CONFIG_FILENAME, "generated/README.md"]
     status = _git(tmp_path, "status", "--porcelain")
     assert "?? unrelated.txt" in status
 

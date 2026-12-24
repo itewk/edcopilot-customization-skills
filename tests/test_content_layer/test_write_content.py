@@ -3,24 +3,31 @@
 Ported from the old `tests/test_tool_write_content.py`: the calls are sync and
 the config is supplied through the environment (the content layer resolves
 roots lazily per call). No gate/pause case existed in the old suite.
+
+v2 retarget: write_content now writes to the generated family file
+(System-Colonization.txt) and commits in the content repo, not the runtime repo.
 """
 
 import io
 import json
 import re
 import subprocess
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 
 from edcg import cli
 from edcg.common import config as config_module
+from edcg.common.layout import system_colonization_path
 from edcg.content.custom_file import VERSION, write_content
 from edcg.content.rewrite import get_system_content, rewrite_tag
 from support import run_git
 
 
 PROVENANCE_LINE_RE = re.compile(r"^<!--\s*provenance:.*-->$", re.MULTILINE)
+PROMPTED_BY_PREFIX = "<!-- Prompted-By:"
+AUTHORED_BY_PREFIX = "<!-- Authored-By:"
 
 
 def _set_commander_name(monkeypatch, name):
@@ -40,8 +47,13 @@ def _set_commander_name(monkeypatch, name):
     monkeypatch.setattr(config_module, "get_config", with_commander)
 
 
-def _last_provenance_line(content: str) -> str:
-    return PROVENANCE_LINE_RE.findall(content)[-1]
+def _last_marker_pair(content: str) -> tuple[str, str]:
+    """The last two-line attribution pair (Prompted-By, Authored-By) rendered."""
+    lines = content.splitlines()
+    for index in range(len(lines) - 1, 0, -1):
+        if lines[index].startswith(AUTHORED_BY_PREFIX):
+            return lines[index - 1], lines[index]
+    raise AssertionError("no two-line attribution pair found")
 
 
 # ============================================================
@@ -109,40 +121,46 @@ class TestWriteContentTool:
         return repo_path
 
     @pytest.fixture
-    def mock_config(self, temp_edcopilot_root, monkeypatch):
-        """Point the content layer at the temp EDCoPilot root (env-based config)."""
+    def mock_config(self, temp_edcopilot_root, git_repo, monkeypatch):
+        """Point the content layer at a temp EDCoPilot root and content repo.
+
+        v2: the authored content lands in the content repo's generated family
+        file, so both roots are supplied: ``live`` is EDCoPilot's root (the
+        deployed file, untouched by write_content) and ``content`` is the git
+        repository the content commit lands in.
+        """
+        content = git_repo(name="content", files={"README.md": "# Content Repo"})
         monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(temp_edcopilot_root.parent))
+        monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(content))
         monkeypatch.setenv("EDCG_AUTO_COMMIT", "true")
-        # Return just the path, since Config no longer has edcopilot_root field
-        return temp_edcopilot_root
+        return SimpleNamespace(live=temp_edcopilot_root, content=content)
 
     @pytest.fixture
-    def mock_config_no_git(self, temp_edcopilot_root_no_git, monkeypatch):
-        """As mock_config, for a root that is not a git repository."""
+    def mock_config_no_git(self, temp_edcopilot_root_no_git, tmp_path, monkeypatch):
+        """As mock_config, with a content root that is not a git repository."""
+        content = tmp_path / "content_plain"
+        content.mkdir()
         monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(temp_edcopilot_root_no_git.parent))
+        monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(content))
         monkeypatch.setenv("EDCG_AUTO_COMMIT", "true")
-        # Return just the path, since Config no longer has edcopilot_root field
-        return temp_edcopilot_root_no_git
+        return SimpleNamespace(live=temp_edcopilot_root_no_git, content=content)
 
     def test_write_content_appends_to_file(self, mock_config):
-        """Test that write_content appends content to the custom file."""
+        """Test that write_content appends content to the generated family file."""
         result = write_content(
             system_name="Test System",
             content_block=SAMPLE_CONTENT_BLOCK,
         )
 
-        # Should return the file that was written
-        assert result.file_path.name == "EDCoPilot.SpeechExtensions.Custom.txt"
+        # Should return the generated family file that was written
+        assert result.file_path.name == "System-Colonization.txt"
+        assert result.file_path == system_colonization_path(mock_config.content)
 
-        # File should exist and contain both old and new content
-        custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
-        content = custom_file.read_text(encoding="utf-8")
+        # The generated family file should exist and contain the new content
+        generated_file = result.file_path
+        content = generated_file.read_text(encoding="utf-8")
 
-        # Original content should still be there
-        assert "@ExistingTag <~> Existing System" in content
-        assert "[<Voice>] Existing content." in content
-
-        # New content should be appended
+        # New content should be present
         assert "@SystemGreeting<~>Test System" in content
         assert "@StationGreeting<~>Test System<~>Primary Improbable Discoveries (ii-42)" in content
         assert "@StationFact<~>Test System<~>Primary Improbable Discoveries (ii-42)" in content
@@ -152,6 +170,56 @@ class TestWriteContentTool:
         # write_content must not pre-seed the database marker; markdb_add owns it.
         assert "UPDATEDB" not in content
 
+        # The LIVE custom file is deployment state: write_content must not have
+        # created or modified it (v2 retarget).
+        live_file = mock_config.live / "EDCoPilot.SpeechExtensions.Custom.txt"
+        assert live_file.read_text(encoding="utf-8") == EXISTING_CUSTOM_CONTENT
+
+    def test_write_content_targets_generated_family_file(self, mock_config):
+        """v2: the target is the generated family file, not the live custom file."""
+        result = write_content(
+            system_name="Test System",
+            content_block=SAMPLE_CONTENT_BLOCK,
+        )
+
+        generated = system_colonization_path(mock_config.content)
+        assert result.file_path == generated
+        assert generated.is_file()
+
+        content = generated.read_text(encoding="utf-8")
+        prompted_by, authored_by = _last_marker_pair(content)
+        # The marker is the two-line unclosed pair; no system= field at all.
+        assert prompted_by == f"{PROMPTED_BY_PREFIX} unknown"
+        assert authored_by == (
+            f"{AUTHORED_BY_PREFIX} 🤖 OpenCode (unknown#unknown) "
+            f"using edcopilot-system-content@{VERSION}"
+        )
+        assert "system=" not in content
+        assert PROVENANCE_LINE_RE.search(content) is None
+
+        # The live custom file was NOT created or modified by this write.
+        live_file = mock_config.live / "EDCoPilot.SpeechExtensions.Custom.txt"
+        assert live_file.read_text(encoding="utf-8") == EXISTING_CUSTOM_CONTENT
+
+    def test_write_content_commits_content_repo_not_runtime(self, mock_config):
+        """v2: the content commit lands in the content repo; the runtime repo is untouched."""
+        runtime_head = run_git(mock_config.live, "rev-parse", "HEAD").strip()
+
+        result = write_content(
+            system_name="Test System",
+            content_block=SAMPLE_CONTENT_BLOCK,
+        )
+
+        assert result.commit_hash is not None
+        # The content repo's latest commit is the content commit.
+        subject = run_git(
+            mock_config.content, "log", "-1", "--format=%s"
+        ).strip()
+        assert subject == "edcg: content Test System"
+        # The runtime repository gained no commit.
+        after = run_git(mock_config.live, "rev-parse", "HEAD").strip()
+        assert after == runtime_head
+
     def test_write_content_labels_each_tag_block(self, mock_config):
         """Every tag block carries its own provenance marker."""
         write_content(
@@ -159,30 +227,42 @@ class TestWriteContentTool:
             content_block=SAMPLE_CONTENT_BLOCK,
         )
 
-        custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
+        custom_file = system_colonization_path(mock_config.content)
         content = custom_file.read_text(encoding="utf-8")
 
-        markers = re.findall(
-            r"^<!--\s*provenance:.*-->\s*$",
-            content, re.MULTILINE,
+        prompted_markers = re.findall(
+            r"^<!-- Prompted-By:.*$", content, re.MULTILINE
         )
-        # One existing (legacy) marker plus one per block in the sample.
+        authored_markers = re.findall(
+            r"^<!-- Authored-By:.*$", content, re.MULTILINE
+        )
+        # v2: the generated family file starts empty, so there is no legacy
+        # marker; one two-line pair per tag block in the sample.
         tag_count = sum(
             1 for line in SAMPLE_CONTENT_BLOCK.splitlines() if line.strip().startswith("@")
         )
-        assert len(markers) == 1 + tag_count
+        assert len(prompted_markers) == tag_count
+        assert len(authored_markers) == tag_count
 
-        # Every appended marker uses the structured body; the first is legacy.
-        for marker in markers[1:]:
-            assert marker.startswith(
-                "<!-- provenance: generator=edcopilot_customization_generator, "
+        # Every appended Authored-By uses the uniform convention.
+        for authored in authored_markers:
+            assert authored.startswith(
+                f"<!-- Authored-By: 🤖 OpenCode ("
+            )
+            assert authored.endswith(
+                f") using edcopilot-system-content@{VERSION}"
             )
 
-        # Each authored tag is immediately preceded by its own marker.
+        # Each authored tag is immediately preceded by its own pair, in order.
         lines = [line for line in content.splitlines() if line.strip()]
         for index, line in enumerate(lines):
             if line.strip().startswith("@"):
-                assert "provenance:" in lines[index - 1]
+                assert lines[index - 1].startswith(AUTHORED_BY_PREFIX)
+                assert lines[index - 2].startswith(PROMPTED_BY_PREFIX)
+
+        # Consecutive blocks are separated by exactly one blank line.
+        normalized = content.replace("\r\n", "\n")
+        assert "\n\n\n" not in normalized
 
     def test_write_content_prepends_provenance_comment(self, mock_config):
         """Test that write_content prepends a provenance comment to the content block."""
@@ -191,27 +271,33 @@ class TestWriteContentTool:
             content_block=SAMPLE_CONTENT_BLOCK,
         )
 
-        custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
+        custom_file = system_colonization_path(mock_config.content)
         content = custom_file.read_text(encoding="utf-8")
 
-        # Should have a provenance comment for the new content
-        # Format: <!-- provenance: generator=..., version=..., prompted-by=...,
-        #          authored-by=🤖 {model} using edcopilot-system-content@{version},
-        #          timestamp={iso8601Z} -->
-        provenance_pattern = (
-            r"<!--\s*provenance:\s*generator=edcopilot_customization_generator,\s*"
-            r"version=[^,]+,\s*prompted-by=[^,]+,\s*authored-by=[^,]+,\s*"
-            r"timestamp=\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[^,]*-->"
+        # Should have a two-line attribution pair for the new content
+        # Format:
+        #   <!-- Prompted-By: {commander}
+        #   <!-- Authored-By: 🤖 OpenCode ({model}#{thinking_level}) using
+        #                      edcopilot-system-content@{version}
+        prompted_pattern = r"^<!-- Prompted-By: .*$"
+        authored_pattern = (
+            rf"^<!-- Authored-By: 🤖 OpenCode \([^)]*#[^)]*\) "
+            rf"using edcopilot-system-content@{re.escape(VERSION)}$"
         )
-        provenance_matches = re.findall(provenance_pattern, content)
+        prompted_matches = re.findall(prompted_pattern, content, re.MULTILINE)
+        authored_matches = re.findall(authored_pattern, content, re.MULTILINE)
 
-        # Should have at least 2 provenance comments (original + new)
-        assert len(provenance_matches) >= 2
+        # One pair per tag block in the sample (the generated family file
+        # starts empty: there is no legacy marker to carry).
+        tag_count = sum(
+            1 for line in SAMPLE_CONTENT_BLOCK.splitlines() if line.strip().startswith("@")
+        )
+        assert len(prompted_matches) == tag_count
+        assert len(authored_matches) == tag_count
 
-        # The last one should be for our new content
-        last_provenance = provenance_matches[-1]
-        assert "edcopilot_customization_generator" in last_provenance
-        assert f"version={VERSION}" in last_provenance  # the packaged generator's version
+        # The last pair is for our new content and names the release version.
+        assert f"edcopilot-system-content@{VERSION}" in authored_matches[-1]
+        assert "system=" not in content
 
     def test_write_content_uses_crlf_line_endings(self, mock_config):
         """Test that write_content uses CRLF line endings."""
@@ -220,7 +306,7 @@ class TestWriteContentTool:
             content_block=SAMPLE_CONTENT_BLOCK,
         )
 
-        custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
+        custom_file = system_colonization_path(mock_config.content)
         raw_bytes = custom_file.read_bytes()
 
         # Should use CRLF line endings
@@ -240,7 +326,7 @@ class TestWriteContentTool:
         write_content(system_name="Test System", content_block=crlf_block)
 
         raw_bytes = (
-            mock_config_no_git / "EDCoPilot.SpeechExtensions.Custom.txt"
+            system_colonization_path(mock_config_no_git.content)
         ).read_bytes()
         assert b"\r\n" in raw_bytes
         assert b"\r\r\n" not in raw_bytes
@@ -260,7 +346,7 @@ class TestWriteContentTool:
 
         assert code == 0
         raw_bytes = (
-            mock_config_no_git / "EDCoPilot.SpeechExtensions.Custom.txt"
+            system_colonization_path(mock_config_no_git.content)
         ).read_bytes()
         assert b"\r\n" in raw_bytes
         assert b"\r\r\n" not in raw_bytes
@@ -280,7 +366,7 @@ class TestWriteContentTool:
         # Check commit message format
         log = subprocess.run(
             ["git", "log", "-1", "--format=%s"],
-            cwd=mock_config,
+            cwd=mock_config.content,
             capture_output=True,
             encoding="utf-8",
             check=True,
@@ -291,12 +377,12 @@ class TestWriteContentTool:
 
     def test_write_content_commits_staged_edits_with_empty_block(self, mock_config):
         """An empty block is the rewrite-only path: commit what is staged."""
-        custom_file = (
-            mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
-        )
+        custom_file = system_colonization_path(mock_config.content)
+        # Seed the generated family file with content that carries one provenance
+        # marker, then stage an edit on top of it.
+        custom_file.parent.mkdir(parents=True, exist_ok=True)
         custom_file.write_text(
-            custom_file.read_text(encoding="utf-8")
-            + "\n[<Voice>] A staged line.\n",
+            EXISTING_CUSTOM_CONTENT + "\n[<Voice>] A staged line.\n",
             encoding="utf-8",
             newline="\r\n",
         )
@@ -313,7 +399,7 @@ class TestWriteContentTool:
         assert staged.count("<!-- provenance:") == 1
         subject = subprocess.run(
             ["git", "log", "-1", "--format=%s"],
-            cwd=mock_config,
+            cwd=mock_config.content,
             capture_output=True,
             encoding="utf-8",
             check=True,
@@ -321,18 +407,18 @@ class TestWriteContentTool:
         assert subject == "edcg: content Existing System"
         changed = subprocess.run(
             ["git", "show", "--format=", "--name-only", "HEAD"],
-            cwd=mock_config,
+            cwd=mock_config.content,
             capture_output=True,
             encoding="utf-8",
             check=True,
         ).stdout
-        assert "EDCoPilot.SpeechExtensions.Custom.txt" in changed
+        assert "generated/EdCoPilot.SpeechExtensions.Custom/System-Colonization.txt" in changed
         assert "A staged line." in custom_file.read_text(encoding="utf-8")
 
     def test_write_content_empty_block_with_no_changes_makes_no_commit(self, mock_config):
         before = subprocess.run(
             ["git", "rev-parse", "HEAD"],
-            cwd=mock_config,
+            cwd=mock_config.content,
             capture_output=True,
             encoding="utf-8",
             check=True,
@@ -346,7 +432,7 @@ class TestWriteContentTool:
         assert result.commit_hash is None
         after = subprocess.run(
             ["git", "rev-parse", "HEAD"],
-            cwd=mock_config,
+            cwd=mock_config.content,
             capture_output=True,
             encoding="utf-8",
             check=True,
@@ -355,11 +441,10 @@ class TestWriteContentTool:
 
     def test_write_content_treats_none_block_as_empty(self, mock_config):
         """A null content_block from a client means 'commit staged edits'."""
-        custom_file = (
-            mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
-        )
+        custom_file = system_colonization_path(mock_config.content)
+        custom_file.parent.mkdir(parents=True, exist_ok=True)
         custom_file.write_text(
-            custom_file.read_text(encoding="utf-8") + "\n[<Voice>] A staged line.\n",
+            EXISTING_CUSTOM_CONTENT + "\n[<Voice>] A staged line.\n",
             encoding="utf-8",
             newline="\r\n",
         )
@@ -386,7 +471,7 @@ class TestWriteContentTool:
 
         log = subprocess.run(
             ["git", "log", "-1", "--format=%B"],
-            cwd=mock_config,
+            cwd=mock_config.content,
             capture_output=True,
             encoding="utf-8",
             check=True,
@@ -404,7 +489,7 @@ class TestWriteContentTool:
         assert result.commit_hash is None
 
         # But file should still be written
-        custom_file = mock_config_no_git / "EDCoPilot.SpeechExtensions.Custom.txt"
+        custom_file = system_colonization_path(mock_config_no_git.content)
         content = custom_file.read_text(encoding="utf-8")
         assert "@SystemGreeting<~>Test System" in content
 
@@ -418,7 +503,7 @@ class TestWriteContentTool:
 
         log = subprocess.run(
             ["git", "log", "-1", "--format=%s"],
-            cwd=mock_config,
+            cwd=mock_config.content,
             capture_output=True,
             encoding="utf-8",
             check=True,
@@ -434,15 +519,17 @@ class TestWriteContentTool:
             content_block=SAMPLE_CONTENT_BLOCK,
         )
 
-        assert result.file_path == mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
+        assert result.file_path == system_colonization_path(mock_config.content)
 
     def test_write_content_handles_empty_file(self, mock_config):
         """Test write_content works when the target file is empty."""
         # Clear the file
-        custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
+        custom_file = system_colonization_path(mock_config.content)
+        custom_file.parent.mkdir(parents=True, exist_ok=True)
         custom_file.write_text("", encoding="utf-8", newline="\r\n")
-        subprocess.run(["git", "add", "EDCoPilot.SpeechExtensions.Custom.txt"], cwd=mock_config, check=True, capture_output=True)
-        subprocess.run(["git", "commit", "-m", "Clear file"], cwd=mock_config, check=True, capture_output=True)
+        generated_rel = "generated/EdCoPilot.SpeechExtensions.Custom/System-Colonization.txt"
+        subprocess.run(["git", "add", generated_rel], cwd=mock_config.content, check=True, capture_output=True)
+        subprocess.run(["git", "commit", "-m", "Clear file"], cwd=mock_config.content, check=True, capture_output=True)
 
         result = write_content(
             system_name="Test System",
@@ -452,8 +539,9 @@ class TestWriteContentTool:
         assert result.commit_hash is not None
         content = custom_file.read_text(encoding="utf-8")
         assert "@SystemGreeting<~>Test System" in content
-        # Should have provenance comment
-        assert "provenance:" in content
+        # Should have the two-line attribution pair
+        assert "<!-- Prompted-By:" in content
+        assert "<!-- Authored-By:" in content
 
     def test_write_content_does_not_overwrite(self, mock_config):
         """Test that write_content appends, not overwrites."""
@@ -468,7 +556,7 @@ class TestWriteContentTool:
             content_block="@SystemGreeting<~>System B\n[<Voice>] Hello B.\n",
         )
 
-        custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
+        custom_file = system_colonization_path(mock_config.content)
         content = custom_file.read_text(encoding="utf-8")
 
         # Both should be present
@@ -477,96 +565,88 @@ class TestWriteContentTool:
         assert "@SystemGreeting<~>System A" in content
         assert "@SystemGreeting<~>System B" in content
 
-    def test_write_content_provenance_includes_timestamp(self, mock_config):
-        """Test that provenance comment includes ISO timestamp."""
-        result = write_content(
+    def test_write_content_marker_drops_the_legacy_structured_fields(
+        self, mock_config
+    ):
+        """The two-line pair renders no generator/version/system/timestamp fields."""
+        write_content(
             system_name="Test System",
             content_block=SAMPLE_CONTENT_BLOCK,
         )
 
-        custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
+        custom_file = system_colonization_path(mock_config.content)
         content = custom_file.read_text(encoding="utf-8")
 
-        # Find the last provenance comment
-        import re
-        provenance_matches = re.findall(r"<!--\s*provenance:([^>]+)-->", content)
-        assert len(provenance_matches) >= 2
-        last_provenance = provenance_matches[-1].strip()
-
-        # Should have timestamp in ISO format (YYYY-MM-DDTHH:MM:SS)
-        import re
-        timestamp_match = re.search(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}", last_provenance)
-        assert timestamp_match is not None, f"No ISO timestamp found in: {last_provenance}"
+        assert "generator=" not in content
+        assert "timestamp=" not in content
+        assert "system=" not in content
+        assert "prompted-by=" not in content
 
     def test_write_content_provenance_includes_model(self, mock_config):
-        """Test that provenance comment includes model name."""
-        result = write_content(
+        """The Authored-By line carries the model and thinking level."""
+        write_content(
             system_name="Test System",
             content_block=SAMPLE_CONTENT_BLOCK,
-            model="TestModel-1.0",  # Pass model parameter
+            model="TestModel-1.0",
+            thinking_level="medium",
         )
 
-        custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
+        custom_file = system_colonization_path(mock_config.content)
         content = custom_file.read_text(encoding="utf-8")
+        _prompted, authored = _last_marker_pair(content)
 
-        import re
-        provenance_matches = re.findall(r"<!--\s*provenance:([^>]+)-->", content)
-        last_provenance = provenance_matches[-1].strip()
-
-        # Should include the model name
-        assert "TestModel-1.0" in last_provenance
+        assert "TestModel-1.0" in authored
+        assert "#medium" in authored
 
     def test_provenance_marker_names_the_authors(self, mock_config, monkeypatch):
-        """The marker names who prompted and who authored, in the pinned shape."""
+        """The two-line pair names who prompted and who authored, in the pinned shape."""
         _set_commander_name(monkeypatch, "CMDR Skyrunner42")
 
         write_content(
             system_name="Test System",
             content_block=SAMPLE_CONTENT_BLOCK,
             model="test-model",
+            thinking_level="medium",
         )
 
-        custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
+        custom_file = system_colonization_path(mock_config.content)
         content = custom_file.read_text(encoding="utf-8")
-        marker = _last_provenance_line(content)
-        timestamp = re.search(r"timestamp=(\S+)", marker).group(1)
+        prompted_by, authored_by = _last_marker_pair(content)
 
-        assert marker == (
-            "<!-- provenance: generator=edcopilot_customization_generator, "
-            f"version={VERSION}, prompted-by=CMDR Skyrunner42, "
-            f"authored-by=🤖 test-model using edcopilot-system-content@{VERSION}, "
-            f"timestamp={timestamp} -->"
+        assert prompted_by == "<!-- Prompted-By: CMDR Skyrunner42"
+        assert authored_by == (
+            f"<!-- Authored-By: 🤖 OpenCode (test-model#medium) "
+            f"using edcopilot-system-content@{VERSION}"
         )
 
     def test_provenance_marker_reads_unknown_without_model_or_commander(
         self, mock_config
     ):
-        """Absent commander and model are reported honestly, not invented."""
+        """Absent commander, model and thinking level report honestly, not invented."""
         write_content(
             system_name="Test System",
             content_block=SAMPLE_CONTENT_BLOCK,
         )
 
-        custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
+        custom_file = system_colonization_path(mock_config.content)
         content = custom_file.read_text(encoding="utf-8")
-        marker = _last_provenance_line(content)
-        timestamp = re.search(r"timestamp=(\S+)", marker).group(1)
+        prompted_by, authored_by = _last_marker_pair(content)
 
-        assert marker == (
-            "<!-- provenance: generator=edcopilot_customization_generator, "
-            f"version={VERSION}, prompted-by=unknown, "
-            f"authored-by=🤖 unknown using edcopilot-system-content@{VERSION}, "
-            f"timestamp={timestamp} -->"
+        assert prompted_by == "<!-- Prompted-By: unknown"
+        assert authored_by == (
+            f"<!-- Authored-By: 🤖 OpenCode (unknown#unknown) "
+            f"using edcopilot-system-content@{VERSION}"
         )
 
-    def test_provenance_marker_sanitises_commas_and_newlines(
+    def test_provenance_marker_preserves_commas_and_flattens_newlines(
         self, mock_config, monkeypatch
     ):
-        """A comma or newline in either field cannot break the marker.
+        """A newline in either field is flattened to a space; commas are kept.
 
-        parse_kv's value class is ``[^,]+`` and the marker's invariant is one
-        line, so ``\\r``, ``\\n`` and ``,`` are stripped from both fields, and a
-        whitespace-only commander name reads as ``unknown``.
+        The two-line unclosed pair is not a kv body, so commas are safe even
+        though the marker is still one line: each CR and LF becomes a single
+        space, mirroring the edcph convention, and a whitespace-only value
+        reads as ``unknown``.
         """
         _set_commander_name(monkeypatch, "CMDR\r\n, Smith")
 
@@ -576,16 +656,14 @@ class TestWriteContentTool:
             model="model,\r\nname",
         )
 
-        custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
+        custom_file = system_colonization_path(mock_config.content)
         content = custom_file.read_text(encoding="utf-8")
-        marker = _last_provenance_line(content)
-        timestamp = re.search(r"timestamp=(\S+)", marker).group(1)
+        prompted_by, authored_by = _last_marker_pair(content)
 
-        assert marker == (
-            "<!-- provenance: generator=edcopilot_customization_generator, "
-            f"version={VERSION}, prompted-by=CMDR Smith, "
-            f"authored-by=🤖 modelname using edcopilot-system-content@{VERSION}, "
-            f"timestamp={timestamp} -->"
+        assert prompted_by == "<!-- Prompted-By: CMDR  , Smith"
+        assert authored_by == (
+            f"<!-- Authored-By: 🤖 OpenCode (model,  name#unknown) "
+            f"using edcopilot-system-content@{VERSION}"
         )
 
     def test_provenance_marker_reads_whitespace_only_commander_as_unknown(
@@ -599,21 +677,19 @@ class TestWriteContentTool:
             content_block=SAMPLE_CONTENT_BLOCK,
         )
 
-        custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
+        custom_file = system_colonization_path(mock_config.content)
         content = custom_file.read_text(encoding="utf-8")
-        marker = _last_provenance_line(content)
-        timestamp = re.search(r"timestamp=(\S+)", marker).group(1)
+        prompted_by, authored_by = _last_marker_pair(content)
 
-        assert marker == (
-            "<!-- provenance: generator=edcopilot_customization_generator, "
-            f"version={VERSION}, prompted-by=unknown, "
-            f"authored-by=🤖 unknown using edcopilot-system-content@{VERSION}, "
-            f"timestamp={timestamp} -->"
+        assert prompted_by == "<!-- Prompted-By: unknown"
+        assert authored_by == (
+            f"<!-- Authored-By: 🤖 OpenCode (unknown#unknown) "
+            f"using edcopilot-system-content@{VERSION}"
         )
 
     def test_commit_stages_only_the_custom_file(self, mock_config):
-        """An unrelated untracked file in the runtime repo is never swept in."""
-        unrelated = mock_config / "unrelated.txt"
+        """An unrelated untracked file in the content repo is never swept in."""
+        unrelated = mock_config.content / "unrelated.txt"
         unrelated.write_text("keep me\n", encoding="utf-8")
 
         result = write_content(
@@ -624,15 +700,17 @@ class TestWriteContentTool:
         assert result.commit_hash is not None
         committed = subprocess.run(
             ["git", "show", "--name-only", "--format=", "HEAD"],
-            cwd=mock_config,
+            cwd=mock_config.content,
             capture_output=True,
             encoding="utf-8",
             check=True,
         ).stdout.split()
-        assert committed == ["EDCoPilot.SpeechExtensions.Custom.txt"]
+        assert committed == [
+            "generated/EdCoPilot.SpeechExtensions.Custom/System-Colonization.txt"
+        ]
         status = subprocess.run(
             ["git", "status", "--porcelain"],
-            cwd=mock_config,
+            cwd=mock_config.content,
             capture_output=True,
             encoding="utf-8",
             check=True,
@@ -641,8 +719,8 @@ class TestWriteContentTool:
 
     def test_a_legacy_provenance_block_still_parses(self, mock_config, monkeypatch):
         """A 0.1.0 marker predates the alignment; the reader matches format."""
-        monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(mock_config))
-        custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
+        custom_file = system_colonization_path(mock_config.content)
+        custom_file.parent.mkdir(parents=True, exist_ok=True)
         custom_file.write_text(
             "# EDCoPilot Speech Extensions\n\n"
             f"{LEGACY_PROVENANCE}\n\n"
@@ -659,12 +737,39 @@ class TestWriteContentTool:
         ]
         assert content["tags"][0]["lines"] == ["[<Voice>] Legacy line."]
 
+    def test_old_provenance_marker_still_parses(self, mock_config):
+        """A v1 marker (no system= field) in a generated family file parses."""
+        from edcg.rules.validation import (
+            RULE_DATA_DIR,
+            load_base_config,
+            load_kinds,
+            parse_content,
+        )
+        from edcg.common.layout import PROVENANCE_RE
+
+        custom_file = system_colonization_path(mock_config.content)
+        custom_file.parent.mkdir(parents=True, exist_ok=True)
+        custom_file.write_text(
+            f"{LEGACY_PROVENANCE}\n"
+            "@SystemGreeting<~>Existing System\n"
+            "[<Voice>] Legacy line.\n",
+            encoding="utf-8",
+            newline="\r\n",
+        )
+
+        base = load_base_config(RULE_DATA_DIR)
+        parsed = parse_content(custom_file, PROVENANCE_RE, load_kinds(base))
+
+        authored = parsed.authored_tags()
+        assert len(authored) == 1
+        assert authored[0].system == "Existing System"
+
     def test_a_legacy_block_rewrites_and_the_new_marker_is_the_release_version(
         self, mock_config, monkeypatch
     ):
         """The mixed file every upgraded repository starts with."""
-        monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(mock_config))
-        custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
+        custom_file = system_colonization_path(mock_config.content)
+        custom_file.parent.mkdir(parents=True, exist_ok=True)
         custom_file.write_text(
             "# EDCoPilot Speech Extensions\n\n"
             f"{LEGACY_PROVENANCE}\n\n"
@@ -673,8 +778,8 @@ class TestWriteContentTool:
             encoding="utf-8",
             newline="\r\n",
         )
-        run_git(mock_config, "add", "-A")
-        run_git(mock_config, "commit", "-m", "legacy content")
+        run_git(mock_config.content, "add", "-A")
+        run_git(mock_config.content, "commit", "-m", "legacy content")
 
         rewritten = rewrite_tag(
             system_name="Test System",
@@ -690,6 +795,11 @@ class TestWriteContentTool:
         content = custom_file.read_text(encoding="utf-8")
         assert "[<Voice>] Hi there." in content
         markers = re.findall(r"<!-- provenance:[^>]*-->", content)
-        assert len(markers) == 2
-        assert "0.1.0" in markers[0]  # the legacy marker is carried forward
-        assert VERSION in markers[-1]  # the appended block carries the release
+        # The legacy marker is carried forward; the appended block uses the pair.
+        assert len(markers) == 1
+        assert "0.1.0" in markers[0]
+        prompted_by, authored_by = _last_marker_pair(content)
+        assert prompted_by == "<!-- Prompted-By: unknown"
+        assert authored_by.endswith(
+            f") using edcopilot-system-content@{VERSION}"
+        )

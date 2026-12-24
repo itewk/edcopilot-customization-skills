@@ -38,19 +38,27 @@ Greeting three.
 
 @pytest.fixture
 def workspace(tmp_path: Path, monkeypatch, git_repo):
-    content_root = tmp_path / "content"
-    (content_root / "systems").mkdir(parents=True)
+    content_root = git_repo(name="content", files={"README.md": "x"})
+    (content_root / "context" / "systems").mkdir(parents=True)
     runtime = git_repo(
         name="EDCoPilot/User custom files", files={"README.md": "x"}
     )
 
-    custom = runtime / "EDCoPilot.SpeechExtensions.Custom.txt"
+    # v2: the authored source of truth is the generated family file inside the
+    # content repo; the live custom file is deployment state (push's business).
+    custom = (
+        content_root
+        / "generated"
+        / "EdCoPilot.SpeechExtensions.Custom"
+        / "System-Colonization.txt"
+    )
+    custom.parent.mkdir(parents=True)
     custom.write_text(CONTENT, encoding="utf-8", newline="\r\n")
 
     monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(content_root))
     monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime.parent))
     monkeypatch.setenv("EDCG_AUTO_COMMIT", "true")
-    return {"runtime": runtime, "custom": custom}
+    return {"runtime": runtime, "custom": custom, "content": content_root}
 
 
 def test_get_system_content_reports_lines_and_bounds(workspace):
@@ -86,7 +94,7 @@ def test_get_system_content_counts_fact_paragraphs_not_the_title(workspace):
 
 
 def test_rewrite_removes_lines_and_stages_without_commit(workspace):
-    """The rewrite writes the file but leaves the commit to write_content."""
+    """The rewrite writes the generated file but leaves the commit to write_content."""
     before = _git(workspace["runtime"], "rev-parse", "HEAD")
 
     result = rewrite_tag(
@@ -98,8 +106,10 @@ def test_rewrite_removes_lines_and_stages_without_commit(workspace):
     assert _git(workspace["runtime"], "rev-parse", "HEAD") == before
     text = workspace["custom"].read_text(encoding="utf-8")
     assert "(allbusiness)Old line two." not in text
-    assert "EDCoPilot.SpeechExtensions.Custom.txt" in _git(
-        workspace["runtime"], "status", "--porcelain"
+    # v2: the rewrite edits the generated family file in the content repo; the
+    # runtime repository is deployment state and gains nothing here.
+    assert "generated/EdCoPilot.SpeechExtensions.Custom/System-Colonization.txt" in (
+        _git(workspace["content"], "status", "--porcelain", "-uall")
     )
 
 
@@ -127,6 +137,69 @@ def test_rewrite_refuses_a_bad_validating_edit(workspace):
         )
 
     assert workspace["custom"].read_text(encoding="utf-8") == before
+
+
+def test_rewrite_validates_a_pair_shaped_multi_block_file(workspace):
+    """Pin (c): collapse keeps only the first pair so rewrite validation sees every block.
+
+    Without pair-aware collapsing, ``validate_content`` would start at the last
+    Authored-By line (the second block's pair) and miss an error introduced in
+    the first block.
+    """
+    from edcg.content.custom_file import _collapse_provenance
+
+    pair = (
+        "<!-- Prompted-By: CMDR Test\n"
+        "<!-- Authored-By: 🤖 OpenCode (test-model#medium) "
+        "using edcopilot-system-content@2.0.0\n"
+    )
+    text = (
+        f"{pair}{TAG}\n"
+        "UPDATEDB\n"
+        "(allbusiness)Old line one.\n"
+        "(allbusiness)Old line two.\n"
+        "(allbusiness)Old line three.\n"
+        "(allbusiness)Old line four.\n"
+        "(allbusiness)Old line five.\n"
+        "(allbusiness)Old line six.\n"
+        "Unfiltered line seven.\n"
+        "\n"
+        f"{pair}@SystemGreeting<~>{SYSTEM}\n"
+        "UPDATEDB\n"
+        "(allbusiness)Greeting one.\n"
+        "Greeting two.\n"
+        "Greeting three.\n"
+    )
+    collapsed = _collapse_provenance(text)
+    assert collapsed.count("<!-- Prompted-By:") == 1
+    assert collapsed.count("<!-- Authored-By:") == 1
+    assert tail_marker_removed(collapsed)
+
+    workspace["custom"].write_text(text, encoding="utf-8", newline="\r\n")
+
+    # Dropping below the minimum in the FIRST block must be refused: validation
+    # covers the whole collapsed file, not just the last block.
+    with pytest.raises(ValueError, match="failed validation"):
+        rewrite_tag(
+            SYSTEM,
+            TAG,
+            remove=[
+                "(allbusiness)Old line one.",
+                "(allbusiness)Old line two.",
+                "(allbusiness)Old line three.",
+            ],
+        )
+    assert workspace["custom"].read_text(encoding="utf-8") == text
+
+
+def tail_marker_removed(collapsed: str) -> bool:
+    """The second pair is gone (only the first Prompted-By/Authored-By remain)."""
+    lines = collapsed.splitlines()
+    prompt_indices = [
+        index for index, line in enumerate(lines)
+        if line.startswith("<!-- Prompted-By:")
+    ]
+    return prompt_indices == [0]
 
 
 def test_rewrite_adds_within_bounds(workspace):
@@ -199,15 +272,13 @@ def test_get_system_content_without_a_root_returns_an_empty_payload(
 def test_rewrite_tag_without_a_root_raises_the_resolver_error(
     tmp_path, monkeypatch
 ):
-    """A rewrite needs the file, so an unresolvable root is a hard error."""
+    """A rewrite needs the generated family file; without it the error is hard."""
     content_root = tmp_path / "content"
-    (content_root / "systems").mkdir(parents=True)
+    (content_root / "context" / "systems").mkdir(parents=True)
     monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(content_root))
     monkeypatch.delenv("EDCG_EDCOPILOT_ROOT", raising=False)
 
-    with pytest.raises(
-        FileNotFoundError, match="Could not resolve EDCoPilot's root"
-    ):
+    with pytest.raises(FileNotFoundError, match="content file not found"):
         rewrite_tag(SYSTEM, TAG, remove=["(allbusiness)Old line one."])
 
 

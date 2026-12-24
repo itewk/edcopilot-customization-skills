@@ -134,8 +134,8 @@ def test_write_content_content_block_may_be_absent(
     monkeypatch.setenv("EDCG_AUTO_COMMIT", "false")
     # The definition gate is satisfied, so this test keeps judging the payload
     # rule it was written for rather than the prerequisite.
-    systems = tmp_path / "systems"
-    systems.mkdir()
+    systems = tmp_path / "context" / "systems"
+    systems.mkdir(parents=True)
     (systems / "s.md").write_text("# S\n", encoding="utf-8")
     (systems / "s.rules.toml").write_text(
         '[system]\nnames = ["S"]\ndossier = "s.md"\n', encoding="utf-8"

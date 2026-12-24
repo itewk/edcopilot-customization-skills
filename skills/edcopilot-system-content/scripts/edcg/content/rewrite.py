@@ -9,8 +9,8 @@ committed: the next ``write_content`` owns the content commit.
 import tomllib
 from typing import Any, Dict, List, Optional
 
-from edcg.common.config import Config
-from edcg.common.layout import PROVENANCE_RE, resolve_custom_file, rules_path
+from edcg.common.config import Config, get_config
+from edcg.common.layout import PROVENANCE_RE, rules_path, system_colonization_path
 from edcg.content.custom_file import _collapse_provenance
 from edcg.rules.validation import (
     RULE_DATA_DIR,
@@ -60,11 +60,12 @@ def rewrite_tag(
         the next write_content commits the staged edit) and file_path.
 
     Raises:
-        FileNotFoundError: When EDCoPilot's root or the content file is missing.
+        FileNotFoundError: When the generated family file is missing.
         ValueError: When the tag or a named line is not there, when there is
             nothing to change, or when the edit introduces a validation error.
     """
-    custom_file, config = resolve_custom_file()
+    config = get_config()
+    custom_file = system_colonization_path(config)
     if not custom_file.is_file():
         raise FileNotFoundError(f"content file not found: {custom_file}")
 
@@ -130,12 +131,11 @@ def get_system_content(
         than one block), count, min and max. For a StationFact, count is the
         number of paragraphs after the title; the title is not counted.
     """
-    try:
-        custom_file, config = resolve_custom_file()
-    except FileNotFoundError:
-        # No EDCoPilot root means no content: this read-only command returns an
-        # empty tag list rather than an error, and resolution stays in one place.
-        return {"system_name": system_name, "tags": []}
+    # The authored source of truth is the generated family file inside the
+    # content repo; EDCoPilot's live file is deployment state and is not read
+    # here (that is the push command's and the marker commands' business).
+    config = get_config()
+    custom_file = system_colonization_path(config)
 
     base = load_base_config(RULE_DATA_DIR)
     kinds, stations = _system_bounds(system_name, config, base)

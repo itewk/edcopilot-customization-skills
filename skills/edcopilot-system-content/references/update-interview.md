@@ -130,8 +130,8 @@ the Player, Conversation Families.
 
 ## PHASE 5: PRODUCE UPDATED ARTIFACTS
 
-Begin by opening the existing `systems/<slug>.md` and
-`systems/<slug>.rules.toml`; their paths are `dossier_path` and `rules_path` in
+Begin by opening the existing `context/systems/<slug>.md` and
+`context/systems/<slug>.rules.toml`; their paths are `dossier_path` and `rules_path` in
 the `writing-brief-data` output. Read both before editing. Update those files
 **in place** rather than regenerating them, so the corrections log and the git
 history survive. Then produce the TWO UPDATED artifacts from Phases 1-4. Read
@@ -153,12 +153,13 @@ families); §9 Open Threads.
 ```toml
 [system]
 names = ["Exact System Name", "Alternative Name"]
-dossier = "systems/<slug>.md"
+dossier = "context/systems/<slug>.md"
 voices = ["Voice1", "Voice2", "Voice3"]  # MUST match dossier §8 exactly
 ```
 
 `names` must include the exact in-game name and the dossier path is relative to
-the content root; update the revision reference in §1 and §6.
+the content root (the canonical form spells it `context/systems/<slug>.md`);
+update the revision reference in §1 and §6.
 
 **Output for this phase:** UPDATED dossier markdown and UPDATED rules TOML,
 ready for validation.
@@ -221,7 +222,7 @@ Run `edcg.py writing-brief-data --system <name>`. Its tag list is the whole syst
 Leave every unchanged tag alone. Write, validate and `edcg.py write-content`
 only that selection, then run
 `edcg.py markdb add --tag <tag> --tag <tag>` (or send a JSON payload with
-`tags`) for that selection only. Confirm that every old tag still occurs exactly once, every new tag occurs once, and the latest provenance block holds only the
+`tags`) for that selection only. Confirm that every old tag still occurs exactly once, every new tag occurs once, and the block below the latest attribution pair holds only the
 new or changed tags. If the diff is ambiguous, ask rather than guess.
 
 ## Batch update

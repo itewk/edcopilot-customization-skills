@@ -3,9 +3,9 @@
 Every environment case goes through monkeypatch: the ``clean_env`` fixture
 clears this skill's EDCPH_* overrides, and each test pins
 ``EDCPH_CONTENT_ROOT`` to a tmp directory, so the rules file (which lives in
-``<content_root>/phrases/``) never lands in a real EDCoPilot folder or the
-developer's working directory. The schema pinned here is exactly the eight
-keys of ``assets/rules-example.json``:
+``<content_root>/context/npc-phrases/``) never lands in a real EDCoPilot
+folder or the developer's working directory. The schema pinned here is
+exactly the eight keys of ``assets/rules-example.json``:
 
     target_total, target_overrides, include_original, themes, references,
     lore, filters, content_limits
@@ -48,15 +48,15 @@ RULES_FILE_NAME = "edcopilot-canned-phrases.rules.json"
 def pinned_state(clean_env, monkeypatch):
     """Point EDCPH_CONTENT_ROOT at a tmp dir; return its rules-file path.
 
-    The rules file lives in ``<content_root>/phrases/``, so pinning the
-    content root keeps every test off the developer's real folders. The
-    ``phrases/`` directory is created here so tests that write the rules
+    The rules file lives in ``<content_root>/context/npc-phrases/``, so
+    pinning the content root keeps every test off the developer's real
+    folders. The directory is created here so tests that write the rules
     file directly (rather than through the CLI) have a home for it.
     """
     content = clean_env / "content"
-    (content / "phrases").mkdir(parents=True)
+    (content / "context" / "npc-phrases").mkdir(parents=True)
     monkeypatch.setenv("EDCPH_CONTENT_ROOT", str(content))
-    return content / "phrases" / RULES_FILE_NAME
+    return content / "context" / "npc-phrases" / RULES_FILE_NAME
 
 
 # ---------------------------------------------------------------------------
@@ -452,18 +452,18 @@ def test_set_target_total_parses_int(clean_env, monkeypatch, capsys):
 
 
 def test_rules_cli_creates_missing_phrases_dir(clean_env, monkeypatch):
-    """The writer creates the ``phrases/`` directory on first save.
+    """The writer creates the ``context/npc-phrases/`` directory on first save.
 
-    A content root with no ``phrases/`` yet is the normal first-run state;
+    A content root with no rules directory yet is the normal first-run state;
     the atomic write mkdirs its parents, exactly as it once did for the
     state directory.
     """
     content = clean_env / "content"
     monkeypatch.setenv("EDCPH_CONTENT_ROOT", str(content))
-    assert not (content / "phrases").exists()
+    assert not (content / "context" / "npc-phrases").exists()
 
     assert cli.main(["rules", "set", "target_total", "3"]) == 0
-    path = content / "phrases" / RULES_FILE_NAME
+    path = content / "context" / "npc-phrases" / RULES_FILE_NAME
     assert path.is_file()
     assert load_rules(path).target_total == 3
 

@@ -11,7 +11,7 @@ import pytest
 
 from edcg import cli
 from edcg.common.config import CONFIG_FILENAME
-from edcg.common.layout import CUSTOM_FILE_NAME
+from edcg.common.layout import CUSTOM_FILE_NAME, system_colonization_path
 from edcg.repo.status import HEADING
 from support import commit_all, seed_repo
 
@@ -19,7 +19,7 @@ NAME = "Test System"
 
 RULES = """[system]
 names = ["Test System"]
-dossier = "systems/test-system.md"
+dossier = "test-system.md"
 voices = ["PortAuthority"]
 """
 
@@ -33,7 +33,7 @@ def _isolated(clean_env):
 
 
 def _write_definition(root):
-    systems = root / "systems"
+    systems = root / "context" / "systems"
     systems.mkdir(exist_ok=True)
     (systems / "test-system.md").write_text(DOSSIER, encoding="utf-8")
     (systems / "test-system.rules.toml").write_text(RULES, encoding="utf-8")
@@ -41,8 +41,8 @@ def _write_definition(root):
 
 def _house_rules(root):
     (root / CONFIG_FILENAME).write_text("[roots]\n", encoding="utf-8")
-    (root / "systems").mkdir()
-    (root / "systems" / "all.rules.toml").write_text("[rules]\n", encoding="utf-8")
+    (root / "context" / "systems").mkdir(parents=True)
+    (root / "context" / "systems" / "all.rules.toml").write_text("[rules]\n", encoding="utf-8")
 
 
 def _runtime(monkeypatch, root):
@@ -59,6 +59,14 @@ def _runtime_with(monkeypatch, root, text):
     return runtime
 
 
+def _write_generated(root, text):
+    """The authored source of truth: the generated family file in the root."""
+    path = system_colonization_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
 def _build_state(state, monkeypatch, tmp_path):
     """Set up one repository state and return a marker its report must carry."""
     if state == "blank":
@@ -66,7 +74,7 @@ def _build_state(state, monkeypatch, tmp_path):
 
     if state == "house-rules-only":
         _house_rules(tmp_path)
-        return f"[x] house rules: {tmp_path / 'systems' / 'all.rules.toml'}"
+        return f"[x] house rules: {tmp_path / 'context' / 'systems' / 'all.rules.toml'}"
 
     seed_repo(tmp_path)
     _house_rules(tmp_path)
@@ -78,8 +86,10 @@ def _build_state(state, monkeypatch, tmp_path):
         return f"  [x] {NAME} - definition committed, no content; next:"
 
     if state == "content-written":
-        _runtime_with(
-            monkeypatch, tmp_path, "@SystemGreeting<~>Test System\nHello.\n"
+        # v2: authored content lives in the generated family file; the live
+        # file stays deployment state (the marker line's business).
+        _write_generated(
+            tmp_path, "@SystemGreeting<~>Test System\nHello.\n"
         )
         return (
             f"  [x] {NAME} - definition committed, 1 authored tag, none marked; "
@@ -87,6 +97,9 @@ def _build_state(state, monkeypatch, tmp_path):
         )
 
     if state == "markers-set":
+        _write_generated(
+            tmp_path, "@SystemGreeting<~>Test System\nHello.\n"
+        )
         _runtime_with(
             monkeypatch,
             tmp_path,
@@ -126,6 +139,11 @@ def test_the_system_flag_prints_that_systems_full_checklist(
     _house_rules(tmp_path)
     _write_definition(tmp_path)
     commit_all(tmp_path, "edcg: scaffold Test System — system definition")
+    # v2: the content box counts the generated family file; the marker box
+    # counts the live file's UPDATEDB markers.
+    _write_generated(
+        tmp_path, "@SystemGreeting<~>Test System\nHello.\n"
+    )
     _runtime_with(
         monkeypatch,
         tmp_path,
@@ -135,14 +153,14 @@ def test_the_system_flag_prints_that_systems_full_checklist(
     assert cli.main(["status", "--system", NAME]) == 0
 
     lines = capsys.readouterr().out.splitlines()
-    assert lines[0] == f"edcg status for {NAME} (systems/test-system)"
+    assert lines[0] == f"edcg status for {NAME} (context/systems/test-system)"
     boxes = [line for line in lines if line.startswith("[")]
     assert len(boxes) == 6
     assert boxes == [
         f"[x] repository: {tmp_path}",
         f"[x] config: {CONFIG_FILENAME}",
-        f"[x] house rules: {tmp_path / 'systems' / 'all.rules.toml'}",
-        "[x] definition: systems/test-system.md and systems/test-system.rules.toml "
+        f"[x] house rules: {tmp_path / 'context' / 'systems' / 'all.rules.toml'}",
+        "[x] definition: context/systems/test-system.md and context/systems/test-system.rules.toml "
         "are committed",
         "[x] content: 1 authored tag for Test System - review with edcg.py "
         "get-content; edit in place with edcg.py rewrite-tag",
@@ -188,10 +206,12 @@ def test_a_non_utf8_custom_file_is_reported_and_still_exits_zero(
         "@SystemGreeting<~>Test System\nHello.\n".encode("utf-16")
     )
 
-    assert cli.main(["status"]) == 0
+    # v2: the live file is the marker reader's source, so the unreadable-file
+    # problem surfaces on the --system view's marker line.
+    assert cli.main(["status", "--system", NAME]) == 0
 
     captured = capsys.readouterr()
-    assert captured.out.startswith(HEADING)
+    assert captured.out.startswith(f"edcg status for {NAME}")
     assert "(not valid UTF-8)" in captured.out
     assert not captured.out.lstrip().startswith("{")
     assert captured.err == ""
@@ -224,8 +244,8 @@ def test_a_non_utf8_rules_file_is_reported_and_still_exits_zero(
     """The decode guard's exit-0 contract, pinned at the command surface."""
     seed_repo(tmp_path)
     _house_rules(tmp_path)
-    (tmp_path / "systems" / "odd.md").write_text(DOSSIER, encoding="utf-8")
-    (tmp_path / "systems" / "odd.rules.toml").write_bytes(
+    (tmp_path / "context" / "systems" / "odd.md").write_text(DOSSIER, encoding="utf-8")
+    (tmp_path / "context" / "systems" / "odd.rules.toml").write_bytes(
         RULES.encode("utf-16")
     )
     commit_all(tmp_path, "odd rules")

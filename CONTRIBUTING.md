@@ -64,6 +64,40 @@ To add a new skill to this repository:
 4. Run `skills-ref validate skills/<skill-name>` to ensure the new skill is valid
 5. The tool-wide rules in the skill's `scripts/edcg/rules/data/base.toml` define the rules for all systems
 
+### Generated-output rule (v2 layout)
+
+Every skill authors into the content repository it runs in, never directly into
+EDCoPilot's live file. The content root's layout is fixed:
+
+```
+<content root>/
+├── context/
+│   ├── systems/        edcg: dossiers, per-system rules, all.rules.toml
+│   └── npc-phrases/    edcph: edcopilot-canned-phrases.rules.json
+└── generated/
+    ├── README.md       skill-written: layout, family→destination map,
+    │                   manual-copy and push instructions
+    └── EdCoPilot.SpeechExtensions.Custom/
+        ├── NPC-Phrases.txt         edcph managed blocks
+        └── System-Colonization.txt edcg authored blocks
+```
+
+The rules a new skill must follow:
+
+- **New family = new file** under `generated/<destination>/`. The destination
+  folder's name *is* the live file's basename, so the family-to-destination
+  mapping stays structural. Never name a generated file
+  `EDCoPilot.SpeechExtensions.Custom.txt` (that is the live file's name, not a
+  family file's).
+- **New destination = new folder** under `generated/`, named after the live
+  file it deploys into.
+- The live custom file changes only via an explicit `push` (surgical merge,
+  backup first) or a documented manual copy. Authoring commands write the
+  generated family file, never the live file.
+- Ship the `generated/README.md` template in `assets/` so every skill writes a
+  byte-identical copy into the content root (the mapping stays the same whoever
+  wrote it last).
+
 ## Commit Conventions
 
 - Use conventional commit subjects (e.g., `feat: add new rule`, `docs: update README`)

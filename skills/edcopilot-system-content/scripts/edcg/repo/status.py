@@ -2,9 +2,13 @@
 
 State comes from the repository and files only (D4): the config file, the
 house-rules file, the system's dossier and rules pair, the commits that touched
-that pair, the authored content in EDCoPilot's custom file, and the ``UPDATEDB``
-markers under it. Nothing is stored, so a fresh session sees exactly the state a
-previous one left behind.
+that pair, the authored content in the generated family file, and the
+``UPDATEDB`` markers in EDCoPilot's live custom file. Nothing is stored, so a
+fresh session sees exactly the state a previous one left behind.
+
+The v2 split: the content line derives from the generated family file (the
+authored source of truth, inside the content repo) and the marker line from the
+live custom file (deployment state, inside EDCoPilot's folder).
 
 Two derivations are deliberately narrow:
 
@@ -13,8 +17,8 @@ Two derivations are deliberately narrow:
   also keeps tags that declare a station without their own system. That fallback
   is right when reading a running file and wrong for a checklist: an approximate
   "content exists" is the "checklist that lies" the spec rules out.
-* The marker line reads the same parsed tags (``Tag.marker_line``), the only
-  marker reader the package has, so a marker is reported only where one is.
+* The marker line reads the live file's parsed tags (``Tag.marker_line``), the
+  only marker reader the package has, so a marker is reported only where one is.
 
 Conversation-side steps cannot be seen here at all. The missing-definition line
 says so in words (the interview is conversation), so its absence is not mistaken
@@ -39,6 +43,7 @@ from edcg.common.layout import (
     has_definition,
     rules_path,
     slugify,
+    system_colonization_path,
     systems_dir,
 )
 from edcg.repo.gitrepo import GitRepo
@@ -76,6 +81,7 @@ class SystemState:
     content_tags: int
     marked_tags: int
     content_problem: str | None
+    marker_problem: str | None
 
     @property
     def definition_saved(self) -> bool:
@@ -97,7 +103,7 @@ def build_status(config: Config, system_name: str | None = None) -> str:
 
     Args:
         config: The content repository's configuration; its root supplies
-            ``systems/`` and the git history the report derives from.
+            ``context/systems/`` and the git history the report derives from.
         system_name: When given, the full checklist for that system. When None,
             the repository-wide lines plus one state line per system (D7).
 
@@ -108,10 +114,20 @@ def build_status(config: Config, system_name: str | None = None) -> str:
         ConfigError: When the configuration cannot be read. The CLI reports that
             as the repository's state rather than as a failed check (D9).
     """
-    tags_by_system, content_problem = _authored_tags(config)
+    tags_by_system, content_problem = _generated_authored_tags(config)
+    marker_tags_by_system, marker_problem = _live_marker_tags(config)
     if system_name is not None:
-        return _render_system(config, system_name, tags_by_system, content_problem)
-    return _render_repository(config, tags_by_system, content_problem)
+        return _render_system(
+            config,
+            system_name,
+            tags_by_system,
+            marker_tags_by_system,
+            content_problem,
+            marker_problem,
+        )
+    return _render_repository(
+        config, tags_by_system, marker_tags_by_system, content_problem, marker_problem
+    )
 
 
 def build_unreadable_status(reason: str) -> str:
@@ -133,13 +149,60 @@ def build_unreadable_status(reason: str) -> str:
     )
 
 
-def _authored_tags(config: Config) -> tuple[dict[str, list[Tag]], str | None]:
-    """Authored tags grouped by their strict system name, and why if unreadable.
+def _group_by_system(parsed) -> dict[str, list[Tag]]:
+    """Parsed authored tags grouped by their strict system name (D8)."""
+    by_system: dict[str, list[Tag]] = {}
+    for tag in parsed.authored_tags():
+        if tag.system:
+            by_system.setdefault(tag.system, []).append(tag)
+    return by_system
 
-    A custom file that does not exist yet is readable and empty: no content has
-    been written, which is a state, not a problem. An unresolved EDCoPilot root
-    is different - the probe could not run - and the caller says so instead of
-    reporting absence.
+
+def _read_tags_file(path: Path) -> tuple[dict[str, list[Tag]], str | None]:
+    """Parse one file's authored tags, or report why it could not be read.
+
+    A file that does not exist is readable and empty: no content has been
+    written, which is a state, not a problem. Encoding and IO faults are
+    reported by name so the checklist can say so instead of guessing.
+    """
+    if not path.is_file():
+        return {}, None
+
+    base = load_base_config(RULE_DATA_DIR)
+    try:
+        parsed = parse_content(path, PROVENANCE_RE, load_kinds(base))
+    except UnicodeDecodeError:
+        # A file in another encoding is not a readable file. Unicode errors are
+        # ValueErrors, not OSErrors, so they would otherwise reach main's
+        # ValueError handler and turn a report into exit 1.
+        return {}, f"the custom file cannot be read (not valid UTF-8)"
+    except OSError as exc:
+        # A locked or unreadable file is a probe that could not run, not an
+        # empty file (EDCoPilot itself may hold it open on Windows). Saying so
+        # keeps the report honest and keeps D9: no exit 1 from a report.
+        return {}, f"the custom file cannot be read ({exc.strerror or exc})"
+    return _group_by_system(parsed), None
+
+
+def _generated_authored_tags(
+    config: Config,
+) -> tuple[dict[str, list[Tag]], str | None]:
+    """Authored tags from the generated family file, grouped by strict system.
+
+    This is the authored source of truth: what ``write_content`` puts in the
+    content repo, not what EDCoPilot has deployed. A family file that does not
+    exist yet is readable and empty.
+    """
+    return _read_tags_file(system_colonization_path(config))
+
+
+def _live_marker_tags(config: Config) -> tuple[dict[str, list[Tag]], str | None]:
+    """Authored tags from EDCoPilot's live custom file, grouped by system.
+
+    Deployment state: the marker line derives its counts from this file's
+    parsed tags (``Tag.marker_line``), the only marker reader the package has.
+    An unconfigured or stale EDCoPilot root is a probe that could not run, and
+    the caller says so instead of reporting absence.
     """
     resolved = resolve_edcopilot_root(config.content_definitions_root, os.environ)
     if resolved.path is None:
@@ -150,28 +213,7 @@ def _authored_tags(config: Config) -> tuple[dict[str, list[Tag]], str | None]:
             )
         return {}, "EDCoPilot's root is not configured"
 
-    custom_file = resolved.path / CUSTOM_FILE_NAME
-    if not custom_file.is_file():
-        return {}, None
-
-    base = load_base_config(RULE_DATA_DIR)
-    try:
-        parsed = parse_content(custom_file, PROVENANCE_RE, load_kinds(base))
-    except UnicodeDecodeError:
-        # A file in another encoding is not a readable custom file. Unicode
-        # errors are ValueErrors, not OSErrors, so they would otherwise reach
-        # main's ValueError handler and turn a report into exit 1.
-        return {}, "the custom file cannot be read (not valid UTF-8)"
-    except OSError as exc:
-        # A locked or unreadable file is a probe that could not run, not an
-        # empty file (EDCoPilot itself may hold it open on Windows). Saying so
-        # keeps the report honest and keeps D9: no exit 1 from a report.
-        return {}, f"the custom file cannot be read ({exc.strerror or exc})"
-    by_system: dict[str, list[Tag]] = {}
-    for tag in parsed.authored_tags():
-        if tag.system:
-            by_system.setdefault(tag.system, []).append(tag)
-    return by_system, None
+    return _read_tags_file(resolved.path / CUSTOM_FILE_NAME)
 
 
 def _system_slugs(config: Config) -> list[str]:
@@ -206,6 +248,23 @@ def _declared_name(directory: Path, slug: str) -> str | None:
     return None
 
 
+def _definitions_rel(config: Config) -> str:
+    """The definitions directory as the repository-relative path git records.
+
+    Status names the definition files by the path they are committed under, so
+    the prefix is derived from the layout (``context/systems``) instead of a
+    literal that could drift away from where the files actually live.
+    """
+    root = Path(config.content_definitions_root)
+    directory = systems_dir(config)
+    try:
+        return directory.relative_to(root).as_posix()
+    except ValueError:
+        # Not reachable through the layout (the definitions directory is always
+        # a child of the root); an absolute path beats a raise in a report.
+        return directory.as_posix()
+
+
 def _definition_commits(config: Config, slug: str) -> int:
     """How many commits touched the system's dossier or rules file."""
     root = config.content_definitions_root
@@ -215,8 +274,11 @@ def _definition_commits(config: Config, slug: str) -> int:
         # GitRepo's non-repo methods warn, and a report must not write a
         # diagnostic it cannot act on.
         return 0
+    prefix = _definitions_rel(config)
     with GitRepo(root) as repo:
-        return len(repo.log_paths(f"systems/{slug}.md", f"systems/{slug}.rules.toml"))
+        return len(
+            repo.log_paths(f"{prefix}/{slug}.md", f"{prefix}/{slug}.rules.toml")
+        )
 
 
 def _observe(
@@ -226,10 +288,13 @@ def _observe(
     *,
     named: bool,
     tags_by_system: dict[str, list[Tag]],
+    marker_tags_by_system: dict[str, list[Tag]],
     content_problem: str | None,
+    marker_problem: str | None,
 ) -> SystemState:
     """Derive one system's state from its files, commits, content and markers."""
     tags = tags_by_system.get(name, []) if named else []
+    marker_tags = marker_tags_by_system.get(name, []) if named else []
     return SystemState(
         name=name,
         slug=slug,
@@ -241,15 +306,18 @@ def _observe(
         has_definition=has_definition(config, name),
         definition_commits=_definition_commits(config, slug),
         content_tags=len(tags),
-        marked_tags=sum(1 for tag in tags if tag.marker_line is not None),
+        marked_tags=sum(1 for tag in marker_tags if tag.marker_line is not None),
         content_problem=content_problem,
+        marker_problem=marker_problem,
     )
 
 
 def _listed_states(
     config: Config,
     tags_by_system: dict[str, list[Tag]],
+    marker_tags_by_system: dict[str, list[Tag]],
     content_problem: str | None,
+    marker_problem: str | None,
 ) -> list[SystemState]:
     """One state per system the repository shows, name-sorted."""
     directory = systems_dir(config)
@@ -265,7 +333,9 @@ def _listed_states(
                 slug,
                 named=declared is not None,
                 tags_by_system=tags_by_system,
+                marker_tags_by_system=marker_tags_by_system,
                 content_problem=content_problem,
+                marker_problem=marker_problem,
             )
         )
 
@@ -282,7 +352,9 @@ def _listed_states(
                 slug,
                 named=True,
                 tags_by_system=tags_by_system,
+                marker_tags_by_system=marker_tags_by_system,
                 content_problem=content_problem,
+                marker_problem=marker_problem,
             )
         )
 
@@ -324,7 +396,11 @@ def _repository_lines(config: Config) -> list[str]:
         lines.append(_box(True, f"house rules: {house_rules}"))
     else:
         lines.append(
-            _box(False, f"house rules: no systems/{ALL_RULES} - {HOUSE_RULES_STEP}")
+            _box(
+                False,
+                f"house rules: no {_definitions_rel(config)}/{ALL_RULES} - "
+                f"{HOUSE_RULES_STEP}",
+            )
         )
     return lines
 
@@ -332,14 +408,22 @@ def _repository_lines(config: Config) -> list[str]:
 def _render_repository(
     config: Config,
     tags_by_system: dict[str, list[Tag]],
+    marker_tags_by_system: dict[str, list[Tag]],
     content_problem: str | None,
+    marker_problem: str | None,
 ) -> str:
     lines = [HEADING, "", *_repository_lines(config)]
     lines.append("")
     lines.append(
         "systems (the box is the saved definition; each line names what runs next):"
     )
-    states = _listed_states(config, tags_by_system, content_problem)
+    states = _listed_states(
+        config,
+        tags_by_system,
+        marker_tags_by_system,
+        content_problem,
+        marker_problem,
+    )
     if not states:
         lines.append(
             "  (none yet - read references/new-system-interview.md and run the "
@@ -413,7 +497,9 @@ def _render_system(
     config: Config,
     system_name: str,
     tags_by_system: dict[str, list[Tag]],
+    marker_tags_by_system: dict[str, list[Tag]],
     content_problem: str | None,
+    marker_problem: str | None,
 ) -> str:
     state = _observe(
         config,
@@ -421,29 +507,31 @@ def _render_system(
         slugify(system_name),
         named=True,
         tags_by_system=tags_by_system,
+        marker_tags_by_system=marker_tags_by_system,
         content_problem=content_problem,
+        marker_problem=marker_problem,
     )
     lines = [
-        f"edcg status for {system_name} (systems/{state.slug})",
+        f"edcg status for {system_name} ({_definitions_rel(config)}/{state.slug})",
         "",
         *_repository_lines(config),
-        _definition_line(state),
+        _definition_line(state, _definitions_rel(config)),
         _content_line(state),
         _marker_line(state),
     ]
     return "\n".join(lines)
 
 
-def _definition_line(state: SystemState) -> str:
-    dossier = f"systems/{state.slug}.md"
-    rules = f"systems/{state.slug}.rules.toml"
+def _definition_line(state: SystemState, rel: str) -> str:
+    dossier = f"{rel}/{state.slug}.md"
+    rules = f"{rel}/{state.slug}.rules.toml"
     if state.definition_saved:
         return _box(True, f"definition: {dossier} and {rules} are committed")
     if state.has_definition:
         return _box(
             False,
             f"definition: files exist at {dossier} and {rules} but no commit "
-            f"touches systems/{state.slug} - run edcg.py save-definition so the "
+            f"touches {rel}/{state.slug} - run edcg.py save-definition so the "
             "pair lands in git (references/new-system-interview.md Phase 6)",
         )
     if state.has_dossier or state.has_rules:
@@ -499,11 +587,11 @@ def _content_line(state: SystemState) -> str:
 
 
 def _marker_line(state: SystemState) -> str:
-    if not state.content_readable:
+    if state.marker_problem is not None:
         return _box(
             False,
-            "markers: unknown - the custom file cannot be read, so no marker "
-            "is claimed",
+            f"markers: unknown - {state.marker_problem} - run edcg.py doctor "
+            "(SKILL.md Setup step 4)",
         )
     if not state.content_tags:
         return _box(
@@ -517,7 +605,12 @@ def _marker_line(state: SystemState) -> str:
             "restart EDCoPilot, run edcg.py check-logs, then edcg.py markdb "
             "remove after the in-game upload (SKILL.md Process steps 13-16)",
         )
-    unmarked = state.content_tags - state.marked_tags
+    # The marker denominator is the generated file's authored-tag count and the
+    # numerator the live file's marked-tag count: two different files, so a live
+    # file holding more tagged content for the system than the generated file
+    # (stale, hand-added, or pre-push divergence) would otherwise print a
+    # negative count. Clamp: the report never shows fewer than zero unmarked.
+    unmarked = max(0, state.content_tags - state.marked_tags)
     if not state.marked_tags:
         return _box(
             False,

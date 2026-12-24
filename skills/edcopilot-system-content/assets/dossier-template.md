@@ -4,8 +4,8 @@ Context for the EDCoPilot custom content written for the colonisation system
 **<system name>**.
 
 Read this before editing that system's greetings, broadcasts or station content.
-Each bridge system built to reach it has its own dossier under `systems/`
-(named `<bridge systems dossier>` here).
+Each bridge system built to reach it has its own dossier under
+`context/systems/` (named `<bridge systems dossier>` here).
 
 Last reviewed: <review date>. Sources: Raven Colonial rev <raven revision>, cross-checked against
 the in-game journal.
@@ -163,7 +163,7 @@ recognise.
 
 ## 7. Coverage
 
-All content lives in **`EDCoPilot.SpeechExtensions.Custom.txt`**. The bridge-system tags are inventoried in the bridge systems' dossiers (`systems/<bridge dossier>`).
+All content lives in **`EDCoPilot.SpeechExtensions.Custom.txt`**. The bridge-system tags are inventoried in the bridge systems' dossiers (`context/systems/<bridge dossier>`).
 
 This system has one `@SystemGreeting` and one `@SystemBroadcast` tag. The greeting
 carries no character voice; the broadcast does, and it mixes announcements,

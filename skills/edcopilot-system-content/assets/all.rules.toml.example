@@ -36,8 +36,8 @@ that the content is not written at all, and one of those four filters on a line
 is how a line says it was.
 
 Scoped as the content policy is: EDCoPilot's own default content, above the
-first provenance line, carries (flirt), and that is its business rather than
-this file's.
+first attribution comment line, carries (flirt), and that is its business
+rather than this file's.
 """
 
 # Every station fact carries your project's logo. The base rule requires the

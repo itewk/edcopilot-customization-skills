@@ -151,6 +151,11 @@ records the refusal-and-skip rule before the content steps.
 
 ### Per-family target counts (2026-12-22) — shipped, canned-phrases 1.1.0
 
+> **2.0.0 note:** the `install` command these entries describe was removed in
+> 2.0.0 and replaced by `write` (payload → generated family file) and `push`
+> (family file → live custom file). The schema and resolver facts below are
+> unchanged; only the command surface moved.
+
 The canned-phrases skill's rules file stored ONE `target_total` applied to
 every NPC phrase tag; the player wants different counts per tag family (20
 generally, 50 for `CruiseLinerSCPatrol*` / `PassengerLinerPassthrough*`),
@@ -178,6 +183,11 @@ remembered across runs. Shipped on this branch as `edcopilot-canned-phrases`
   null AND there are no overrides, so a default-only file is unchanged.
 
 ### Intrinsic `@Associate` scoping + pools descope (2026-12-22) — shipped, canned-phrases 1.1.0
+
+> **2.0.0 note:** the `install(payload, custom_file, state_dir)` signature
+> described in the last bullet was replaced in 2.0.0 by
+> `write_family(payload, family_path)` and `push_family(family_path, live_path,
+> backup_dir)`. The scoping and schema facts below are unchanged.
 
 The 1.1.0 rules schema persisted a `managed_tags` key: the installer recorded
 every tag it wrote, and the validator scoped its count/ASCII checks to that
@@ -209,6 +219,60 @@ whole collision check (it existed only to police pool tag names) are gone:
   `rules set pools`, and `rules set pool_provenance` are now unknown-key
   usage errors (exit 2), and the pool subcommands are unregistered (argparse
   rejects them, exit 2).
+
+### Generated-output separation (2026-12-23) — shipped, 2.0.0
+
+The breaking release: both skills author only into the context repository they
+run in (`context/` + `generated/`) and deploy to EDCoPilot's live file only via
+an explicit `push`. Design spec
+`docs/superpowers/specs/2026-12-23-v2-generated-output-design.md`, plan
+`docs/superpowers/plans/2026-12-23-v2-generated-output.md`:
+
+- **Content-root layout (edcg):** the authored designs move from `<root>/systems/`
+  to `<root>/context/systems/`; `init` now writes `context/systems/` plus
+  `generated/` plus the skill-written `generated/README.md`. A pre-2.0 root
+  (top-level `systems/` or `phrases/`) is refused with a migration hint, never
+  read or migrated automatically.
+- **Generated family files:** edcg authors into
+  `generated/EdCoPilot.SpeechExtensions.Custom/System-Colonization.txt` and
+  edcph into `.../NPC-Phrases.txt`. The destination folder's name *is* the live
+  file's basename, so the family-to-destination mapping stays structural. The
+  live custom file changes only via `push` or a documented manual copy.
+- **`push` (new, both skills):** a surgical merge into the live file, backing
+  the previous live file up first. edcg's `push --system <name>` is
+  system-scoped: blocks written in the current two-line attribution shape
+  (which carries no `system=` field) select by tag-name containment — a
+  case-insensitive substring of the tag line; only legacy
+  `<!-- provenance: … -->` markers that carry `system=<slug>` select by exact
+  slug. edcph's `push` is family-scoped. Push commits `edcg: deploy <system>`
+  in the runtime repo when it is a git repo; the content repo must not gain a
+  commit from push.
+- **edcph command surface:** `install` is removed (breaking); `write` renders a
+  payload into the generated family file and `push` deploys it. edcph stays
+  stdlib-only — no git, no subprocess — so its `NPC-Phrases.txt` is committed by
+  the agent as an explicit workflow step.
+- **edcg `write-content` retarget:** it appends to the generated family file
+  and commits the **content** repo (subject unchanged: `edcg: content
+  <system>`); `get-content`/`rewrite-tag` follow the retarget. It renders the
+  two-line attribution pair — `<!-- Prompted-By: <commander>` (from config
+  `commander_name`) and `<!-- Authored-By: 🤖 OpenCode
+  (<model>#<thinking_level>) using edcopilot-system-content@<version>` — and
+  drops `system=`. Legacy closed `<!-- provenance: … -->` markers still parse
+  (`PROVENANCE_RE` matches the format, not the version), while the pair is
+  recognised by `_is_provenance_comment_line`.
+- **Dossier declaration contract:** a rules file's `dossier` value is a path
+  relative to the content root. The resolver accepts the canonical
+  `context/systems/<slug>.md` form, the bare `<slug>.md` shorthand, and the
+  pre-v2 `systems/<slug>.md` spelling (backward compatibility).
+- **Version 2.0.0** in all version strings (both SKILL.md metadata, both
+  `__init__.py`, `edcg.content.custom_file.VERSION`).
+- **Two-line attribution (2026-12-24):** both skills' family files now render
+  the `<!-- Prompted-By: …` / `<!-- Authored-By: 🤖 OpenCode
+  (<model>#<thinking_level>) using <skill>@<version>` pair, replacing edcg's
+  single-line `<!-- provenance: … -->` marker and dropping `system=`. Legacy
+  closed markers remain consumable; `base.toml`'s dead `[provenance]` pattern
+  section is kept and documented inert with a dual-shape pattern (no code reads
+  it). Design + plans under `docs/superpowers/`.
 
 ## After 1.0 — features and improvements
 
@@ -278,14 +342,19 @@ whole collision check (it existed only to police pool tag names) are gone:
     convention — `<!-- Prompted-By: <CMDR name>` then
     `<!-- Authored-By: 🤖 OpenCode (<model>#<thinking>)` — directly above each
     block's first @ line. The canned-phrases skill was converted 2026-12-21
-    (commit `627185c`). The sibling skill still writes the old single-line
-    closed `<!-- provenance: ... -->` marker, and its format is validation-
-    coupled: `PROVENANCE_RE` (common/layout.py), the `base.toml` provenance
-    pattern, `_collapse_provenance` (content/custom_file.py), and the
-    "latest provenance block" logic in rules/validation.py all match the old
-    shape. Converting it needs a plan (the marker shape is byte-parity-pinned
-    per the Accepted decisions below), not a rushed edit. Cost of not doing
-    it: sibling-skill authored content keeps the old marker until converted.
+    (commit `627185c`).
+    - **Resolved, 2026-12-24 (2.0.0):** the sibling skill now writes the
+      two-line pair from `commander_name` and the `model`/`thinking_level`
+      payload fields. All four validation sites (`parse_content`,
+      `_tag_block_range`, `rewrite_tag_lines`, `validate_content`),
+      `_collapse_provenance`, push selection (tag-name containment for the
+      pair) and the dead `base.toml` `[provenance]` config (kept, documented
+      inert with a dual-shape pattern) were updated. Legacy single-line
+      `<!-- provenance: ... -->` markers remain consumable. Design
+      `docs/superpowers/specs/2026-12-24-attribution-format-design.md` and
+      plans `docs/superpowers/plans/2026-12-24-edcph-attribution-and-blanks.md`
+      / `docs/superpowers/plans/2026-12-24-edcg-shape-and-release.md` are
+      committed.
 26. **User-defined token layer for canned-phrase generation (deferred).**
     The 2026-12-20/21 evening tests dropped user-defined tokens from the
     canned-phrases port: generated content uses only the 18 global tokens from

@@ -286,7 +286,7 @@ def test_bom_prefixed_dossier_is_saved_without_the_bom(
     )
 
     assert code == 0
-    saved = (root / "systems" / "test-system.md").read_bytes()
+    saved = (root / "context" / "systems" / "test-system.md").read_bytes()
     assert not saved.startswith(b"\xef\xbb\xbf")
     assert saved.decode("utf-8").replace("\r\n", "\n") == DOSSIER
 
@@ -319,10 +319,10 @@ def test_save_definition_normalises_a_crlf_dossier_file(
     )
 
     assert code == 0
-    saved = (root / "systems" / "test-system.md").read_bytes()
+    saved = (root / "context" / "systems" / "test-system.md").read_bytes()
     assert b"\r\r\n" not in saved
     assert saved.decode("utf-8").replace("\r\n", "\n") == DOSSIER
-    saved_rules = (root / "systems" / "test-system.rules.toml").read_bytes()
+    saved_rules = (root / "context" / "systems" / "test-system.rules.toml").read_bytes()
     assert b"\r\r\n" not in saved_rules
     assert saved_rules.decode("utf-8").replace("\r\n", "\n") == RULES
 
@@ -360,14 +360,14 @@ def test_save_definition_maps_flags_to_md_toml_keys(
     # files_changed reports what the commit actually recorded, so the paths are
     # git's posix ones on every platform.
     assert result["files_changed"] == [
-        "systems/test-system.md",
-        "systems/test-system.rules.toml",
+        "context/systems/test-system.md",
+        "context/systems/test-system.rules.toml",
     ]
     # The file contents are the flag payloads, not the stdin fields.
-    assert (root / "systems" / "test-system.md").read_text(
+    assert (root / "context" / "systems" / "test-system.md").read_text(
         encoding="utf-8"
     ).replace("\r\n", "\n") == DOSSIER
-    assert (root / "systems" / "test-system.rules.toml").read_text(
+    assert (root / "context" / "systems" / "test-system.rules.toml").read_text(
         encoding="utf-8"
     ).replace("\r\n", "\n") == RULES
     message = run_git(root, "log", "-1", "--format=%B")
@@ -462,11 +462,11 @@ def test_save_definition_relative_paths_resolve_from_content_root(
 
     assert code == 0
     assert "could not read" not in captured.err
-    assert (root / "systems" / "test-system.md").read_text(
+    assert (root / "context" / "systems" / "test-system.md").read_text(
         encoding="utf-8"
     ).replace("\r\n", "\n") == DOSSIER
-    assert (root / "systems" / "test-system.rules.toml").read_text(
+    assert (root / "context" / "systems" / "test-system.rules.toml").read_text(
         encoding="utf-8"
     ).replace("\r\n", "\n") == RULES
     # Nothing was read or written relative to the working directory.
-    assert not (elsewhere / "systems").exists()
+    assert not (elsewhere / "context").exists()

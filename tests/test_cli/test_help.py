@@ -43,7 +43,13 @@ DOCUMENTED_KEYS = {
         "commit_co_author",
     },
     "validate-content": {"system_name", "content"},
-    "write-content": {"content_block", "system_name", "model", "commit_co_author"},
+    "write-content": {
+        "content_block",
+        "system_name",
+        "model",
+        "thinking_level",
+        "commit_co_author",
+    },
     "rewrite-tag": {"system_name", "tag", "replace"},
 }
 

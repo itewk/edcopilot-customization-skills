@@ -161,7 +161,7 @@ Create `<slug>.rules.toml` with:
 ```toml
 [system]
 names = ["Exact System Name", "Alternative Name"]
-dossier = "systems/<slug>.md"
+dossier = "context/systems/<slug>.md"
 voices = ["Voice1", "Voice2", "Voice3"]
 ```
 
@@ -169,7 +169,8 @@ Critical rules:
 
 - `voices` MUST match the voices declared in dossier §8 exactly.
 - `names` must include the exact in-game system name.
-- `dossier` is relative to the content root.
+- `dossier` is relative to the content root (the canonical form spells it
+  `context/systems/<slug>.md`).
 - Add `[content.bounds]` from the section-size answer; no rule overrides are
   needed for a new system.
 
@@ -219,7 +220,8 @@ Once `validate-definition` returns `passed: true`, persist the artifacts:
    }
    ```
 
-2. What it does: writes `systems/<slug>.md` and `systems/<slug>.rules.toml`,
+2. What it does: writes `context/systems/<slug>.md` and
+   `context/systems/<slug>.rules.toml`,
    creates the commit `edcg: scaffold <system> — <summary>`, adds the
    `Co-authored-by:` trailer supplied in `commit_co_author`, and returns the
    commit hash and files changed.

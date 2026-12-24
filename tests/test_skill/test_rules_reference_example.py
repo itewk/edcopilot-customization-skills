@@ -204,7 +204,8 @@ def test_example_declares_no_rules():
 
 
 def test_example_dossier_path_is_relative_to_the_content_root():
+    """The example shows the canonical v2 form: ``context/systems/<slug>.md``."""
     dossier = _example()["system"]["dossier"]
-    assert dossier.startswith("systems/")
+    assert dossier.startswith("context/systems/")
     assert dossier.endswith(".md")
     assert "<" not in dossier and ">" not in dossier

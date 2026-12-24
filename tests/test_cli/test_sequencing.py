@@ -21,7 +21,7 @@ import sys
 import pytest
 
 from edcg import cli
-from edcg.common.layout import CUSTOM_FILE_NAME
+from edcg.common.layout import CUSTOM_FILE_NAME, system_colonization_path
 from edcg.repo.sequencing import (
     CONSEQUENCES,
     SKIP_FLAG,
@@ -67,7 +67,7 @@ def _payload(data: dict) -> str:
 def _define(root, name: str = NAME) -> None:
     """Write the dossier and rules pair that makes *name* defined."""
     slug = name.lower().replace(" ", "-")
-    systems = root / "systems"
+    systems = root / "context" / "systems"
     systems.mkdir(parents=True, exist_ok=True)
     (systems / f"{slug}.md").write_text(
         f"# {name} — system dossier\n", encoding="utf-8"
@@ -110,6 +110,11 @@ def _error(capsys) -> dict:
 
 def _custom(runtime) -> str:
     return (runtime / CUSTOM_FILE_NAME).read_text(encoding="utf-8")
+
+
+def _generated(content_root) -> str:
+    """The generated family file in the content root (v2 authored source)."""
+    return system_colonization_path(content_root).read_text(encoding="utf-8")
 
 
 @pytest.fixture(autouse=True)
@@ -178,8 +183,8 @@ def test_writing_brief_data_refuses_on_half_a_definition(
 ):
     """A definition is the pair: either file alone must not open the gate."""
     _environment(monkeypatch, tmp_path)
-    systems = tmp_path / "systems"
-    systems.mkdir()
+    systems = tmp_path / "context" / "systems"
+    systems.mkdir(parents=True)
     if present == "dossier":
         (systems / "test-system.md").write_text("# Test System\n", encoding="utf-8")
     else:
@@ -270,7 +275,10 @@ def test_write_content_proceeds_when_the_human_allows_the_skip(
     assert json.loads(captured.out)["commit_hash"] is None
     assert "warning:" in captured.err
     assert CONSEQUENCES in captured.err
-    assert f"@SystemGreeting<~>{NAME}" in _custom(runtime)
+    # v2: the authored block lands in the generated family file; the live
+    # custom file is deployment state and write_content does not create it.
+    assert f"@SystemGreeting<~>{NAME}" in _generated(tmp_path)
+    assert not (runtime / CUSTOM_FILE_NAME).exists()
 
 
 # ---------------------------------------------------------------------------
@@ -299,7 +307,12 @@ def test_rewrite_tag_proceeds_when_the_human_allows_the_skip(
     monkeypatch, tmp_path, capsys
 ):
     tag = f"@SystemGreeting<~>{NAME}"
-    runtime = _environment(monkeypatch, tmp_path, f"{tag}\nHello.\n")
+    runtime = _environment(monkeypatch, tmp_path)
+    # v2: rewrite_tag reads and writes the generated family file, so that is
+    # where the authored content must be seeded.
+    generated = system_colonization_path(tmp_path)
+    generated.parent.mkdir(parents=True, exist_ok=True)
+    generated.write_text(f"{tag}\nHello.\n", encoding="utf-8")
 
     code = _run(
         ["rewrite-tag", "--allow-no-definition"],
@@ -311,7 +324,8 @@ def test_rewrite_tag_proceeds_when_the_human_allows_the_skip(
     assert json.loads(captured.out)["tag"] == tag
     assert "warning:" in captured.err
     assert CONSEQUENCES in captured.err
-    assert "Hi." in _custom(runtime)
+    assert "Hi." in _generated(tmp_path)
+    assert "Hello." not in _generated(tmp_path)
 
 
 # ---------------------------------------------------------------------------

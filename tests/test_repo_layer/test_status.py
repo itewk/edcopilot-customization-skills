@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 
 from edcg.common.config import CONFIG_FILENAME, Config
-from edcg.common.layout import CUSTOM_FILE_NAME
+from edcg.common.layout import CUSTOM_FILE_NAME, system_colonization_path
 from edcg.content.rewrite import get_system_content
 from edcg.repo.status import HEADING, build_status
 from support import commit_all, run_git
@@ -21,7 +21,7 @@ SLUG = "test-system"
 
 RULES = """[system]
 names = ["Test System"]
-dossier = "systems/test-system.md"
+dossier = "test-system.md"
 voices = ["PortAuthority"]
 """
 
@@ -53,7 +53,7 @@ def _lines(root, system=None):
 
 
 def _write_definition(root):
-    systems = root / "systems"
+    systems = root / "context" / "systems"
     systems.mkdir(parents=True, exist_ok=True)
     (systems / f"{SLUG}.md").write_text(DOSSIER, encoding="utf-8")
     (systems / f"{SLUG}.rules.toml").write_text(RULES, encoding="utf-8")
@@ -61,6 +61,14 @@ def _write_definition(root):
 
 def _write_custom(runtime, text):
     path = runtime / CUSTOM_FILE_NAME
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def _write_generated(root, text):
+    """The authored source of truth: the generated family file in the root."""
+    path = system_colonization_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
     return path
 
@@ -80,7 +88,7 @@ class TestRepositoryLines:
             "the repository (SKILL.md Setup step 2)"
         ) in lines
         assert (
-            "[ ] house rules: no systems/all.rules.toml - create it from the "
+            "[ ] house rules: no context/systems/all.rules.toml - create it from the "
             "skill's rules example and review each section with the user "
             "(SKILL.md Setup step 3)"
         ) in lines
@@ -97,14 +105,14 @@ class TestRepositoryLines:
             files={
                 "README.md": "# empty\n",
                 CONFIG_FILENAME: "[roots]\n",
-                "systems/all.rules.toml": "[rules]\n",
+                "context/systems/all.rules.toml": "[rules]\n",
             }
         )
 
         lines = _lines(root)
 
         assert f"[x] config: {CONFIG_FILENAME}" in lines
-        assert f"[x] house rules: {root / 'systems' / 'all.rules.toml'}" in lines
+        assert f"[x] house rules: {root / 'context' / 'systems' / 'all.rules.toml'}" in lines
         assert (
             "  (none yet - read references/new-system-interview.md and run the interview)"
         ) in lines
@@ -121,7 +129,7 @@ class TestDefinitionState:
         lines = _lines(root, NAME)
 
         assert (
-            f"[x] definition: systems/{SLUG}.md and systems/{SLUG}.rules.toml "
+            f"[x] definition: context/systems/{SLUG}.md and context/systems/{SLUG}.rules.toml "
             "are committed"
         ) in lines
 
@@ -134,8 +142,8 @@ class TestDefinitionState:
         lines = _lines(root, NAME)
 
         assert (
-            f"[ ] definition: files exist at systems/{SLUG}.md and "
-            f"systems/{SLUG}.rules.toml but no commit touches systems/{SLUG} - "
+            f"[ ] definition: files exist at context/systems/{SLUG}.md and "
+            f"context/systems/{SLUG}.rules.toml but no commit touches context/systems/{SLUG} - "
             "run edcg.py save-definition so the pair lands in git "
             "(references/new-system-interview.md Phase 6)"
         ) in lines
@@ -146,15 +154,15 @@ class TestDefinitionState:
     ):
         """Half a pair is a new system, the same rule ``is_new`` applies."""
         root = git_repo(files={"README.md": "# empty\n"})
-        (root / "systems").mkdir()
-        (root / "systems" / f"{SLUG}.md").write_text(DOSSIER, encoding="utf-8")
+        (root / "context" / "systems").mkdir(parents=True)
+        (root / "context" / "systems" / f"{SLUG}.md").write_text(DOSSIER, encoding="utf-8")
         commit_all(root, "dossier only")
 
         lines = _lines(root, NAME)
 
         assert (
-            f"[ ] definition: incomplete - systems/{SLUG}.md exists without "
-            f"systems/{SLUG}.rules.toml; the dossier and rules pair is the "
+            f"[ ] definition: incomplete - context/systems/{SLUG}.md exists without "
+            f"context/systems/{SLUG}.rules.toml; the dossier and rules pair is the "
             "definition (is_new semantics) - run edcg.py save-definition with "
             "both files (references/new-system-interview.md Phase 5, then Phase 6)"
         ) in lines
@@ -176,10 +184,10 @@ class TestDefinitionState:
         ) in lines
 
     def test_a_sibling_slugs_commit_is_not_this_systems_commit(self, git_repo):
-        """``systems/sol`` must never match ``systems/sol-prime.md``."""
+        """``context/systems/sol`` must never match ``context/systems/sol-prime.md``."""
         root = git_repo(files={"README.md": "# empty\n"})
         _write_definition(root)
-        sibling = f"systems/{SLUG}-2.md"
+        sibling = f"context/systems/{SLUG}-2.md"
         (root / sibling).write_text(
             "# Test System 2 — system dossier\n", encoding="utf-8"
         )
@@ -190,8 +198,8 @@ class TestDefinitionState:
         lines = _lines(root, NAME)
 
         assert (
-            f"[ ] definition: files exist at systems/{SLUG}.md and "
-            f"systems/{SLUG}.rules.toml but no commit touches systems/{SLUG} - "
+            f"[ ] definition: files exist at context/systems/{SLUG}.md and "
+            f"context/systems/{SLUG}.rules.toml but no commit touches context/systems/{SLUG} - "
             "run edcg.py save-definition so the pair lands in git "
             "(references/new-system-interview.md Phase 6)"
         ) in lines
@@ -203,8 +211,8 @@ class TestDefinitionState:
         lines = _lines(tmp_path, NAME)
 
         assert (
-            f"[ ] definition: files exist at systems/{SLUG}.md and "
-            f"systems/{SLUG}.rules.toml but no commit touches systems/{SLUG} - "
+            f"[ ] definition: files exist at context/systems/{SLUG}.md and "
+            f"context/systems/{SLUG}.rules.toml but no commit touches context/systems/{SLUG} - "
             "run edcg.py save-definition so the pair lands in git "
             "(references/new-system-interview.md Phase 6)"
         ) in lines
@@ -223,8 +231,10 @@ class TestContentState:
         monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(root))
         _write_definition(root)
         commit_all(root, "edcg: scaffold Test System — system definition")
-        _write_custom(
-            runtime,
+        # v2: authored content lives in the generated family file; the checklist's
+        # content line counts it there, not in the live file.
+        _write_generated(
+            root,
             "@SystemGreeting<~>Test System\nHello.\n"
             "@StationGreeting<~>Other System<~>Elsewhere\nHi.\n",
         )
@@ -281,6 +291,13 @@ class TestMarkerState:
 
     def test_every_authored_tag_marked_is_a_checked_line(self, git_repo, runtime):
         root = self._defined_repo(git_repo)
+        # v2: the content count comes from the generated family file; the marker
+        # count from the live file.
+        _write_generated(
+            root,
+            "@SystemGreeting<~>Test System\nHello.\n"
+            "@SystemBroadcast<~>Test System\nHi.\n",
+        )
         _write_custom(
             runtime,
             "@SystemGreeting<~>Test System\nUPDATEDB\nHello.\n"
@@ -297,6 +314,11 @@ class TestMarkerState:
 
     def test_a_partial_marker_pass_is_still_open(self, git_repo, runtime):
         root = self._defined_repo(git_repo)
+        _write_generated(
+            root,
+            "@SystemGreeting<~>Test System\nHello.\n"
+            "@SystemBroadcast<~>Test System\nHi.\n",
+        )
         _write_custom(
             runtime,
             "@SystemGreeting<~>Test System\nUPDATEDB\nHello.\n"
@@ -312,6 +334,7 @@ class TestMarkerState:
 
     def test_no_marker_yet_names_the_marking_step(self, git_repo, runtime):
         root = self._defined_repo(git_repo)
+        _write_generated(root, "@SystemGreeting<~>Test System\nHello.\n")
         _write_custom(runtime, "@SystemGreeting<~>Test System\nHello.\n")
 
         lines = _lines(root, NAME)
@@ -320,6 +343,38 @@ class TestMarkerState:
             "[ ] markers: no authored tag is marked for update - after the "
             "review gate run edcg.py markdb add (SKILL.md Process step 12)"
         ) in lines
+
+    def test_live_with_more_tags_than_generated_never_prints_a_negative_count(
+        self, git_repo, runtime
+    ):
+        """The marker denominator is clamped at zero across the two-file split.
+
+        content_tags comes from the generated family file and marked_tags from
+        the live file; when the live file holds more marked tags for the system
+        than the generated file authors (stale, hand-added, or pre-push
+        divergence), the unmarked count must clamp at 0, never go negative.
+        """
+        root = self._defined_repo(git_repo)
+        # The generated file authors ONE tag; the live file holds TWO marked
+        # tags for the same system: content_tags=1, marked_tags=2.
+        _write_generated(
+            root,
+            "@SystemGreeting<~>Test System\nHello.\n",
+        )
+        _write_custom(
+            runtime,
+            "@SystemGreeting<~>Test System\nUPDATEDB\nHello.\n"
+            "@SystemBroadcast<~>Test System\nUPDATEDB\nHi.\n",
+        )
+
+        lines = _lines(root, NAME)
+        marker_lines = [line for line in lines if "markers:" in line]
+
+        # No negative count appears anywhere in the report.
+        assert not any("-1" in line or "negative" in line.lower() for line in lines)
+        # The clamped line reports zero unmarked, and the line stays honest
+        # about the marked tags the live file actually carries.
+        assert any("0 authored tags not marked for update" in line for line in marker_lines)
 
 
 class TestUnreadableCustomFile:
@@ -330,13 +385,17 @@ class TestUnreadableCustomFile:
 
         lines = _lines(root, NAME)
 
+        # v2: the content line derives from the generated family file (which is
+        # simply absent here, not a problem); the marker line carries the probe
+        # failure because markers live in the live file.
         assert (
-            "[ ] content: EDCoPilot's root is not configured - run edcg.py "
-            "doctor (SKILL.md Setup step 4)"
+            f"[ ] content: no authored tag for {NAME} - after the definition is "
+            "saved, run edcg.py writing-brief-data, validate-content and "
+            "write-content (references/writing-brief.md)"
         ) in lines
         assert (
-            "[ ] markers: unknown - the custom file cannot be read, so no marker "
-            "is claimed"
+            "[ ] markers: unknown - EDCoPilot's root is not configured - run "
+            "edcg.py doctor (SKILL.md Setup step 4)"
         ) in lines
 
     def test_a_stale_configured_root_is_named_with_its_path(self, git_repo):
@@ -350,8 +409,9 @@ class TestUnreadableCustomFile:
         lines = _lines(root, NAME)
 
         assert (
-            f"[ ] content: EDCoPilot's root is configured but no longer exists "
-            f"({gone}) - run edcg.py doctor (SKILL.md Setup step 4)"
+            f"[ ] markers: unknown - EDCoPilot's root is configured but no "
+            f"longer exists ({gone}) - run edcg.py doctor "
+            "(SKILL.md Setup step 4)"
         ) in lines
 
     def test_a_non_utf8_custom_file_is_reported_not_crashed(
@@ -366,8 +426,8 @@ class TestUnreadableCustomFile:
         lines = _lines(root, NAME)
 
         assert (
-            "[ ] content: the custom file cannot be read (not valid UTF-8) - "
-            "run edcg.py doctor (SKILL.md Setup step 4)"
+            "[ ] markers: unknown - the custom file cannot be read (not valid "
+            "UTF-8) - run edcg.py doctor (SKILL.md Setup step 4)"
         ) in lines
         assert not any(
             line.startswith("[x] content") or line.startswith("[x] markers")
@@ -389,8 +449,8 @@ class TestUnreadableCustomFile:
         lines = _lines(root, NAME)
 
         assert (
-            "[ ] content: the custom file cannot be read (Permission denied) - "
-            "run edcg.py doctor (SKILL.md Setup step 4)"
+            "[ ] markers: unknown - the custom file cannot be read (Permission "
+            "denied) - run edcg.py doctor (SKILL.md Setup step 4)"
         ) in lines
         assert not any(
             line.startswith("[x] content") or line.startswith("[x] markers")
@@ -404,10 +464,13 @@ class TestRepositoryWideListing:
     def test_one_line_per_system_names_the_next_action(self, git_repo, runtime):
         root = git_repo(files={"README.md": "# empty\n"})
         _write_definition(root)
-        (root / "systems" / "half-done.md").write_text(
+        (root / "context" / "systems" / "half-done.md").write_text(
             "# Half Done — system dossier\n", encoding="utf-8"
         )
         commit_all(root, "edcg: scaffold Test System — system definition")
+        # v2: the content count comes from the generated family file; the marker
+        # count from the live file.
+        _write_generated(root, "@SystemGreeting<~>Test System\nHello.\n")
         _write_custom(
             runtime, "@SystemGreeting<~>Test System\nUPDATEDB\nHello.\n"
         )
@@ -428,10 +491,10 @@ class TestRepositoryWideListing:
     def test_content_written_without_a_definition_still_appears(
         self, git_repo, runtime
     ):
-        """The custom file is derived state too (D4): silence would hide a skip."""
+        """The generated family file is derived state too (D4): silence would hide a skip."""
         root = git_repo(files={"README.md": "# empty\n"})
-        _write_custom(
-            runtime, "@SystemGreeting<~>Ghost System\nUPDATEDB\nHello.\n"
+        _write_generated(
+            root, "@SystemGreeting<~>Ghost System\nUPDATEDB\nHello.\n"
         )
 
         lines = _lines(root)
@@ -470,9 +533,9 @@ class TestRepositoryWideListing:
     def test_a_non_table_system_key_is_unnamed_not_a_crash(self, git_repo):
         """`system = 5` is valid TOML and names no system."""
         root = git_repo(files={"README.md": "# empty\n"})
-        (root / "systems").mkdir()
-        (root / "systems" / "odd.md").write_text(DOSSIER, encoding="utf-8")
-        (root / "systems" / "odd.rules.toml").write_text(
+        (root / "context" / "systems").mkdir(parents=True)
+        (root / "context" / "systems" / "odd.md").write_text(DOSSIER, encoding="utf-8")
+        (root / "context" / "systems" / "odd.rules.toml").write_text(
             "system = 5\n", encoding="utf-8"
         )
         commit_all(root, "odd rules")
@@ -488,9 +551,9 @@ class TestRepositoryWideListing:
     def test_a_non_utf8_rules_file_is_unnamed_not_a_crash(self, git_repo):
         """The same D9 rule as the custom file, one file over."""
         root = git_repo(files={"README.md": "# empty\n"})
-        (root / "systems").mkdir()
-        (root / "systems" / "odd.md").write_text(DOSSIER, encoding="utf-8")
-        (root / "systems" / "odd.rules.toml").write_bytes(
+        (root / "context" / "systems").mkdir(parents=True)
+        (root / "context" / "systems" / "odd.md").write_text(DOSSIER, encoding="utf-8")
+        (root / "context" / "systems" / "odd.rules.toml").write_bytes(
             RULES.encode("utf-16")
         )
         commit_all(root, "odd rules")

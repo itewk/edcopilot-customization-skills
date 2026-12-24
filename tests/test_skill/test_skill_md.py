@@ -394,7 +394,7 @@ class TestFrontmatter:
         from edcg import __version__
 
         data, _ = _body()
-        assert data["metadata"]["version"] == "1.1.0"
+        assert data["metadata"]["version"] == "2.0.0"
         assert data["metadata"]["version"] == __version__
 
 
@@ -456,10 +456,11 @@ class TestBodyShape:
         assert "working directory" in lowered
         assert "isn't a content repository yet" in lowered
         assert "--no-git" in text
-        # init is a skeleton command: it writes the config file and systems/,
-        # and copies no rules example into the content repository.
+        # init is a skeleton command: it writes the config file and the v2
+        # context/systems/ + generated/ scaffold, and copies no rules example
+        # into the content repository.
         assert "it writes the config file" in lowered
-        assert "`systems/` directory" in text
+        assert "`context/systems/` directory" in text
         assert "the rules example" not in lowered
 
     def test_skill_md_setup_adopts_house_rules(self):
@@ -477,12 +478,12 @@ class TestBodyShape:
         )
 
         # The step only acts when the house file is absent.
-        assert "if `systems/all.rules.toml` does not exist" in lowered
+        assert "if `context/systems/all.rules.toml` does not exist" in lowered
 
         # A legacy in-repo example is promoted (it may hold user edits) and the
         # redundant copy is deleted.
         assert "promote it" in lowered
-        assert "copy it to `systems/all.rules.toml`" in text
+        assert "copy it to `context/systems/all.rules.toml`" in text
         assert "delete the redundant example" in lowered
 
         # Otherwise the agent-facing asset is the source, linked so it is read.
@@ -490,7 +491,7 @@ class TestBodyShape:
             "copy [`assets/all.rules.toml.example`](assets/all.rules.toml.example)"
             in text
         )
-        assert "→ `systems/all.rules.toml`" in text
+        assert "→ `context/systems/all.rules.toml`" in text
 
         # The review is the point: every section the example contains is walked
         # with the user.
@@ -546,7 +547,7 @@ class TestBodyShape:
         assert "edcg.py branch status" in text
         assert "edcg.py get-content" in text
         assert "updatedb" in lowered
-        assert "systems/" in text
+        assert "context/systems/" in text
         assert "audit-derived" not in lowered
 
     def test_branch_offer_is_shared_and_early(self):
@@ -749,7 +750,7 @@ def test_skill_md_has_numbered_process():
         "Write the block",
         "Validate the content",
         "Write the content",
-        "Review gate",
+        "Review gate and push",
         "Mark for update",
         "Restart",
         "Check the logs",

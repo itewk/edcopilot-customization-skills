@@ -86,8 +86,8 @@ def test_init_success_prints_the_house_rules_hint(capsys):
     captured = capsys.readouterr()
     assert captured.err == (
         "next: adopt the house rules (SKILL.md Setup step 3) - copy "
-        "assets/all.rules.toml.example to systems/all.rules.toml and review each "
-        "section with the user, then gather facts for the system\n"
+        "assets/all.rules.toml.example to context/systems/all.rules.toml and "
+        "review each section with the user, then gather facts for the system\n"
         'next: offer a feature branch for review - edcg.py branch start '
         '"<description>"; run it only if the human accepts\n'
     )
@@ -158,8 +158,8 @@ def test_gather_facts_without_a_raven_entry_prints_the_description_hint(
 def test_audit_with_a_definition_prints_the_update_interview_hint(
     monkeypatch, tmp_path, capsys
 ):
-    systems = Path(tmp_path) / "systems"
-    systems.mkdir()
+    systems = Path(tmp_path) / "context" / "systems"
+    systems.mkdir(parents=True)
     (systems / "test-system.md").write_text(
         "# Test System — system dossier\n", encoding="utf-8"
     )
@@ -206,8 +206,8 @@ def test_audit_with_only_a_dossier_prints_the_new_system_hint(
     ``writing_brief_data`` refuses unless both exist, so a dossier without its
     rules file is still a new system: the six-phase pointer is the correct one.
     """
-    systems = Path(tmp_path) / "systems"
-    systems.mkdir()
+    systems = Path(tmp_path) / "context" / "systems"
+    systems.mkdir(parents=True)
     (systems / "test-system.md").write_text(
         "# Test System — system dossier\n", encoding="utf-8"
     )

@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from edcg import __version__, cli
+from edcg.common.layout import system_colonization_path
 from edcg.content.custom_file import CUSTOM_FILE_NAME, VERSION
 from edcg.facts.facts import LandableStation, SystemFacts
 from edcg.facts.raven import RavenSystem
@@ -109,7 +110,7 @@ def _run(argv, stdin=None):
 
 
 def _write_system(root: Path, dossier: str = DOSSIER, rules: str = RULES) -> None:
-    systems = root / "systems"
+    systems = root / "context" / "systems"
     systems.mkdir(parents=True, exist_ok=True)
     (systems / "test-system.md").write_text(dossier, encoding="utf-8")
     (systems / "test-system.rules.toml").write_text(rules, encoding="utf-8")
@@ -180,10 +181,10 @@ def test_unknown_command_is_a_usage_error():
 def test_version_prints_the_release_version(capsys):
     assert cli.main(["version"]) == 0
     assert capsys.readouterr().out.strip() == __version__
-    assert __version__ == "1.1.0"
+    assert __version__ == "2.0.0"
     # The provenance string written into the custom file carries the same
     # release version.
-    assert VERSION == "1.1.0"
+    assert VERSION == "2.0.0"
 
 
 def test_validate_definition_prints_json_and_fails_on_errors(capsys):
@@ -369,7 +370,7 @@ def test_update_scan_emits_per_system_deltas(monkeypatch, tmp_path, capsys):
     assert cli.main(["update-scan"]) == 0
     data = json.loads(capsys.readouterr().out)
 
-    assert data["systems_dir"] == str(tmp_path / "systems")
+    assert data["systems_dir"] == str(tmp_path / "context" / "systems")
     [entry] = data["systems"]
     assert entry["system_name"] == "Test System"
     assert entry["fact_availability"]["raven"] is True
@@ -519,12 +520,14 @@ def test_rewrite_tag_replaces_a_line(monkeypatch, tmp_path, capsys):
     runtime = runtime_root / "User custom files"
     runtime.mkdir(parents=True)
     tag = "@SystemGreeting<~>Test System"
-    (runtime / CUSTOM_FILE_NAME).write_text(
-        f"{tag}\nHello.\n", encoding="utf-8"
-    )
     monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
     monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime_root))
     _write_system(tmp_path)
+    # v2: rewrite_tag reads and writes the generated family file; the live
+    # custom file is deployment state it never touches.
+    generated = system_colonization_path(tmp_path)
+    generated.parent.mkdir(parents=True, exist_ok=True)
+    generated.write_text(f"{tag}\nHello.\n", encoding="utf-8")
 
     payload = json.dumps(
         {"system_name": "Test System", "tag": tag, "replace": {"Hello.": "Hi."}}
@@ -532,7 +535,34 @@ def test_rewrite_tag_replaces_a_line(monkeypatch, tmp_path, capsys):
     assert _run(["rewrite-tag"], stdin=payload) == 0
     data = json.loads(capsys.readouterr().out)
     assert data["tag"] == tag
-    assert "Hi." in (runtime / CUSTOM_FILE_NAME).read_text(encoding="utf-8")
+    assert "Hi." in generated.read_text(encoding="utf-8")
+
+
+def test_write_content_accepts_thinking_level(monkeypatch, tmp_path, capsys):
+    """write-content accepts the optional thinking_level and renders it."""
+    runtime_root = tmp_path / "runtime"
+    (runtime_root / "User custom files").mkdir(parents=True)
+    monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime_root))
+    monkeypatch.setenv("EDCG_AUTO_COMMIT", "false")
+    _write_system(tmp_path)
+
+    payload = json.dumps(
+        {
+            "system_name": "Test System",
+            "content_block": "@SystemGreeting<~>Test System\nHello.\n",
+            "model": "lmstudio/qwen/qwen4-35b-a3b",
+            "thinking_level": "medium",
+        }
+    )
+    assert _run(["write-content"], stdin=payload) == 0
+    generated = system_colonization_path(tmp_path).read_text(encoding="utf-8")
+    assert (
+        "<!-- Authored-By: 🤖 OpenCode "
+        "(lmstudio/qwen/qwen4-35b-a3b#medium) "
+        f"using edcopilot-system-content@{VERSION}"
+    ) in generated
+    assert "system=" not in generated
 
 
 # ---------------------------------------------------------------------------
@@ -566,7 +596,7 @@ def _check_logs_environment(monkeypatch, tmp_path, log_text="nothing to see"):
 
 
 def _write_system_rules(root: Path, slug: str, name: str) -> None:
-    systems = root / "systems"
+    systems = root / "context" / "systems"
     systems.mkdir(parents=True, exist_ok=True)
     (systems / f"{slug}.rules.toml").write_text(
         f'[system]\nnames = ["{name}"]\ndossier = "{slug}.md"\n', encoding="utf-8"

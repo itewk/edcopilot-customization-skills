@@ -4,7 +4,7 @@ EDCoPilot loads `EDCoPilot\User custom files\EDCoPilot.SpeechExtensions.Custom.t
 on top of its master file. This file captures the format from the EDCoPilot wiki
 (the `custom_speech_extensions` page) so the skill works offline — nothing is
 fetched at runtime. The wiki remains the authority if it ever changes; the
-installer and validator in `scripts/edcph` enforce the rules below.
+writer and validator in `scripts/edcph` enforce the rules below.
 
 ## @Associate lines map exact game text to a tag
 
@@ -16,7 +16,7 @@ canned NPC string with a random pick from the `@<tag>` block below it.
   for character, in the player's game language (see
   [Translation considerations](#translation-considerations)).
 - Tag names are free-form; the validator requires `[A-Za-z0-9_]+`.
-- Several `@Associate` lines may feed one tag; the installer replaces the whole
+- Several `@Associate` lines may feed one tag; the writer replaces the whole
   run of associate lines plus the block in place, as one unit.
 
 ## @tag blocks
@@ -78,7 +78,7 @@ and in EDCoPilot's settings; the skill's default voice
 
 `REPLACE` as the **first line** of a block tells EDCoPilot to ignore all
 built-in phrases for that event tag, so only the block's lines play. It is an
-event-tag feature; the install payload intentionally has no `replace` field —
+event-tag feature; the write payload intentionally has no `replace` field —
 the `@Associate` mechanism already performs the replacement this skill needs,
 and adding a replace field would be scope creep. The validator flags a
 `REPLACE` line that is not the first line of a managed block (a block
@@ -105,16 +105,16 @@ stays silent. Use it deliberately, by hand.
 
 ## Encoding rules
 
-- The custom file is **UTF-8 without BOM**: the installer strips an input BOM
+- The custom file is **UTF-8 without BOM**: the writer strips an input BOM
   and never writes one. Reads are tolerant (see below) — a BOM on input is not
   a finding.
 - Tracked **phrase** lines are **ASCII**: the validator flags a non-ASCII
   line in a block that carries `@Associate` lines as an error. Attribution
   comments are the exception — they use
   the user's two-line unclosed convention,
-  `<!-- Prompted-By: ...` / `<!-- Authored-By: 🤖 OpenCode (<model>#<thinking>)`,
+  `<!-- Prompted-By: ...` / `<!-- Authored-By: 🤖 OpenCode (<model>#<thinking_level>) using edcopilot-canned-phrases@2.0.0`,
   and the parser skips `<!--` lines, so the emoji never draws a finding.
-- The installer preserves the file's dominant newline style (CRLF or LF); a new
+- The writer preserves the file's dominant newline style (CRLF or LF); a new
   file uses the platform separator.
 - **Read tolerance**: every read site (custom file, master file, rules file,
   journal file) opens with `utf-8-sig`, so a BOM on input is silently

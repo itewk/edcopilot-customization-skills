@@ -346,8 +346,8 @@ class TestUpdateInterview:
             "PHASE 5: PRODUCE UPDATED ARTIFACTS"
         ]
         lowered = phase.lower()
-        assert "systems/<slug>.md" in phase
-        assert "systems/<slug>.rules.toml" in phase
+        assert "context/systems/<slug>.md" in phase
+        assert "context/systems/<slug>.rules.toml" in phase
         assert "dossier_path" in phase
         assert "rules_path" in phase
         assert "in place" in lowered
@@ -419,7 +419,7 @@ class TestWritingBrief:
         assert "after the voice tag" in lowered
         assert "station fact" in lowered and "img_url" in lowered
         assert "crlf, no bom" in lowered
-        assert "provenance" in lowered
+        assert "attribution pair" in lowered
         assert "UPDATEDB" in text
         assert "after content is written and validated" in lowered
         assert "one token" in lowered
@@ -448,10 +448,10 @@ class TestWritingBrief:
     def test_rule_sources_are_locatable(self):
         text = _read(WRITING_BRIEF)
         lowered = text.lower()
-        assert "systems/all.rules.toml" in text
+        assert "context/systems/all.rules.toml" in text
         assert "scripts/edcg/rules/data/base.toml" in text
         assert "[rules.syntax.filter_known]" in text
-        assert "systems/<slug>.rules.toml" in text
+        assert "context/systems/<slug>.rules.toml" in text
         assert "writing-brief-data" in text
         assert "where the rules live" in lowered
 
@@ -619,10 +619,10 @@ class TestWorkflowDetails:
         assert "dirty" in lowered
         assert "two roots" in lowered or "two root" in lowered
 
-    def test_auto_commit_scope_is_scoped_to_the_runtime_writes(self):
+    def test_auto_commit_scope_is_documented(self):
         lowered = _lower(WORKFLOW)
-        assert "gates the runtime writes" in lowered
-        assert "`write-content`, `markdb add` and" in lowered
+        assert "gates the tool's commits" in lowered
+        assert "`push`, `write-content`, `markdb add` and" in lowered
         assert "`save-definition` always commits" in lowered
         assert "`init` commits" in lowered
 
