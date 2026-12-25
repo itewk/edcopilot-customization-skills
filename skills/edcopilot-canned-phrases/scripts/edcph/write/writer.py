@@ -71,7 +71,7 @@ from pathlib import Path
 
 from edcph import __version__
 
-# The UTF-8 BOM: install never writes one and strips an input one.
+# The UTF-8 BOM: write and push never write one and strip an input one.
 _BOM = b"\xef\xbb\xbf"
 
 # The custom-file association line: @Associate:<tag>=<key>.
@@ -79,7 +79,7 @@ _ASSOCIATE_PREFIX = "@Associate:"
 
 # A legacy closed provenance comment line (ruling 7): the sibling's
 # single-line shape, recognized for backward-compatible consumption of
-# installs written before the two-line format.
+# blocks written before the two-line format.
 _PROVENANCE_RE = re.compile(r"^<!--\s*provenance:.*-->\s*$")
 
 # The current attribution line prefixes (ruling 7): the user's two-line
@@ -112,7 +112,7 @@ _ASSET = Path(__file__).resolve().parents[3] / "assets" / "generated-readme.md"
 
 
 class PayloadError(Exception):
-    """An invalid install payload, carrying the aggregated (error, fix) pairs."""
+    """An invalid write payload, carrying the aggregated (error, fix) pairs."""
 
     def __init__(self, errors: list[tuple[str, str]]):
         super().__init__("invalid payload")
@@ -160,7 +160,7 @@ def validate_payload(payload) -> list[tuple[str, str]]:
 
     Empty means valid. Problems are aggregated, not fail-fast: the CLI prints
     them all in one refusal. The schema is ruling 1's; unknown extra keys are
-    ignored (a forward-compatible payload stays installable), mirroring the
+    ignored (a forward-compatible payload stays accepted), mirroring the
     rules loader's tolerance.
     """
     errors: list[tuple[str, str]] = []
@@ -331,7 +331,7 @@ def _render_block(
     The two attribution comment lines open the block, then the run of
     ``@Associate`` lines, then the ``@tag`` header, then the phrase lines —
     the exact shape :func:`edcph.validate.checks.parse_custom_file`
-    understands, so re-parsing an installed file sees the same blocks
+    understands, so re-parsing the written file sees the same blocks
     (comments are not managed phrase lines: the parser skips ``<!--`` lines).
     """
     out = list(comment)
@@ -369,11 +369,11 @@ def _rebuild(
     second region for the same tag is consumed (de-duplicated). Everything
     else — header comments, system-content tags, blank lines (Review Focus
     #2) — is preserved verbatim. A run of attribution comment lines sitting
-    directly above a managed run is consumed with it, so re-installing the
-    same payload does not grow the file's comments (ruling 6). The run may
-    carry either shape: the legacy closed ``<!-- provenance: ... -->`` line
-    or the current unclosed ``<!-- Prompted-By: ...`` /
-    ``<!-- Authored-By: ...`` pair.
+    directly above a managed run is consumed with it, so re-writing or
+    re-pushing the same blocks does not grow the file's comments (ruling 6).
+    The run may carry either shape: the legacy closed
+    ``<!-- provenance: ... -->`` line or the current unclosed
+    ``<!-- Prompted-By: ...`` / ``<!-- Authored-By: ...`` pair.
 
     The one deliberate exception to verbatim preservation is the inter-block
     blank shape: where two managed blocks end up consecutive in the output
@@ -497,7 +497,7 @@ def _is_provenance_comment_line(stripped: str) -> bool:
 
     Two shapes qualify: the legacy closed single line
     ``<!-- provenance: ... -->`` (backward-compatible consumption of
-    installs written before the two-line format) and the current unclosed
+    blocks written before the two-line format) and the current unclosed
     pair's lines ``<!-- Prompted-By: ...`` / ``<!-- Authored-By: ...``
     (case-sensitive, exactly this spelling).
     """

@@ -277,13 +277,16 @@ class TestPushSystem:
             push_system(config, "Nonexistent System")
 
     def test_push_consumes_blank_lines_inside_managed_region(self, mock_config):
-        """Blank lines inside a managed region are consumed; blank lines outside survive.
+        """Blank lines inside managed block content are consumed; blank lines outside survive.
 
         The managed-region boundary list is exhaustive: a region ends at the next
         @-tag line, a comment line, or EOF — blank lines are NOT boundaries, so
-        a blank line inside the region is an ordinary content line, replaced by
-        the generated rendering (push.py:30-36). Blank lines outside every
-        region are preserved verbatim.
+        a blank line inside the block content is an ordinary content line,
+        replaced by the generated rendering (push.py's module contract). Blank
+        lines outside every region are preserved verbatim. A blank line at the
+        very END of a consumed region (before the terminating boundary) is
+        instead preserved as exactly one blank line when the rendering does not
+        itself end with a blank line; the dedicated boundary tests pin that.
         """
         # Generated content for the managed system: no blank lines of its own.
         write_content(
@@ -452,6 +455,164 @@ class TestPushSystem:
         ]
 
         second = push_system(config, "Tag Boundary System")
+        assert second.file_path.read_bytes() == first.file_path.read_bytes()
+
+    def test_push_preserves_single_blank_at_eof(self, mock_config):
+        """A trailing blank before EOF is preserved as exactly one blank line.
+
+        The pushed block is last in the live file and its consumed region ends
+        with a blank line at EOF; the generated rendering has no trailing blank,
+        so push must re-emit exactly one blank line at EOF. Re-pushing is
+        byte-idempotent.
+        """
+        write_content(
+            system_name="EOF System",
+            content_block=(
+                "@SystemGreeting<~>EOF System\n"
+                "[<Voice>] Fresh EOF line.\n"
+            ),
+        )
+        config = config_module.get_config()
+        generated_lines = system_colonization_path(config).read_text(
+            encoding="utf-8"
+        ).splitlines()
+        assert generated_lines[-1] == "[<Voice>] Fresh EOF line."
+
+        custom_file = mock_config.live / "EDCoPilot.SpeechExtensions.Custom.txt"
+        custom_file.write_text(
+            "# EDCoPilot Speech Extensions\n"
+            "\n"
+            "@SystemGreeting<~>EOF System\n"
+            "stale line\n"
+            "\n",
+            encoding="utf-8",
+            newline="\r\n",
+        )
+
+        first = push_system(config, "EOF System")
+        live_lines = first.file_path.read_text(encoding="utf-8").splitlines()
+        assert live_lines == [
+            "# EDCoPilot Speech Extensions",
+            "",
+            generated_lines[0],
+            generated_lines[1],
+            "@SystemGreeting<~>EOF System",
+            "[<Voice>] Fresh EOF line.",
+            "",
+        ]
+        # The final line is one blank, preceded by the content line.
+        assert live_lines[-1] == ""
+        assert live_lines[-2] == "[<Voice>] Fresh EOF line."
+
+        second = push_system(config, "EOF System")
+        assert second.file_path.read_bytes() == first.file_path.read_bytes()
+
+    def test_push_collapses_multiple_trailing_blanks_to_one(self, mock_config):
+        """Multiple trailing blanks before a boundary collapse to exactly one."""
+        write_content(
+            system_name="Collapse System",
+            content_block=(
+                "@SystemGreeting<~>Collapse System\n"
+                "[<Voice>] Collapsed line.\n"
+            ),
+        )
+        config = config_module.get_config()
+        generated_lines = system_colonization_path(config).read_text(
+            encoding="utf-8"
+        ).splitlines()
+        assert generated_lines[-1] == "[<Voice>] Collapsed line."
+
+        custom_file = mock_config.live / "EDCoPilot.SpeechExtensions.Custom.txt"
+        custom_file.write_text(
+            "# EDCoPilot Speech Extensions\n"
+            "\n"
+            "@SystemGreeting<~>Collapse System\n"
+            "stale line\n"
+            "\n"
+            "\n"
+            "\n"
+            "<!-- Prompted-By: CMDR Other\n"
+            "<!-- Authored-By: 🤖 OtherModel\n"
+            "@StationGreeting<~>Other System<~>Other Station\n"
+            "[<Voice>] Other content.\n",
+            encoding="utf-8",
+            newline="\r\n",
+        )
+
+        first = push_system(config, "Collapse System")
+        live_lines = first.file_path.read_text(encoding="utf-8").splitlines()
+        assert live_lines == [
+            "# EDCoPilot Speech Extensions",
+            "",
+            generated_lines[0],
+            generated_lines[1],
+            "@SystemGreeting<~>Collapse System",
+            "[<Voice>] Collapsed line.",
+            "",
+            "<!-- Prompted-By: CMDR Other",
+            "<!-- Authored-By: 🤖 OtherModel",
+            "@StationGreeting<~>Other System<~>Other Station",
+            "[<Voice>] Other content.",
+        ]
+        # Only the header blank and the single collapsed boundary blank remain.
+        assert live_lines.count("") == 2
+        content_index = live_lines.index("[<Voice>] Collapsed line.")
+        assert live_lines[content_index + 1] == ""
+        assert live_lines[content_index + 2] == "<!-- Prompted-By: CMDR Other"
+
+        second = push_system(config, "Collapse System")
+        assert second.file_path.read_bytes() == first.file_path.read_bytes()
+
+    def test_push_does_not_double_blank_when_rendering_ends_blank(self, mock_config):
+        """A rendering that already ends with a blank does not gain another."""
+        # Craft the family file with a trailing blank line so the block's
+        # rendering genuinely ends with a blank line when pushed.
+        config = config_module.get_config()
+        generated = system_colonization_path(config)
+        generated.parent.mkdir(parents=True, exist_ok=True)
+        generated.write_text(
+            "<!-- Prompted-By: CMDR Test\n"
+            "<!-- Authored-By: 🤖 TestModel\n"
+            "@BlockA<~>Alpha System\n"
+            "line A\n"
+            "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+
+        custom_file = mock_config.live / "EDCoPilot.SpeechExtensions.Custom.txt"
+        custom_file.write_text(
+            "# EDCoPilot Speech Extensions\n"
+            "\n"
+            "@BlockA<~>Alpha System\n"
+            "stale line A\n"
+            "\n"
+            "@UnmanagedTag<~>Unrelated\n"
+            "[<Voice>] Unmanaged content.\n",
+            encoding="utf-8",
+            newline="\r\n",
+        )
+
+        first = push_system(config, "Alpha System")
+        live_lines = first.file_path.read_text(encoding="utf-8").splitlines()
+        assert live_lines == [
+            "# EDCoPilot Speech Extensions",
+            "",
+            "<!-- Prompted-By: CMDR Test",
+            "<!-- Authored-By: 🤖 TestModel",
+            "@BlockA<~>Alpha System",
+            "line A",
+            "",
+            "@UnmanagedTag<~>Unrelated",
+            "[<Voice>] Unmanaged content.",
+        ]
+        # Exactly one blank between the rendering and the unmanaged tag.
+        content_index = live_lines.index("line A")
+        assert live_lines[content_index + 1] == ""
+        assert live_lines[content_index + 2] == "@UnmanagedTag<~>Unrelated"
+        assert live_lines.count("") == 2
+
+        second = push_system(config, "Alpha System")
         assert second.file_path.read_bytes() == first.file_path.read_bytes()
 
     def test_push_is_idempotent(self, mock_config):

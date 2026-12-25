@@ -29,11 +29,14 @@ file, so its contract is the conservative one:
 
 The managed-region walk is ported from ``edcph/write/writer.py::_rebuild``
 (copied, not imported: skills are self-contained by project rule). The port
-differs from edcph in one deliberate way: edcph preserves blank lines
-everywhere; the edcg region rule enumerates its boundaries as (a) any ``@``-tag
-line, (b) a comment line, (c) EOF, so a blank line *inside* a managed region is
-an ordinary content line and is replaced with the rendering. Blank lines outside
-a region are still preserved verbatim.
+differs from edcph in how blank lines interact with a managed region: the
+edcg region rule enumerates its boundaries as (a) any ``@``-tag line, (b) a
+comment line, (c) EOF, so a blank line *inside* the block content is an
+ordinary content line and is replaced with the rendering. A blank line at the
+very END of a consumed region (immediately before the next comment, ``@`` tag,
+or EOF) is preserved as exactly one blank line when the rendering does not
+itself end with a blank line. Blank lines outside a region are still preserved
+verbatim.
 """
 
 from __future__ import annotations
@@ -256,10 +259,11 @@ def _rebuild(
     above a managed run is consumed with it, so re-pushing the same system does
     not grow the file's comments (mirrors edcph's writer).
 
-    A blank line at the very end of a consumed region (immediately before the
-    terminating boundary) is preserved as one blank line before that boundary
-    when the rendering does not itself end with a blank line. Blank lines
-    inside the block content are still replaced by the rendering.
+    One or more trailing blank lines at the very end of a consumed region
+    (immediately before the terminating boundary) collapse to exactly one
+    blank line before that boundary when the rendering does not itself end
+    with a blank line. Blank lines inside the block content are still replaced
+    by the rendering.
 
     Returns the rebuilt lines and the set of preserved (unmanaged) tag names.
     """
