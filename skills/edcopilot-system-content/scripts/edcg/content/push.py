@@ -256,6 +256,11 @@ def _rebuild(
     above a managed run is consumed with it, so re-pushing the same system does
     not grow the file's comments (mirrors edcph's writer).
 
+    A blank line at the very end of a consumed region (immediately before the
+    terminating boundary) is preserved as one blank line before that boundary
+    when the rendering does not itself end with a blank line. Blank lines
+    inside the block content are still replaced by the rendering.
+
     Returns the rebuilt lines and the set of preserved (unmanaged) tag names.
     """
     out: list[str] = []
@@ -263,10 +268,20 @@ def _rebuild(
     emitted: set[str] = set()
     target_tags = set(renderings)
     current: Optional[str] = None  # the managed tag whose region we are in
+    trailing_blank = False  # a blank line was the last line consumed in current
+
+    def _rendering_ends_with_blank(tag: str) -> bool:
+        rendering = renderings.get(tag) or []
+        return bool(rendering) and not rendering[-1].strip()
 
     for index, line in enumerate(lines):
         stripped = line.strip()
         if stripped.startswith("@"):
+            if current is not None:
+                if trailing_blank and not _rendering_ends_with_blank(current):
+                    out.append("")
+                current = None
+                trailing_blank = False
             tag = stripped[1:].strip() or None
             if tag is not None and tag in target_tags:
                 if tag not in emitted:
@@ -275,9 +290,9 @@ def _rebuild(
                 # The managed @ line and everything below it up to the next
                 # boundary is consumed, not appended.
                 current = tag
+                trailing_blank = False
             else:
                 out.append(line)
-                current = None
                 if tag:
                     preserved.add(tag)
             continue
@@ -291,12 +306,17 @@ def _rebuild(
             # region is still open would be appended here AND re-emitted inside
             # the later block's rendering, duplicating it on every push.
             if stripped.startswith("<!--"):
+                if trailing_blank and not _rendering_ends_with_blank(current):
+                    out.append("")
                 current = None
+                trailing_blank = False
                 if _is_provenance_comment_line(stripped) and _run_ends_above_managed(
                     lines, index, target_tags
                 ):
                     continue
                 out.append(line)
+            else:
+                trailing_blank = stripped == ""
             continue
         if stripped.startswith("<!--"):
             # A run of provenance/attribution comment lines directly above a
@@ -309,6 +329,9 @@ def _rebuild(
             out.append(line)
             continue
         out.append(line)
+
+    if current is not None and trailing_blank and not _rendering_ends_with_blank(current):
+        out.append("")
 
     # Append the managed blocks not yet present, in generated-file order.
     for tag, rendering in renderings.items():

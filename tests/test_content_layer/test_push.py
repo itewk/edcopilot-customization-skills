@@ -340,6 +340,120 @@ class TestPushSystem:
         # seeded ones remain.
         assert live_lines.count("") == 2
 
+    def test_push_preserves_blank_before_next_attribution_pair(self, mock_config):
+        """A trailing blank before the next block's attribution pair survives.
+
+        The generated family file holds ONE block, so its rendering carries no
+        trailing separator blank. The live file has the managed block mid-file,
+        followed by a blank line and then another block's attribution pair +
+        tag. The consumed region's trailing blank must be re-emitted as exactly
+        one blank line before that next attribution pair, which stays untouched;
+        a second push is byte-identical.
+        """
+        write_content(
+            system_name="Alpha System",
+            content_block=(
+                "@SystemGreeting<~>Alpha System\n"
+                "[<Voice>] Alpha line.\n"
+            ),
+        )
+        config = config_module.get_config()
+        generated_lines = system_colonization_path(config).read_text(
+            encoding="utf-8"
+        ).splitlines()
+        # One block, no trailing blank in the rendering.
+        assert generated_lines[-1] == "[<Voice>] Alpha line."
+
+        custom_file = mock_config.live / "EDCoPilot.SpeechExtensions.Custom.txt"
+        custom_file.write_text(
+            "# EDCoPilot Speech Extensions\n"
+            "\n"
+            "<!-- Prompted-By: Old Author\n"
+            "<!-- Authored-By: 🤖 OldModel\n"
+            "@SystemGreeting<~>Alpha System\n"
+            "stale line one\n"
+            "stale line two\n"
+            "\n"
+            "<!-- Prompted-By: CMDR Other\n"
+            "<!-- Authored-By: 🤖 OtherModel\n"
+            "@StationGreeting<~>Other System<~>Other Station\n"
+            "[<Voice>] Other content.\n",
+            encoding="utf-8",
+            newline="\r\n",
+        )
+
+        first = push_system(config, "Alpha System")
+        live_lines = first.file_path.read_text(encoding="utf-8").splitlines()
+        generated_prompt, generated_authored = generated_lines[0], generated_lines[1]
+        assert live_lines == [
+            "# EDCoPilot Speech Extensions",
+            "",
+            generated_prompt,
+            generated_authored,
+            "@SystemGreeting<~>Alpha System",
+            "[<Voice>] Alpha line.",
+            "",
+            "<!-- Prompted-By: CMDR Other",
+            "<!-- Authored-By: 🤖 OtherModel",
+            "@StationGreeting<~>Other System<~>Other Station",
+            "[<Voice>] Other content.",
+        ]
+        # Exactly one blank line between the new content and the next pair.
+        content_index = live_lines.index("[<Voice>] Alpha line.")
+        assert live_lines[content_index + 1] == ""
+        assert live_lines[content_index + 2] == "<!-- Prompted-By: CMDR Other"
+        assert live_lines[content_index + 3] == "<!-- Authored-By: 🤖 OtherModel"
+
+        # Re-pushing is byte-idempotent.
+        second = push_system(config, "Alpha System")
+        assert second.file_path.read_bytes() == first.file_path.read_bytes()
+
+    def test_push_preserves_blank_before_unmanaged_tag(self, mock_config):
+        """A trailing blank before a following unmanaged @ tag survives as one."""
+        write_content(
+            system_name="Tag Boundary System",
+            content_block=(
+                "@ManagedTag<~>Tag Boundary System\n"
+                "fresh line.\n"
+            ),
+        )
+        config = config_module.get_config()
+        generated_lines = system_colonization_path(config).read_text(
+            encoding="utf-8"
+        ).splitlines()
+        assert generated_lines[-1] == "fresh line."
+
+        custom_file = mock_config.live / "EDCoPilot.SpeechExtensions.Custom.txt"
+        custom_file.write_text(
+            "# EDCoPilot Speech Extensions\n"
+            "\n"
+            "@ManagedTag<~>Tag Boundary System\n"
+            "stale line one\n"
+            "stale line two\n"
+            "\n"
+            "@UnmanagedTag<~>Other System\n"
+            "[<Voice>] Unmanaged content.\n",
+            encoding="utf-8",
+            newline="\r\n",
+        )
+
+        first = push_system(config, "Tag Boundary System")
+        live_lines = first.file_path.read_text(encoding="utf-8").splitlines()
+        assert live_lines == [
+            "# EDCoPilot Speech Extensions",
+            "",
+            generated_lines[0],
+            generated_lines[1],
+            "@ManagedTag<~>Tag Boundary System",
+            "fresh line.",
+            "",
+            "@UnmanagedTag<~>Other System",
+            "[<Voice>] Unmanaged content.",
+        ]
+
+        second = push_system(config, "Tag Boundary System")
+        assert second.file_path.read_bytes() == first.file_path.read_bytes()
+
     def test_push_is_idempotent(self, mock_config):
         """Pushing the same generated content twice: identical bytes, no new commit.
 
