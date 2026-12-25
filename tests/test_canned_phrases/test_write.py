@@ -2,7 +2,7 @@
 
 Every test is hermetic: tmp_path fixtures and monkeypatched environment only,
 no real EDCoPilot folders, no network. The write mechanics in
-``edcph.install.writer`` are tested directly; the CLI path is tested through
+``edcph.write.writer`` are tested directly; the CLI path is tested through
 ``edcph.cli.main`` with the ``clean_env`` fixture isolating the environment.
 """
 
@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 from edcph import cli
-from edcph.install.writer import push_family, write_family, PayloadError, validate_payload
+from edcph.write.writer import push_family, write_family, PayloadError, validate_payload
 
 
 def valid_payload():

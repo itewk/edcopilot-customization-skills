@@ -29,7 +29,7 @@ from typing import Mapping
 
 from edcph import __version__
 from edcph.common import config
-from edcph.install.writer import (
+from edcph.write.writer import (
     PayloadError,
     push_family,
     refresh_generated_readme,

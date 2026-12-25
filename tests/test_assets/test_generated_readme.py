@@ -35,7 +35,7 @@ if str(EDCPH_SCRIPTS) not in sys.path:
 from edcg import cli as edcg_cli
 from edcg.content.custom_file import refresh_generated_readme as edcg_refresh
 from edcph import cli as edcph_cli
-from edcph.install.writer import refresh_generated_readme as edcph_refresh
+from edcph.write.writer import refresh_generated_readme as edcph_refresh
 
 
 def test_readme_assets_are_identical():

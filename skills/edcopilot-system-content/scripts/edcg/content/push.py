@@ -27,7 +27,7 @@ file, so its contract is the conservative one:
   ``edcg: deploy <system>`` with the co-author trailer in the RUNTIME repo.
   The content repo must not gain a commit from push.
 
-The managed-region walk is ported from ``edcph/install/writer.py::_rebuild``
+The managed-region walk is ported from ``edcph/write/writer.py::_rebuild``
 (copied, not imported: skills are self-contained by project rule). The port
 differs from edcph in one deliberate way: edcph preserves blank lines
 everywhere; the edcg region rule enumerates its boundaries as (a) any ``@``-tag
@@ -79,7 +79,7 @@ class PushResult:
 
 
 # ---------------------------------------------------------------------------
-# Line classification (ported from edcph/install/writer.py)
+# Line classification (ported from edcph/write/writer.py)
 # ---------------------------------------------------------------------------
 
 
@@ -236,7 +236,7 @@ def _select_target_blocks(
 
 
 # ---------------------------------------------------------------------------
-# The managed-region walk (ported from edcph/install/writer.py::_rebuild)
+# The managed-region walk (ported from edcph/write/writer.py::_rebuild)
 # ---------------------------------------------------------------------------
 
 

@@ -2,7 +2,7 @@
 
 Every test is hermetic: tmp_path fixtures and monkeypatched environment only,
 no real EDCoPilot folders, no network. The push mechanics in
-``edcph.install.writer`` are tested directly; the CLI path is tested through
+``edcph.write.writer`` are tested directly; the CLI path is tested through
 ``edcph.cli.main`` with the ``clean_env`` fixture isolating the environment.
 """
 
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 from edcph import cli
-from edcph.install.writer import push_family
+from edcph.write.writer import push_family
 
 
 def valid_payload():
@@ -70,7 +70,7 @@ def test_push_deploys_family_to_live(tmp_path):
     payload = valid_payload()
 
     # Write the family file first
-    from edcph.install.writer import write_family
+    from edcph.write.writer import write_family
 
     write_family(payload, family)
 
@@ -100,7 +100,7 @@ def test_push_preserves_unmanaged_lines(tmp_path):
     payload = valid_payload()
 
     # Write the family file with just the Greeting block
-    from edcph.install.writer import write_family
+    from edcph.write.writer import write_family
 
     write_family(payload, family)
 
@@ -175,7 +175,7 @@ def test_push_backup_goes_to_state_dir(tmp_path):
     payload = valid_payload()
 
     # Write the family file first
-    from edcph.install.writer import write_family
+    from edcph.write.writer import write_family
 
     write_family(payload, family)
 
@@ -203,7 +203,7 @@ def test_push_skips_backup_for_new_file(tmp_path):
     payload = valid_payload()
 
     # Write the family file first
-    from edcph.install.writer import write_family
+    from edcph.write.writer import write_family
 
     write_family(payload, family)
 
@@ -229,7 +229,7 @@ def test_push_utf8_no_bom(tmp_path):
     payload["blocks"][0]["lines"] = ["Café phrase", "naïve line"]
 
     # Write the family file first
-    from edcph.install.writer import write_family
+    from edcph.write.writer import write_family
 
     write_family(payload, family)
 
@@ -259,7 +259,7 @@ def test_push_preserves_crlf(tmp_path):
     payload["blocks"][0]["lines"] = ["fresh line"]
 
     # Write the family file first
-    from edcph.install.writer import write_family
+    from edcph.write.writer import write_family
 
     write_family(payload, family)
 
@@ -285,7 +285,7 @@ def test_push_new_file_uses_os_linesep(tmp_path):
     payload["blocks"][0]["lines"] = ["one", "two"]
 
     # Write the family file first
-    from edcph.install.writer import write_family
+    from edcph.write.writer import write_family
 
     write_family(payload, family)
 
@@ -319,7 +319,7 @@ def test_push_consumes_old_two_line_pair_above_managed_run(tmp_path):
     payload["provenance"]["thinking_level"] = "medium"
 
     # Write the family file first
-    from edcph.install.writer import write_family
+    from edcph.write.writer import write_family
 
     write_family(payload, family)
 
@@ -357,7 +357,7 @@ def test_push_preserves_pair_above_unmanaged_run(tmp_path):
     payload["blocks"][0]["tag"] = "ManagedTag"
 
     # Write the family file first
-    from edcph.install.writer import write_family
+    from edcph.write.writer import write_family
 
     write_family(payload, family)
 
@@ -385,7 +385,7 @@ def test_push_consumes_old_closed_provenance_line(tmp_path):
     payload = valid_payload()
 
     # Write the family file first
-    from edcph.install.writer import write_family
+    from edcph.write.writer import write_family
 
     write_family(payload, family)
 
@@ -467,7 +467,7 @@ def test_push_idempotent_second_run(tmp_path):
     payload = valid_payload()
 
     # Write the family file first
-    from edcph.install.writer import write_family
+    from edcph.write.writer import write_family
 
     write_family(payload, family)
 
