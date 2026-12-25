@@ -669,43 +669,54 @@ class TestPushSystem:
         assert "<!-- Authored-By: 🤖 TestModel" in live_content
 
     def test_push_legacy_marker_reemitted_and_idempotent(self, mock_config):
-        """A legacy closed marker above its target tag is re-emitted, once.
+        """A legacy marker selects by system=<slug> and re-emits once above its tag.
 
-        Push selection matches the legacy marker's ``system=<slug>`` field and
-        the rendering keeps the single-line marker above the deployed block
-        (push.py's legacy branch). A second push is byte-idempotent.
+        The tag line deliberately does NOT contain the pushed system name
+        (``Other System``), so tag-name containment cannot select the block:
+        the only way it can deploy is the legacy marker's exact ``system=<slug>``
+        match (``alpha-system`` for ``Alpha System``). The rendering re-emits
+        the single-line marker directly above the tag line (push.py's legacy
+        branch), exactly once, and a second push is byte-idempotent.
         """
         config = config_module.get_config()
         generated = system_colonization_path(config)
         generated.parent.mkdir(parents=True, exist_ok=True)
         legacy_marker = (
             "<!-- provenance: generator=edcopilot_customization_generator, "
-            "version=2.0.0, system=legacy-system, prompted-by=CMDR Test, "
+            "version=2.0.0, system=alpha-system, prompted-by=CMDR Test, "
             "authored-by=🤖 TestModel using edcopilot-system-content@2.0.0, "
             "timestamp=2026-01-01T00:00:00Z -->"
         )
         generated.write_text(
             legacy_marker + "\n"
-            "@SystemGreeting<~>Legacy System\n"
+            "@SystemGreeting<~>Other System\n"
             "[<Voice>] Legacy greeting line.\n",
             encoding="utf-8",
             newline="\n",
         )
 
-        result = push_system(config, "Legacy System")
+        result = push_system(config, "Alpha System")
 
         assert result.deployed_tags == 1
-        live_content = result.file_path.read_text(encoding="utf-8")
-        assert "@SystemGreeting<~>Legacy System" in live_content
-        assert "Legacy greeting line." in live_content
-        # The legacy marker is re-emitted in the live file, not dropped.
-        assert legacy_marker in live_content
-        assert live_content.count(legacy_marker) == 1
+        live_lines = result.file_path.read_text(encoding="utf-8").splitlines()
+        assert "@SystemGreeting<~>Other System" in live_lines
+        assert "[<Voice>] Legacy greeting line." in live_lines
+        # The legacy marker is re-emitted directly above the tag line, once.
+        assert live_lines.count(legacy_marker) == 1
+        marker_index = live_lines.index(legacy_marker)
+        tag_index = live_lines.index("@SystemGreeting<~>Other System")
+        assert tag_index == marker_index + 1
+        assert live_lines[tag_index + 1] == "[<Voice>] Legacy greeting line."
 
         # Re-pushing is byte-idempotent and does not duplicate the marker.
-        second = push_system(config, "Legacy System")
+        second = push_system(config, "Alpha System")
         assert second.file_path.read_bytes() == result.file_path.read_bytes()
-        assert second.file_path.read_text(encoding="utf-8").count(legacy_marker) == 1
+        second_lines = second.file_path.read_text(encoding="utf-8").splitlines()
+        assert second_lines.count(legacy_marker) == 1
+        assert (
+            second_lines.index("@SystemGreeting<~>Other System")
+            == second_lines.index(legacy_marker) + 1
+        )
 
 
 class TestPushCLI:
