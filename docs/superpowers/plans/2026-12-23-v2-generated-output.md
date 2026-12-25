@@ -468,7 +468,7 @@ git commit -m "feat: release 2.0.0 — generated-output separation"
 - [ ] **Step 1: Restructure with git mv**
 
 ```powershell
-cd F:\Users\Ian\Development\EDCoPilot-customization\CMDR-Skyrunner42-EDCoPilot-Customization-Context
+cd <path-to-context-repo>
 git mv phrases context\npc-phrases
 git mv systems context\systems
 ```
