@@ -1548,6 +1548,24 @@ class TestValidateContentAPI:
             (f.rule, f.severity, f.message) for f in legacy_result.findings
         )
 
+        # Line numbers are relative to the block's first line (1 = block start).
+        # Pair block: Prompted-By=1, Authored-By=2, tag=3, phrase=4.
+        assert {(f.rule, f.severity): f.line for f in pair_result.findings} == {
+            ("content.bounds", "error"): 3,
+            ("filters.allbusiness", "error"): 3,
+            ("filters.fallback", "error"): 3,
+            ("format.tag_shape", "error"): 3,
+            ("syntax.filter_known", "error"): 4,
+        }
+        # Legacy block: marker=1, tag=2, phrase=3.
+        assert {(f.rule, f.severity): f.line for f in legacy_result.findings} == {
+            ("content.bounds", "error"): 2,
+            ("filters.allbusiness", "error"): 2,
+            ("filters.fallback", "error"): 2,
+            ("format.tag_shape", "error"): 2,
+            ("syntax.filter_known", "error"): 3,
+        }
+
 
 # ============================================================
 # Parsing helper tests
@@ -1619,6 +1637,59 @@ Line 2.
         assert content_obj.authored_from == 1
         assert len(content_obj.tags) == 1
         assert content_obj.tags[0].kind == "SystemGreeting"
+
+    def test_parse_content_pair_provenance_is_sentinel(self, tmp_path):
+        """A pair-shaped block tags provenance with the non-empty sentinel."""
+        content = """<!-- Prompted-By: CMDR Test
+<!-- Authored-By: 🤖 TestModel
+@SystemGreeting<~>Test System
+Authored line.
+"""
+        content_file = tmp_path / "content.txt"
+        content_file.write_text(content, encoding="utf-8", newline="\r\n")
+
+        base = load_base_config(RULE_DATA_DIR)
+        kinds = load_kinds(base)
+        content_obj = parse_content(content_file, PROVENANCE_RE, kinds)
+
+        tag = content_obj.tags[0]
+        assert tag.provenance == {"attribution": "two-line"}
+        assert tag.provenance  # non-empty, distinguishable from unattributed {}
+        # Each pair line stores its own fresh dict.
+        assert content_obj.provenance[0][1] is not content_obj.provenance[1][1]
+
+    def test_parse_content_legacy_provenance_is_parsed_kv(self, tmp_path):
+        """A legacy closed marker's parsed kv body is the tag's provenance."""
+        content = """<!-- provenance: tool=test, model=test -->
+@SystemGreeting<~>Test System
+Authored line.
+"""
+        content_file = tmp_path / "content.txt"
+        content_file.write_text(content, encoding="utf-8", newline="\r\n")
+
+        base = load_base_config(RULE_DATA_DIR)
+        kinds = load_kinds(base)
+        content_obj = parse_content(content_file, PROVENANCE_RE, kinds)
+
+        assert content_obj.tags[0].provenance == {"tool": "test", "model": "test"}
+
+    def test_parse_content_tag_before_marker_has_empty_provenance(self, tmp_path):
+        """A tag above any attribution marker is unattributed: provenance {}."""
+        content = """@SystemGreeting<~>Unmanaged System
+Default line.
+<!-- provenance: tool=test, model=test -->
+@SystemGreeting<~>Test System
+Authored line.
+"""
+        content_file = tmp_path / "content.txt"
+        content_file.write_text(content, encoding="utf-8", newline="\r\n")
+
+        base = load_base_config(RULE_DATA_DIR)
+        kinds = load_kinds(base)
+        content_obj = parse_content(content_file, PROVENANCE_RE, kinds)
+
+        assert content_obj.tags[0].provenance == {}
+        assert content_obj.tags[1].provenance == {"tool": "test", "model": "test"}
 
     def _pair_shape_lines(self):
         """A file whose authored region opens with the two-line pair shape.

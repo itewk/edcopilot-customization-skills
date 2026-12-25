@@ -107,6 +107,9 @@ class Tag:
     phrases: list[Phrase] = field(default_factory=list)
     marker_line: int | None = None
     imports: list[tuple[int, str]] = field(default_factory=list)
+    # Attribution provenance: the parsed key=value body of the legacy closed
+    # marker directly above the tag, {"attribution": "two-line"} for the
+    # two-line pair shape, or {} when the tag has no attribution above it.
     provenance: dict = field(default_factory=dict)
 
     def _part(self, role: str) -> str | None:
@@ -495,9 +498,10 @@ def parse_content(path: Path, prov_pattern: re.Pattern, kinds: dict[str, Kind]) 
             provenance.append((idx, parse_kv(m.group("body"))))
             continue
         # Recognise the two-line pair shape (edcph convention) additively:
-        # these lines open the authored region but carry no kv body.
+        # these lines open the authored region but carry no kv body. A fresh
+        # sentinel dict distinguishes them from an unattributed tag ({}).
         if _is_provenance_comment_line(line.strip()):
-            provenance.append((idx, {}))
+            provenance.append((idx, {"attribution": "two-line"}))
             continue
         tm = TAG_RE.match(line)
         if tm:
@@ -1268,15 +1272,18 @@ def validate_content(
             provenance_indices.append(idx)
     
     if provenance_indices:
-        # Use content from the LAST provenance marker onwards
+        # Use content from the start of the LAST contiguous attribution-comment
+        # run onwards: for a two-line pair that is the Prompted-By line, for a
+        # legacy marker the marker line itself.
         block_start = provenance_indices[-1]
+        while block_start > 0 and _is_provenance_comment_line(
+            lines[block_start - 1].rstrip("\r\n").strip()
+        ):
+            block_start -= 1
         block_lines = lines[block_start:]
-        # Line offset for converting absolute to relative line numbers
-        line_offset = block_start + 1  # 1-indexed
     else:
         # No provenance marker - validate entire content
         block_lines = lines
-        line_offset = 1
     
     block_content = "".join(block_lines)
     
@@ -1337,15 +1344,11 @@ def validate_content(
         rules=merged_rules,
     )
     
-    # Run all rule implementations
+    # Run all rule implementations. parse_content ran on block_content, so
+    # every finding line is already 1-based relative to the block's first line.
     for _impl, rule_ids, fn in implementations(merged_rules):
         if any(ctx.rule(rule_id).get("severity", "error") != "off" for rule_id in rule_ids):
             fn(ctx)
-    
-    # Adjust line numbers to be relative to block start
-    for finding in ctx.findings:
-        if finding.line is not None:
-            finding.line = finding.line - line_offset + 1
     
     # Sort findings by severity, then rule, then line
     findings = sorted(ctx.findings, key=lambda f: (
