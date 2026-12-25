@@ -4,7 +4,7 @@ description: Generate canned NPC phrase overrides for EDCoPilot speech extension
 license: GPL-3.0
 compatibility: Requires Windows (EDCoPilot), Python 3.14+
 metadata:
-  version: "2.0.0"
+  version: "2.0.1"
 ---
 
 # EDCoPilot Canned Phrases
@@ -196,7 +196,7 @@ payload's managed blocks into the generated family file
 `lmstudio/qwen/qwen4-35b-a3b`) and `thinking_level` (that model's reasoning
 effort, e.g. `medium`); the writer builds each block's Authored-By comment
 from them as `<!-- Authored-By: 🤖 OpenCode (<model>#<thinking_level>) using
-edcopilot-canned-phrases@2.0.0`. There is
+edcopilot-canned-phrases@2.0.1`. There is
 no `replace` field: the `@Associate` mechanism already performs the
 replacement, and the wiki's `REPLACE` keyword is an event-tag feature outside
 this skill's scope.

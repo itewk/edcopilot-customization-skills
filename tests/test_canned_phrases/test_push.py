@@ -341,7 +341,7 @@ def test_push_consumes_old_two_line_pair_above_managed_run(tmp_path):
     assert "<!-- Prompted-By: CMDR Skyrunner42" in text1
     assert (
         "<!-- Authored-By: 🤖 OpenCode (muse-spark-1.3-contributor#medium)"
-        " using edcopilot-canned-phrases@2.0.0"
+        " using edcopilot-canned-phrases@2.0.1"
     ) in text1
     # no orphans and no growth on a second push
     push_family(family, live, state)

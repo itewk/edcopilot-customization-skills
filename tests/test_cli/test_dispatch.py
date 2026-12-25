@@ -181,10 +181,10 @@ def test_unknown_command_is_a_usage_error():
 def test_version_prints_the_release_version(capsys):
     assert cli.main(["version"]) == 0
     assert capsys.readouterr().out.strip() == __version__
-    assert __version__ == "2.0.0"
+    assert __version__ == "2.0.1"
     # The provenance string written into the custom file carries the same
     # release version.
-    assert VERSION == "2.0.0"
+    assert VERSION == "2.0.1"
 
 
 def test_validate_definition_prints_json_and_fails_on_errors(capsys):

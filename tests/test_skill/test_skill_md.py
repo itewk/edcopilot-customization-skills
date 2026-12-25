@@ -394,7 +394,7 @@ class TestFrontmatter:
         from edcg import __version__
 
         data, _ = _body()
-        assert data["metadata"]["version"] == "2.0.0"
+        assert data["metadata"]["version"] == "2.0.1"
         assert data["metadata"]["version"] == __version__
 
 

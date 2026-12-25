@@ -131,7 +131,7 @@ payload's managed blocks into the generated family file
   `provenance.thinking_level` (that model's reasoning effort, e.g.
   "medium"); the writer renders them as the Authored-By comment
   `<!-- Authored-By: 🤖 OpenCode (<model>#<thinking_level>) using
-  edcopilot-canned-phrases@2.0.0`.
+  edcopilot-canned-phrases@2.0.1`.
 - **Surgical replacement**: every non-managed line is preserved verbatim —
   header comments, system-content tags, blank lines. Managed blocks are
   replaced in place, position preserved; new managed blocks are appended.

@@ -289,7 +289,7 @@ def test_write_provenance_comment_per_block(tmp_path):
     expected_pair = [
         "<!-- Prompted-By: commander ünïcode",
         "<!-- Authored-By: 🤖 OpenCode (lmstudio/qwen/qwen4-35b-a3b#medium)"
-        " using edcopilot-canned-phrases@2.0.0",
+        " using edcopilot-canned-phrases@2.0.1",
     ]
     assert len(comment_lines) == 4, "two attribution lines per managed block"
     assert comment_lines == expected_pair * 2
@@ -379,7 +379,7 @@ def test_write_consumes_old_two_line_pair_above_managed_run(tmp_path):
     assert "<!-- Prompted-By: CMDR Skyrunner42" in text1
     assert (
         "<!-- Authored-By: 🤖 OpenCode (muse-spark-1.3-contributor#medium)"
-        " using edcopilot-canned-phrases@2.0.0"
+        " using edcopilot-canned-phrases@2.0.1"
     ) in text1
     # no orphans and no growth on a second write
     write_family(payload, family)
