@@ -88,6 +88,7 @@ class TestBaseRulesLoading:
         expected_syntax_rules = [
             "filter_known",
             "filter_leads",
+            "voice_leads",
             "token_known",
             "token_case",
             "encoding",
@@ -98,6 +99,7 @@ class TestBaseRulesLoading:
             assert "impl" in syntax[rule]
             assert "severity" in syntax[rule]
             assert "why" in syntax[rule]
+        assert syntax["voice_leads"]["severity"] == "warn"
 
     def test_format_rules_exist(self):
         """Test that format rules are defined."""

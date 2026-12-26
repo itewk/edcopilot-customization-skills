@@ -454,6 +454,118 @@ class TestSyntaxVoiceName:
         assert "declared voice" in findings[0].message
 
 
+class TestSyntaxVoiceLeads:
+    """Tests for syntax.voice_leads rule."""
+
+    def test_untagged_spoken_line_is_warn(self, tmp_path):
+        """A spoken line with no leading voice tag is a warning."""
+        content_file = tmp_path / "content.txt"
+        content_file.write_text(
+            "<!-- provenance: tool=test model=test -->\n"
+            "@SystemGreeting<~>Test System\n"
+            "Welcome to the system.\n",
+            encoding="utf-8",
+            newline="\r\n",
+        )
+
+        result = validate_content(
+            _payload(content_file),
+            SYSTEM,
+            house_rules_path=HOUSE_RULES,
+            systems_dir=SYSTEMS_DIR,
+        )
+
+        findings = [f for f in result.findings if f.rule == "syntax.voice_leads"]
+        assert len(findings) == 1
+        assert findings[0].severity == "warn"
+        assert "does not start with a voice tag" in findings[0].message
+
+    def test_voice_led_line_passes(self, tmp_path):
+        """A spoken line led by a voice tag passes."""
+        content_file = tmp_path / "content.txt"
+        content_file.write_text(
+            "<!-- provenance: tool=test model=test -->\n"
+            "@SystemGreeting<~>Test System\n"
+            "[<Foreman>]Welcome to the system.\n",
+            encoding="utf-8",
+            newline="\r\n",
+        )
+
+        result = validate_content(
+            _payload(content_file),
+            SYSTEM,
+            house_rules_path=HOUSE_RULES,
+            systems_dir=SYSTEMS_DIR,
+        )
+
+        assert [f for f in result.findings if f.rule == "syntax.voice_leads"] == []
+
+    def test_filter_before_voice_tag_warns(self, tmp_path):
+        """A filter marker before the voice tag means the line does not lead with one."""
+        content_file = tmp_path / "content.txt"
+        content_file.write_text(
+            "<!-- provenance: tool=test model=test -->\n"
+            "@SystemBroadcast<~>Test System\n"
+            "(allbusiness)[<Voice>]Text.\n",
+            encoding="utf-8",
+            newline="\r\n",
+        )
+
+        result = validate_content(
+            _payload(content_file),
+            SYSTEM,
+            house_rules_path=HOUSE_RULES,
+            systems_dir=SYSTEMS_DIR,
+        )
+
+        findings = [f for f in result.findings if f.rule == "syntax.voice_leads"]
+        assert len(findings) == 1
+
+    def test_station_fact_is_exempt(self, tmp_path):
+        """A Station Fact is a page, not a spoken phrase, so it is exempt."""
+        content_file = tmp_path / "content.txt"
+        content_file.write_text(
+            "<!-- provenance: tool=test model=test -->\n"
+            "@StationFact<~>Test System<~>Test Station\n"
+            "UPDATEDB\n"
+            "img_url=https://example.com/logo.jpg\n"
+            "This fact page carries no voice tag.\n",
+            encoding="utf-8",
+            newline="\r\n",
+        )
+
+        result = validate_content(
+            _payload(content_file),
+            SYSTEM,
+            house_rules_path=HOUSE_RULES,
+            systems_dir=SYSTEMS_DIR,
+        )
+
+        assert [f for f in result.findings if f.rule == "syntax.voice_leads"] == []
+
+    def test_every_untagged_line_reported(self, tmp_path):
+        """Every untagged line in a spoken tag is reported."""
+        content_file = tmp_path / "content.txt"
+        content_file.write_text(
+            "<!-- provenance: tool=test model=test -->\n"
+            "@SystemGreeting<~>Test System\n"
+            "First untagged line.\n"
+            "Second untagged line.\n",
+            encoding="utf-8",
+            newline="\r\n",
+        )
+
+        result = validate_content(
+            _payload(content_file),
+            SYSTEM,
+            house_rules_path=HOUSE_RULES,
+            systems_dir=SYSTEMS_DIR,
+        )
+
+        findings = [f for f in result.findings if f.rule == "syntax.voice_leads"]
+        assert len(findings) == 2
+
+
 class TestSyntaxTokens:
     """Tests for syntax.token_known and syntax.token_case rules."""
 
@@ -1556,6 +1668,7 @@ class TestValidateContentAPI:
             ("filters.fallback", "error"): 3,
             ("format.tag_shape", "error"): 3,
             ("syntax.filter_known", "error"): 4,
+            ("syntax.voice_leads", "warn"): 4,
         }
         # Legacy block: marker=1, tag=2, phrase=3.
         assert {(f.rule, f.severity): f.line for f in legacy_result.findings} == {
@@ -1564,6 +1677,7 @@ class TestValidateContentAPI:
             ("filters.fallback", "error"): 2,
             ("format.tag_shape", "error"): 2,
             ("syntax.filter_known", "error"): 3,
+            ("syntax.voice_leads", "warn"): 3,
         }
 
 

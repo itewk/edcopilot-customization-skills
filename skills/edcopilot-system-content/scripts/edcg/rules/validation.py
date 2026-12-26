@@ -623,6 +623,24 @@ def rule_syntax_filter_leads(ctx: Context) -> None:
                         "as a phrase of its own; put it after the tag")
 
 
+def rule_syntax_voice_leads(ctx: Context) -> None:
+    """A spoken phrase's first character is a voice tag, [<Name>]."""
+    cfg = ctx.rule("syntax.voice_leads")
+    for tag in ctx.content.authored_tags():
+        if not tag.spoken:
+            continue
+        for p in tag.phrases:
+            if VOICE_RE.match(p.raw):
+                continue
+            ctx.add(
+                "syntax.voice_leads",
+                cfg["severity"],
+                p.line,
+                f"{tag.label} line does not start with a voice tag [<Name>] - "
+                "EDCoPilot speaks the untagged text (and any leading filter) aloud",
+            )
+
+
 def rule_syntax_voice_name(ctx: Context) -> None:
     """A voice name is one token: whitespace ends the tag."""
     cfg = ctx.rule("syntax.voice_name")
@@ -1125,6 +1143,7 @@ def rewrite_tag_lines(
 RULE_FUNCTIONS: dict[str, Any] = {
     "rule_syntax_filter_known": rule_syntax_filter_known,
     "rule_syntax_filter_leads": rule_syntax_filter_leads,
+    "rule_syntax_voice_leads": rule_syntax_voice_leads,
     "rule_syntax_voice_name": rule_syntax_voice_name,
     "rule_syntax_tokens": rule_syntax_tokens,
     "rule_syntax_encoding": rule_syntax_encoding,

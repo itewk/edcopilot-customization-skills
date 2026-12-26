@@ -238,6 +238,22 @@ is (allbusiness), generated from lines of exactly this shape. No marker of any
 kind has ever reached that cache from the position after a tag.
 """
 
+[rules.syntax.voice_leads]
+impl = "rule_syntax_voice_leads"
+severity = "warn"
+why = """
+A spoken phrase's first character must be a voice tag, [<Name>], so EDCoPilot
+attributes the line to a speaker. A spoken kind is SystemGreeting,
+SystemBroadcast, StationGreeting or StationChatter; a Station Fact is a page,
+not a spoken phrase, so it carries no voice tag. A line without a leading voice
+tag is spoken in the default voice, and any filter marker or other text ahead
+of the first tag is read aloud as a phrase of its own.
+
+This starts as a warning so existing content keeps validating. Raise it to an
+error in house rules (all.rules.toml) once the content repository's spoken
+lines are voice-tagged.
+"""
+
 [rules.syntax.voice_name]
 impl = "rule_syntax_voice_name"
 severity = "warn"
