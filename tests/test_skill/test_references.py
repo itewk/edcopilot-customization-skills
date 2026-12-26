@@ -584,6 +584,9 @@ class TestWorkflowDetails:
         assert "failure" in lowered
         assert "user decides" in lowered
         assert "custom file was unchanged" in lowered
+        assert "CoPilotLog" in text
+        assert "Session summaries" in text
+        assert "UTC" in text
 
     def test_advisory_gates_are_documented(self):
         text = _read(WORKFLOW)

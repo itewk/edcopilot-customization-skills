@@ -8,6 +8,7 @@ to prove the launcher works from a shell.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -181,10 +182,10 @@ def test_unknown_command_is_a_usage_error():
 def test_version_prints_the_release_version(capsys):
     assert cli.main(["version"]) == 0
     assert capsys.readouterr().out.strip() == __version__
-    assert __version__ == "2.1.0"
+    assert __version__ == "2.3.0"
     # The provenance string written into the custom file carries the same
     # release version.
-    assert VERSION == "2.1.0"
+    assert VERSION == "2.3.0"
 
 
 def test_validate_definition_prints_json_and_fails_on_errors(capsys):
@@ -709,6 +710,250 @@ def test_check_logs_without_a_custom_file_names_that_condition(
     assert report["checked"] is False
     assert "No custom file found" in report["summary"]
     assert "add the markers first" in report["summary"]
+
+
+COPILOT_SUCCESS_LINE = (
+    "updating global database for SpeechExtension tag SystemGreetingAlpha "
+    "Station."
+)
+COPILOT_FAILURE_LINE = (
+    "skipping UPDATEDB for tag StationGreetingAlpha Station "
+    "as station cannot be validated."
+)
+COPILOT_NO_CHANGE_LINE = (
+    "Skipping updates or deletes of custom colonisation data, as "
+    "EDCoPilot.SpeechExtensions.Custom.txt has not changed since last update"
+)
+
+
+def _copilot_anchor() -> datetime:
+    """Fixed UTC noon anchor so content-time conversion is runner-TZ safe."""
+    return datetime(2026, 10, 31, 12, 0, 0, tzinfo=timezone.utc)
+
+
+def _set_mtime(path: Path, moment: datetime) -> None:
+    stamp = int(moment.timestamp())
+    os.utime(path, (stamp, stamp))
+
+
+def _check_logs_copilot_environment(monkeypatch, tmp_path):
+    runtime_root = tmp_path / "runtime"
+    runtime = runtime_root / "User custom files"
+    runtime.mkdir(parents=True)
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    summaries = runtime_root / "Session summaries"
+    summaries.mkdir(parents=True)
+    custom_file = runtime / CUSTOM_FILE_NAME
+    custom_file.write_text("", encoding="utf-8")
+
+    monkeypatch.setenv("EDCG_CONTENT_DEFINITIONS_ROOT", str(tmp_path))
+    monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime_root))
+    monkeypatch.setenv("EDCG_EDCOPILOT_LOGS_DIR", str(logs))
+    return custom_file, logs, summaries
+
+
+def _write_copilot_log(
+    summaries: Path,
+    *,
+    start_utc: datetime,
+    lines: list[tuple[timedelta, str]],
+    end_offset: timedelta = timedelta(minutes=5),
+) -> Path:
+    """Write a CoPilotLog anchored on a local mtime at the session's end.
+
+    Content lines are UTC; the file mtime is the local anchor used to convert
+    them, so every line must sit at or before the end instant.
+    """
+    end_utc = start_utc + end_offset
+    end_local = end_utc.astimezone()
+    path = summaries / (
+        f"CoPilotLog.{end_local.strftime('%Y%m%d-%H%M%S')}.txt"
+    )
+    body = [
+        f"{start_utc.astimezone(timezone.utc).strftime('%H:%M:%S')}   "
+        "INFO - session start",
+    ]
+    for offset, text in lines:
+        stamp = (start_utc + offset).astimezone(timezone.utc)
+        body.append(f"{stamp.strftime('%H:%M:%S')}   INFO - {text}")
+    path.write_text("\n".join(body) + "\n", encoding="utf-8")
+    _set_mtime(path, end_local)
+    return path
+
+
+def _write_gui_log(
+    logs: Path, *, launch_local: datetime, log_text: str
+) -> Path:
+    path = logs / (
+        f"EDCoPilotGUI.log.{launch_local.strftime('%Y%m%d.%H%M%S')}.txt"
+    )
+    path.write_text(log_text + "\n", encoding="utf-8")
+    _set_mtime(path, launch_local)
+    return path
+
+
+def test_check_logs_reads_the_real_app_log(monkeypatch, tmp_path, capsys):
+    custom_file, _, summaries = _check_logs_copilot_environment(
+        monkeypatch, tmp_path
+    )
+    start_utc = _copilot_anchor()
+    _set_mtime(
+        custom_file, start_utc.astimezone() - timedelta(minutes=5)
+    )
+    copilot_log = _write_copilot_log(
+        summaries,
+        start_utc=start_utc,
+        lines=[(timedelta(minutes=1), COPILOT_SUCCESS_LINE)],
+    )
+
+    assert cli.main(["check-logs"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert set(report) == {
+        "checked",
+        "log_path",
+        "since",
+        "failures",
+        "skipped_update",
+        "ok",
+        "summary",
+    }
+    assert report["checked"] is True
+    assert report["log_path"] == str(copilot_log)
+    assert report["failures"] == []
+    assert report["skipped_update"] is False
+    assert report["ok"] is True
+
+
+def test_check_logs_scopes_real_app_log_failures_by_system(
+    monkeypatch, tmp_path, capsys
+):
+    custom_file, _, summaries = _check_logs_copilot_environment(
+        monkeypatch, tmp_path
+    )
+    start_utc = _copilot_anchor()
+    start_local = start_utc.astimezone()
+    _set_mtime(custom_file, start_local - timedelta(minutes=5))
+    _write_copilot_log(
+        summaries,
+        start_utc=start_utc,
+        lines=[(timedelta(minutes=1), COPILOT_FAILURE_LINE)],
+    )
+    _write_system_rules(tmp_path, "alpha", "Alpha")
+    _write_system_rules(tmp_path, "beta", "Beta")
+    since = (start_local - timedelta(minutes=5)).isoformat()
+
+    assert cli.main(
+        ["check-logs", "--since", since, "--system", "Beta"]
+    ) == 0
+    beta = json.loads(capsys.readouterr().out)
+    assert beta["system"] == "Beta"
+    assert beta["failures"] == []
+    assert beta["ok"] is True
+
+    assert cli.main(
+        ["check-logs", "--since", since, "--system", "Alpha"]
+    ) == 1
+    alpha = json.loads(capsys.readouterr().out)
+    assert alpha["system"] == "Alpha"
+    assert alpha["failures"]
+    assert alpha["ok"] is False
+
+
+def test_check_logs_reports_real_app_log_no_change(
+    monkeypatch, tmp_path, capsys
+):
+    custom_file, _, summaries = _check_logs_copilot_environment(
+        monkeypatch, tmp_path
+    )
+    start_utc = _copilot_anchor()
+    start_local = start_utc.astimezone()
+    _set_mtime(custom_file, start_local - timedelta(minutes=5))
+    _write_copilot_log(
+        summaries,
+        start_utc=start_utc,
+        lines=[(timedelta(minutes=1), COPILOT_NO_CHANGE_LINE)],
+    )
+
+    assert cli.main(["check-logs"]) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["checked"] is True
+    assert report["skipped_update"] is True
+    assert report["ok"] is False
+    assert "custom file was unchanged" in report["summary"].lower()
+
+
+def test_check_logs_newer_real_app_log_beats_stale_gui_failure(
+    monkeypatch, tmp_path, capsys
+):
+    custom_file, logs, summaries = _check_logs_copilot_environment(
+        monkeypatch, tmp_path
+    )
+    start_utc = _copilot_anchor()
+    start_local = start_utc.astimezone()
+    _set_mtime(custom_file, start_local - timedelta(hours=1))
+    _write_gui_log(
+        logs,
+        launch_local=start_local - timedelta(minutes=30),
+        log_text=LOG_FAILURE,
+    )
+    copilot_log = _write_copilot_log(
+        summaries,
+        start_utc=start_utc,
+        lines=[(timedelta(minutes=1), COPILOT_SUCCESS_LINE)],
+    )
+
+    assert cli.main(["check-logs"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["checked"] is True
+    assert report["log_path"] == str(copilot_log)
+    assert report["failures"] == []
+    assert report["ok"] is True
+
+
+def test_check_logs_startup_touched_custom_file_still_selects_real_app_log(
+    monkeypatch, tmp_path, capsys
+):
+    custom_file, _, summaries = _check_logs_copilot_environment(
+        monkeypatch, tmp_path
+    )
+    start_utc = _copilot_anchor()
+    start_local = start_utc.astimezone()
+    # EDCoPilot touched the custom file after the session started but before
+    # the update line was written.
+    _set_mtime(custom_file, start_local + timedelta(minutes=1))
+    copilot_log = _write_copilot_log(
+        summaries,
+        start_utc=start_utc,
+        lines=[(timedelta(minutes=2), COPILOT_SUCCESS_LINE)],
+    )
+
+    assert cli.main(["check-logs"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["checked"] is True
+    assert report["log_path"] == str(copilot_log)
+    assert report["ok"] is True
+
+
+def test_check_logs_gui_only_fallback_still_works(
+    monkeypatch, tmp_path, capsys
+):
+    custom_file, logs, _ = _check_logs_copilot_environment(
+        monkeypatch, tmp_path
+    )
+    start_utc = _copilot_anchor()
+    start_local = start_utc.astimezone()
+    _set_mtime(custom_file, start_local - timedelta(minutes=5))
+    gui_log = _write_gui_log(
+        logs, launch_local=start_local, log_text="nothing to see"
+    )
+
+    assert cli.main(["check-logs"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["checked"] is True
+    assert report["log_path"] == str(gui_log)
+    assert report["failures"] == []
+    assert report["ok"] is True
 
 
 # ---------------------------------------------------------------------------
