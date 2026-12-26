@@ -1,0 +1,26 @@
+{
+  "total_conversations": 10,
+  "min_turns": 2,
+  "max_turns": 6,
+  "themes": [
+    {
+      "name": "example-traffic",
+      "description": "Routine arrivals, departures and traffic-control exchanges.",
+      "lore": "",
+      "count": 4,
+      "percent": null
+    },
+    {
+      "name": "example-lore",
+      "description": "Conversations grounded in a local plot or lore thread.",
+      "lore": "",
+      "count": null,
+      "percent": 60
+    }
+  ],
+  "tone": ["procedural, dry station traffic control"],
+  "banned_words": [],
+  "lore_sources": ["context/systems/"],
+  "canon_as_reality": true,
+  "language": "English"
+}

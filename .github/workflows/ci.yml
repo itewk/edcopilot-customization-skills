@@ -49,3 +49,5 @@ jobs:
         python skills/edcopilot-system-content/scripts/edcg.py --help
         python skills/edcopilot-canned-phrases/scripts/edcph.py version
         python skills/edcopilot-canned-phrases/scripts/edcph.py --help
+        python skills/edcopilot-space-chatter/scripts/edcsc.py version
+        python skills/edcopilot-space-chatter/scripts/edcsc.py --help

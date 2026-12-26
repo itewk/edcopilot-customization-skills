@@ -334,6 +334,11 @@ an explicit `push`. Design spec
       with `edcg`, so no shared library, promoted service or stamping build
       was introduced. The remaining planned surface (chit-chat, space chatter)
       stays open.
+    - **Resolved (partially), 2026-12-25:** the third skill,
+      `edcopilot-space-chatter`, arrived for static station Space Chatter
+      (stdlib-only, self-contained); chit-chat remains planned. Galnet-news
+      chatter is planned as a separate self-contained skill (human decision
+      2026-12-25).
 20. **Promote the facts layer to a standalone capability** only if a second
     consumer appears. Do not build it speculatively.
 27. **Unify the sibling skill's provenance comment to the two-line

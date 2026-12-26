@@ -1,9 +1,9 @@
-"""Hermetic tests for the generated/README.md template shipped by both skills.
+"""Hermetic tests for the generated/README.md template shipped by all skills.
 
 These tests verify:
-1. The two assets/generated-readme.md files are byte-identical (Review Focus #4).
+1. The three assets/generated-readme.md files are byte-identical (Review Focus #4).
 2. The README content documents the required mappings and push instructions.
-3. The README refresh is idempotent across skills (edcph write then edcg write).
+3. The README refresh is idempotent across all three skills.
 4. The template asset is neutral (no author identity strings).
 """
 
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-# Add both skill script directories to sys.path for imports
+# Add all skill script directories to sys.path for imports
 EDCG_SCRIPTS = (
     Path(__file__).resolve().parents[2]
     / "skills"
@@ -27,42 +27,46 @@ EDCPH_SCRIPTS = (
     / "edcopilot-canned-phrases"
     / "scripts"
 )
+EDCSC_SCRIPTS = (
+    Path(__file__).resolve().parents[2]
+    / "skills"
+    / "edcopilot-space-chatter"
+    / "scripts"
+)
 if str(EDCG_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(EDCG_SCRIPTS))
 if str(EDCPH_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(EDCPH_SCRIPTS))
+if str(EDCSC_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(EDCSC_SCRIPTS))
 
 from edcg import cli as edcg_cli
 from edcg.content.custom_file import refresh_generated_readme as edcg_refresh
 from edcph import cli as edcph_cli
 from edcph.write.writer import refresh_generated_readme as edcph_refresh
+from edcsc.write.writer import refresh_generated_readme as edcsc_refresh
 
 
 def test_readme_assets_are_identical():
-    """The two assets/generated-readme.md files are byte-identical (Review Focus #4)."""
-    edcg_asset = (
-        Path(__file__).resolve().parents[2]
-        / "skills"
-        / "edcopilot-system-content"
-        / "assets"
-        / "generated-readme.md"
-    )
-    edcph_asset = (
-        Path(__file__).resolve().parents[2]
-        / "skills"
-        / "edcopilot-canned-phrases"
-        / "assets"
-        / "generated-readme.md"
-    )
-    assert edcg_asset.is_file(), f"missing: {edcg_asset}"
-    assert edcph_asset.is_file(), f"missing: {edcph_asset}"
-    edcg_bytes = edcg_asset.read_bytes()
-    edcph_bytes = edcph_asset.read_bytes()
-    assert edcg_bytes == edcph_bytes, "the two template assets differ"
+    """The three assets/generated-readme.md files are byte-identical (Review Focus #4)."""
+    root = Path(__file__).resolve().parents[2] / "skills"
+    assets = [
+        root / "edcopilot-system-content" / "assets" / "generated-readme.md",
+        root / "edcopilot-canned-phrases" / "assets" / "generated-readme.md",
+        root / "edcopilot-space-chatter" / "assets" / "generated-readme.md",
+    ]
+    for asset in assets:
+        assert asset.is_file(), f"missing: {asset}"
+    edcg_bytes = assets[0].read_bytes()
+    edcph_bytes = assets[1].read_bytes()
+    edcsc_bytes = assets[2].read_bytes()
+    assert edcg_bytes == edcph_bytes, "the system/canned templates differ"
+    assert edcg_bytes == edcsc_bytes, "the system/space-chatter templates differ"
 
 
 def test_readme_documents_mapping_and_push():
-    """generated/README.md contains the four required substrings."""
+    """generated/README.md carries the required context/generated, mapping,
+    push and user-token substrings."""
     asset = (
         Path(__file__).resolve().parents[2]
         / "skills"
@@ -73,18 +77,45 @@ def test_readme_documents_mapping_and_push():
     text = asset.read_text(encoding="utf-8")
     # Required content (substring-asserted): the context/ vs generated/ split;
     # the family->destination map (NPC-Phrases.txt AND System-Colonization.txt
-    # both feed EDCoPilot.SpeechExtensions.Custom.txt; folder name = destination
-    # basename); push instructions (edcph.py push / edcg.py push --system <name>,
-    # or manual copy); the note that EDCoPilot's header comments and user-defined
-    # tokens (e.g. @RandomShipName) live only in the live file and push preserves them.
+    # both feed EDCoPilot.SpeechExtensions.Custom.txt; Station-Chatter.txt feeds
+    # EDCoPilot.SpaceChatter.Custom.txt; folder name = destination basename);
+    # push instructions (edcph.py push / edcg.py push --system <name> /
+    # edcsc.py push, or manual copy); the note that EDCoPilot's header comments
+    # and user-defined tokens (e.g. @RandomShipName) live only in the live file
+    # and push preserves them.
     assert "context/" in text
     assert "generated/" in text
     assert "NPC-Phrases.txt" in text
     assert "System-Colonization.txt" in text
+    assert "Station-Chatter.txt" in text
+    assert "EDCoPilot.SpaceChatter.Custom/Station-Chatter.txt" in text
     assert "EDCoPilot.SpeechExtensions.Custom.txt" in text
+    assert "EDCoPilot.SpaceChatter.Custom.txt" in text
     assert "edcph.py push" in text
     assert "edcg.py push --system" in text
+    assert "edcsc.py push" in text
+    assert "context/space-chatter/" in text
     assert "@RandomShipName" in text
+    # Space-chatter family is comment-free and copy-pasteable; provenance is
+    # in the context/space-chatter/ manifest, not in the file; a manual copy
+    # of Station-Chatter.txt over the live custom file works; speech-extension
+    # families keep their attribution comments unchanged.
+    lowered = " ".join(text.split()).lower()
+    assert "no comment lines" in lowered
+    assert "no `replace` line" in lowered
+    assert "comment-free" in lowered
+    assert "copy-pasteable" in lowered
+    assert "provenance" in lowered
+    assert "manifest" in lowered
+    assert "manual copy" in lowered
+    assert "validates" in lowered
+    assert "attribution comments" in lowered
+    # Runtime-repo aware push: a git-backed live folder gets a commit (git
+    # history is the rollback), a non-git folder gets a timestamped backup.
+    assert "git repository" in lowered
+    assert "git history is the rollback" in lowered
+    assert "<state_dir>/backups/" in text
+    assert "after backing up the previous live file" not in lowered
 
 
 def _edcph_payload() -> dict:
@@ -109,7 +140,8 @@ def _edcph_payload() -> dict:
 
 
 def test_readme_is_idempotent_across_skills(tmp_path, monkeypatch):
-    """edcg init + writes, then edcph write: README bytes identical each time."""
+    """edcg init + writes, edcph writes and the edcsc refresh all leave the
+    README bytes identical, so all three skills agree on the shared template."""
     import json
 
     content = tmp_path / "content"
@@ -153,6 +185,19 @@ def test_readme_is_idempotent_across_skills(tmp_path, monkeypatch):
     assert edcph_cli.main(["write", "--payload", str(payload_file)]) == 0
     assert family.read_bytes() == family_before, "README refresh perturbed the family file"
     assert readme.read_bytes() == first, "second edcph write changed the README bytes"
+
+    # edcsc's README refresh: still byte-identical, and the family files are
+    # untouched by the README refresh.
+    edcg_family = (
+        content / "generated" / "EdCoPilot.SpeechExtensions.Custom" / "System-Colonization.txt"
+    )
+    edcg_family_before = edcg_family.read_bytes()
+    edcsc_refresh(readme)
+    assert readme.read_bytes() == first, "edcsc README refresh changed the README bytes"
+    assert family.read_bytes() == family_before, "edcsc README refresh perturbed the NPC family file"
+    assert edcg_family.read_bytes() == edcg_family_before, (
+        "edcsc README refresh perturbed the system family file"
+    )
 
 
 def test_edcph_write_creates_generated_readme_on_an_empty_root(tmp_path, monkeypatch):
@@ -222,18 +267,22 @@ def test_edcg_init_commits_the_readme(tmp_path, monkeypatch):
 def test_readme_template_asset_has_no_identity_strings():
     """The template must be neutral (no author identity, no first-person voice)."""
     import re
-    asset = (
-        Path(__file__).resolve().parents[2]
-        / "skills"
-        / "edcopilot-system-content"
-        / "assets"
-        / "generated-readme.md"
-    )
-    text = asset.read_text(encoding="utf-8")
+    root = Path(__file__).resolve().parents[2] / "skills"
+    assets = [
+        root / "edcopilot-system-content" / "assets" / "generated-readme.md",
+        root / "edcopilot-canned-phrases" / "assets" / "generated-readme.md",
+        root / "edcopilot-space-chatter" / "assets" / "generated-readme.md",
+    ]
     identity_re = re.compile(r"ii-?42|skyrunner42|skyrunner", re.IGNORECASE)
     first_person_re = re.compile(r"\bI\b|\bmy\b|\bI'm\b")
-    assert identity_re.search(text) is None, "author identity leaked into the template"
-    assert first_person_re.search(text) is None, "first-person voice in the template"
+    for asset in assets:
+        text = asset.read_text(encoding="utf-8")
+        assert identity_re.search(text) is None, (
+            f"author identity leaked into {asset}"
+        )
+        assert first_person_re.search(text) is None, (
+            f"first-person voice in {asset}"
+        )
 
 
 if __name__ == "__main__":
