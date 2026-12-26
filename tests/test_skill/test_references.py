@@ -113,7 +113,7 @@ class TestNewSystemInterview:
         assert "station chatter" in phase
         assert "system broadcast" in phase
         assert "station facts" in phase
-        assert "include the filter-mandated lines" in phase.replace("includes", "include")
+        assert "include any filter-mandated lines" in phase
 
     def test_phase_5_is_an_iterative_validation_loop(self):
         phase = _phases(_read(NEW_INTERVIEW))["PHASE 5: VALIDATION LOOP"]
@@ -414,6 +414,8 @@ class TestWritingBrief:
         lowered = text.lower()
         assert "one line per candidate phrase" in lowered
         assert "whole conversation on one line" in lowered
+        assert "Voice leads every spoken line" in text
+        assert "Station Facts are pages and carry no voice tag" in text
         assert "NO `[example]` wrapper" in text
         assert "filter markers" in lowered
         assert "after the voice tag" in lowered
@@ -461,8 +463,8 @@ class TestWritingBrief:
         for marker in ("(allbusiness)", "(vegan)", "(alcohol)", "(profanity)", "(flirt)", "(innuendo)"):
             assert marker in text, f"missing filter {marker}"
         assert "all business" in lowered
+        assert "retired" in lowered
         assert "at least 1 line with no filters" in lowered
-        assert "only `(allbusiness)`" in lowered
         assert "station facts take no filters" in lowered
         assert "banned filters" in lowered
         assert "warn_below" in lowered
@@ -478,7 +480,7 @@ class TestWritingBrief:
             "| StationFact | 1 | 3 |",
         ):
             assert row in text, f"section-bound row drifted: {row}"
-        assert "INCLUDE the filter-mandated lines" in text
+        assert "INCLUDE any mandatory filter lines" in text
         assert "paragraphs after the title" in text
         assert "the title is not a paragraph" in text
         assert "minimum" in text.lower() and "error" in text.lower()
@@ -494,9 +496,9 @@ class TestWritingBrief:
             "content.fact_image",
             "syntax.filter_known",
             "syntax.filter_leads",
+            "syntax.voice_leads",
             "syntax.token_known",
             "syntax.token_case",
-            "filters.allbusiness",
             "filters.fallback",
             "filters.banned",
         ):
@@ -506,6 +508,11 @@ class TestWritingBrief:
         lowered = _lower(WRITING_BRIEF)
         assert "rules.md" in lowered
         assert "validate-content" in lowered
+
+    def test_grounding_guidance_is_present(self):
+        text = _read(WRITING_BRIEF)
+        assert "STAY GROUNDED IN THE DOSSIER" in text
+        assert "running motif" in text
 
 
 class TestRulesReference:

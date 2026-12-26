@@ -44,6 +44,8 @@ a rule without one.
 - `syntax.filter_known` — every `(filter)` marker is on the known list, which is
   also printed in the brief.
 - `syntax.filter_leads` — a filter marker leads the line, after the voice tag.
+- `syntax.voice_leads` — every spoken line starts with a voice tag `[<Name>]`;
+  Station Facts are exempt.
 - `syntax.voice_name` — a voice name is one token, no spaces.
 - `syntax.token_known` — every `<token>` exists in the vocabulary.
 - `syntax.token_case` — a token keeps its documented spelling.
@@ -53,8 +55,11 @@ a rule without one.
 - `filters.vegan.required`, `filters.alcohol.required`,
   `filters.profanity.required`, `filters.flirt.required`,
   `filters.innuendo.required` — the content triggers the marker.
-- `filters.allbusiness` — the All Business floor and its fallback lines.
-- `filters.fallback` — every tag keeps a line that plays for everyone.
+- `filters.allbusiness` — retired by default (`severity = "off"`): no
+  `(allbusiness)` markers are required; a house rules file can re-enable the
+  floor.
+- `filters.fallback` — every spoken tag keeps an unfiltered line; the
+  clean-allbusiness half is off by default.
 - `filters.banned` — a house rule listing markers that must never appear.
 - `content.commander_token` — the player is addressed with `<Commander>`.
 - `content.station_landable` — only landable stations get station content.
@@ -108,8 +113,8 @@ would flatten a nested kind into a patch path. The check itself is still a rule,
 
 Bounds are **per-tag**, not per system: every `@SystemGreeting` and every
 station-specific tag sits between its own minimum and maximum. Counts are
-inclusive of the **filter-mandated lines**, so a minimum of 3 leaves one
-creative line.
+inclusive of any **filter-mandated lines** and every spoken tag keeps one
+unfiltered line, so a minimum of 3 leaves two creative lines.
 
 `StationFact` is bounded by paragraphs inside one block, not by tag count. The
 title is not a paragraph.

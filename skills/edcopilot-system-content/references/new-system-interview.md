@@ -81,7 +81,7 @@ For EACH landable station:
    curiosity, military discipline, hedonistic pleasure port?
 2. **Key characters and voices** — who speaks here? Name 2-4 voices, each with
    a voice tag, role or archetype, personality quirks, and the filters it uses
-   (allbusiness, vegan, and so on).
+   (vegan, alcohol, and so on — (allbusiness) is retired and not used).
    Voice names are ONE token, with no spaces: write `[<PortAuthority>]`, never
    `[<Garrett Control>]`.
 3. **Station-specific lore hooks** — rumours, ongoing events, local conflicts.
@@ -126,8 +126,9 @@ Produce the two required artifacts from Phases 1-3. Read the template first with
 Before writing the rules file, ask how many examples each section should keep,
 offering these defaults: system greeting 3-6 lines, station greeting 4-8,
 station chatter 6-12, system broadcast 8-16, station facts 1-3 paragraphs. The
-counts are total lines per tag and **includes the filter-mandated lines**, so a
-minimum of 3 leaves one creative line. Then ask once:
+counts are total lines per tag and **include any filter-mandated lines**; every
+spoken tag keeps at least one unfiltered line, so a minimum of 3 leaves two
+creative lines. Then ask once:
 "any stations that should carry more or less?" and record only the stations the
 user names. Put the answers in the rules file as `[content.bounds]`, and
 `[content.bounds.stations."<station>"]` for the exceptions. The full semantics

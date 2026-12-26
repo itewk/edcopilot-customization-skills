@@ -38,19 +38,28 @@ gets all three station tags; non-landable sites get none.
 2. **Whole conversation on one line** — use `[<Voice1>]text[<Voice2>]text` for
    multi-character exchanges. A voice name is one token: `[<GarrettControl>]`,
    never `[<Garrett Control>]`.
-3. **NO `[example]` wrapper** — that belongs to chatter files only.
-4. **Tag line format** — `@TagKind<~>system<~>station`.
-5. **Filter markers** go after the voice tag: `[<Voice>](filter)text`, not
-   `(filter)[<Voice>]text`.
-6. **Station Fact format** — tag line, then `img_url=...`, then the title, then
+3. **Voice leads every spoken line** — every line in a spoken tag starts with its voice tag, `[<Voice>]text`, never bare text and never a `(filter)` marker. Station Facts are pages and carry no voice tag.
+4. **NO `[example]` wrapper** — that belongs to chatter files only.
+5. **Tag line format** — `@TagKind<~>system<~>station`.
+6. **Filter markers** go after the voice tag: `[<Voice>](filter)text`, not
+   `(filter)[<Voice>]text`. `(allbusiness)` is retired: do not write it anywhere. Other filter markers go after the voice tag, only where the content needs them and the house rules do not ban them.
+7. **Station Fact format** — tag line, then `img_url=...`, then the title, then
    the paragraphs.
-7. **Station tag naming** — case-sensitive, exact in-game name.
-8. **Attribution pair** — the two-line comment pair (`Prompted-By` /
+8. **Station tag naming** — case-sensitive, exact in-game name.
+9. **Attribution pair** — the two-line comment pair (`Prompted-By` /
    `Authored-By`) marks the start of authored content; the writer inserts one
    pair per tag block.
-9. **Line endings** — CRLF, no BOM.
-10. **Database marker** — `UPDATEDB` is added on the line after a tag by
+10. **Line endings** — CRLF, no BOM.
+11. **Database marker** — `UPDATEDB` is added on the line after a tag by
     `edcg.py markdb add`, after content is written and validated.
+
+## STAY GROUNDED IN THE DOSSIER
+
+Every line must be supported by the system dossier: its §2 lore, §3 tone
+rules, §8 voices and §9 threads. Do not invent a running motif, catchphrase
+or verbal tic the dossier does not establish, and do not repeat an invented
+idea across tags — that is noise, not voice. When a line stops making sense
+in the fiction, rewrite it from the dossier rather than extending the motif.
 
 ## TOKEN VOCABULARY
 
@@ -73,18 +82,21 @@ phrasing.
 
 ## FILTER REQUIREMENTS
 
-### (allbusiness) — All Business Mode
+### (allbusiness) — retired
 
-Applies to `@SystemGreeting`, `@SystemBroadcast`, `@StationGreeting` and
-`@StationChatter`.
+The base `filters.allbusiness` rule is retired by default (`severity = "off"`)
+because the marker does not work in System-Colonization content (a marker
+ahead of a voice tag is read aloud) and the 2026-12-26 ruling removes it.
+Write no `(allbusiness)` markers anywhere; All Business mode silence is
+accepted.
 
-- Every tag in that list MUST have **at least 1 line with `(allbusiness)`**.
-- Every tag MUST also have **at least 1 line with NO filters** (plays for
-  everyone).
-- Every tag MUST have at least 1 line with **ONLY `(allbusiness)`**, which plays
-  in All Business and any other mode.
-
-The warning threshold is `warn_below`; the floor is an error when zero.
+- Every spoken tag MUST have **at least 1 line with NO filters**
+  (`filters.fallback` — plays for everyone).
+- A house rules file may list `(allbusiness)` under **BANNED FILTERS**, or
+  re-enable the floor by patching `[rules.filters.allbusiness]` with
+  `severity = "error"` and `warn_below`, and `require_allbusiness_clean = true`
+  on `[rules.filters.fallback]`.
+- `require_allbusiness_clean` defaults to `false`.
 
 ### (vegan) — Vegan Mode
 
@@ -127,7 +139,8 @@ These rule ids are the ones a writing pass trips over most often:
 - `syntax.filter_leads` — a filter marker leads the line, after the voice.
 - `syntax.token_known` — every `<token>` is known.
 - `syntax.token_case` — token spelling keeps its documented case.
-- `filters.allbusiness` — the All Business floor and fallback lines.
+- `syntax.voice_leads` — every spoken line starts with a voice tag (Station
+  Facts exempt).
 - `filters.fallback` — every tag keeps a line that plays for everyone.
 - `filters.banned` — banned markers never appear.
 
@@ -136,8 +149,9 @@ any of them.
 
 ## SECTION SIZE (minimum and maximum examples)
 
-Counts are total lines per tag and **INCLUDE the filter-mandated lines**, so a
-minimum of 3 leaves one creative line. Station facts count **paragraphs after the title**; the title is not a paragraph.
+Counts are total lines per tag and **INCLUDE any mandatory filter lines**;
+every spoken tag keeps at least one unfiltered line, so a minimum of 3 leaves
+two creative lines. Station facts count **paragraphs after the title**; the title is not a paragraph.
 
 | Kind | Minimum | Maximum |
 |---|---|---|
