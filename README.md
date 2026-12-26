@@ -30,7 +30,7 @@ Build and maintain EDCoPilot station space chatter for Elite Dangerous: intervie
 **Use when:**
 - Create a station space chatter set for conversations at my stations
 - Top up the station traffic chatter in my space chatter file
-- Replace the shipped space chatter with my own conversations
+- Rewrite my station space chatter set from updated themes or rules
 - Review the generated station chatter themes and conversations
 
 ## Installation
@@ -38,10 +38,10 @@ Build and maintain EDCoPilot station space chatter for Elite Dangerous: intervie
 Install the skills using:
 
 ```bash
-npx skills add <your-github-owner>/edcopilot-customization-skills
+npx skills add itewk/edcopilot-customization-skills
 ```
 
-> Note: The `<your-github-owner>` should be replaced with your actual GitHub username or organization name.
+> For a fork, use its GitHub owner instead of `itewk`.
 
 The CLI will ask which harness to enable (Claude Code, Cursor, Codex, OpenCode, Gemini CLI and others) and supports global vs project scope. For harnesses without skills-CLI support: copy the relevant `skills/<skill>/` folder into the harness's skills directory.
 
