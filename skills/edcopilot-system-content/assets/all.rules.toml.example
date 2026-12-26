@@ -13,13 +13,17 @@
 #     the keys below are the only ones that change. That is how the numbers and
 #     the logo below are set without restating a rule that is not yours.
 
-# No profanity, flirt, innuendo or alcohol, anywhere in the authored region.
+# No profanity, flirt, innuendo, alcohol or (allbusiness), anywhere in the
+# authored region.
 #
 # The base rules require content of that kind to be TAGGED, so that a player who
 # switched the mode off does not hear it; this file does not write it in the
-# first place. The tag is the evidence: a line that could carry one of those four
+# first place. The tag is the evidence: a line that could carry one of those
 # filters is a line you do not want, so the rule fails on the tag rather than on
-# a reading of the words - which is what makes it checkable at all.
+# a reading of the words - which is what makes it checkable at all. The
+# (allbusiness) floor is retired by default - the marker does not work in
+# System-Colonization content and is not used - so listing it here keeps a stray
+# marker out at no cost.
 #
 # `rule_filters_banned` ships with the tool and no base rule names it; this is
 # what it was shipped for. The package's validation module lists it under the
@@ -27,13 +31,15 @@
 [rules.filters.banned]
 impl = "rule_filters_banned"
 severity = "error"
-tokens = ["profanity", "flirt", "innuendo", "alcohol"]
+tokens = ["profanity", "flirt", "innuendo", "alcohol", "allbusiness"]
 why = """
-The content this file governs carries no profanity, flirtation, innuendo or
-alcohol. EDCoPilot's requirement is the weaker one - tag it, and let the
-player's own setting decide - and that is the base rule set's. This rule is
-that the content is not written at all, and one of those four filters on a line
-is how a line says it was.
+The content this file governs carries no profanity, flirtation, innuendo,
+alcohol or (allbusiness). EDCoPilot's requirement is the weaker one - tag it,
+and let the player's own setting decide - and that is the base rule set's. This
+rule is that the content is not written at all, and one of those filters on a
+line is how a line says it was. (allbusiness) is retired by default because the
+marker does not work in System-Colonization content, so banning it keeps the
+marker out of the authored region.
 
 Scoped as the content policy is: EDCoPilot's own default content, above the
 first attribution comment line, carries (flirt), and that is its business
@@ -46,10 +52,24 @@ rather than this file's.
 [rules.content.fact_image]
 expected = "https://example.com/your-logo.png"
 
-# Two (allbusiness) lines on a tag that carries a conversation, and one on a
-# station greeting, which is a single short line by design. The base rule holds
-# the floor - a tag with none is silent in All Business mode - and this is the
-# pattern you want above it.
-[rules.filters.allbusiness]
-warn_below = 2
-warn_below_by_kind = { StationGreeting = 1 }
+# The (allbusiness) floor is retired by default. The base rule sets
+# severity = "off" and (allbusiness) markers are not used, because a marker
+# ahead of a voice tag is read aloud in System-Colonization content.
+#
+# A house rules file may ban the marker outright (it is listed in
+# [rules.filters.banned] above) and/or re-enable the floor by adding
+# [rules.filters.allbusiness] with severity = "error" and its warn_below
+# threshold. The commented block below is the shape - two (allbusiness) lines on
+# a tag that carries a conversation, and one on a station greeting, which is a
+# single short line by design:
+#
+# [rules.filters.allbusiness]
+# severity = "error"
+# warn_below = 2
+# warn_below_by_kind = { StationGreeting = 1 }
+#
+# To restore the clean-(allbusiness) half of the fallback check as well, add
+# require_allbusiness_clean = true under [rules.filters.fallback]:
+#
+# [rules.filters.fallback]
+# require_allbusiness_clean = true
