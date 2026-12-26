@@ -791,11 +791,29 @@ Welcome.
 # Filter rule tests (policy rules are not programmatically checked)
 # ============================================================
 
-class TestFiltersAllbusiness:
-    """Tests for filters.allbusiness rule."""
+@pytest.fixture
+def reenabled_allbusiness_rules(tmp_path) -> Path:
+    """House rules that re-enable the retired (allbusiness) floor."""
+    path = tmp_path / "all.rules.toml"
+    path.write_text(
+        '[rules.filters.allbusiness]\n'
+        'severity = "error"\n'
+        'warn_below = 2\n'
+        'warn_below_by_kind = { StationGreeting = 1 }\n',
+        encoding="utf-8",
+    )
+    return path
 
-    def test_no_allbusiness_is_error(self, tmp_path):
-        """Tag with no (allbusiness) lines should be error."""
+
+class TestFiltersAllbusiness:
+    """Tests for filters.allbusiness rule.
+
+    The rule is retired (severity = "off") by default; the re-enable tests pass
+    a house rules file that turns it back on to keep the implementation covered.
+    """
+
+    def test_no_allbusiness_is_not_required_by_default(self, tmp_path):
+        """Tag with no (allbusiness) lines passes: the floor is off by default."""
         content_file = tmp_path / "content.txt"
         content_file.write_text(CONTENT_WITH_NO_ALLBUSINESS, encoding="utf-8", newline="\r\n")
         
@@ -806,16 +824,15 @@ class TestFiltersAllbusiness:
             systems_dir=SYSTEMS_DIR,
         )
         
-        assert not result.passed
         findings = [f for f in result.findings if f.rule == "filters.allbusiness"]
-        assert len(findings) == 1
-        assert findings[0].severity == "error"
-        assert "no (allbusiness) line" in findings[0].message
+        assert len(findings) == 0
+        assert not any(
+            f.severity == "error" and f.rule == "filters.allbusiness"
+            for f in result.findings
+        )
 
-    def test_below_warn_threshold_is_warn(self, tmp_path):
-        """Tag with fewer than warn_below (allbusiness) lines should be warn."""
-        # Base rule has warn_below = 1, so 1 line meets floor but may warn if house sets higher
-        # House rules set warn_below = 2 for most kinds
+    def test_below_warn_threshold_is_not_reported_by_default(self, tmp_path):
+        """One (allbusiness) line is not reported while the rule is off."""
         content_file = tmp_path / "content.txt"
         content_file.write_text(CONTENT_WITH_LOW_ALLBUSINESS, encoding="utf-8", newline="\r\n")
         
@@ -827,11 +844,44 @@ class TestFiltersAllbusiness:
         )
         
         findings = [f for f in result.findings if f.rule == "filters.allbusiness"]
-        # Should have warning about below threshold (house rule sets warn_below=2)
+        assert len(findings) == 0
+
+    def test_no_allbusiness_is_error_when_reenabled(self, tmp_path, reenabled_allbusiness_rules):
+        """Tag with no (allbusiness) lines is an error when a house rule re-enables the floor."""
+        content_file = tmp_path / "content.txt"
+        content_file.write_text(CONTENT_WITH_NO_ALLBUSINESS, encoding="utf-8", newline="\r\n")
+        
+        result = validate_content(
+            _payload(content_file),
+            SYSTEM,
+            house_rules_path=reenabled_allbusiness_rules,
+            systems_dir=SYSTEMS_DIR,
+        )
+        
+        assert not result.passed
+        findings = [f for f in result.findings if f.rule == "filters.allbusiness"]
+        assert len(findings) == 1
+        assert findings[0].severity == "error"
+        assert "no (allbusiness) line" in findings[0].message
+
+    def test_below_warn_threshold_is_warn_when_reenabled(self, tmp_path, reenabled_allbusiness_rules):
+        """Tag with fewer than warn_below (allbusiness) lines warns when re-enabled."""
+        content_file = tmp_path / "content.txt"
+        content_file.write_text(CONTENT_WITH_LOW_ALLBUSINESS, encoding="utf-8", newline="\r\n")
+        
+        result = validate_content(
+            _payload(content_file),
+            SYSTEM,
+            house_rules_path=reenabled_allbusiness_rules,
+            systems_dir=SYSTEMS_DIR,
+        )
+        
+        findings = [f for f in result.findings if f.rule == "filters.allbusiness"]
+        # Should have warning about below threshold (house rules set warn_below=2)
         assert len(findings) >= 1
         assert any(f.severity == "warn" and "1 (allbusiness) line" in f.message for f in findings)
 
-    def test_station_greeting_warn_below_1(self, tmp_path):
+    def test_station_greeting_warn_below_1_when_reenabled(self, tmp_path, reenabled_allbusiness_rules):
         """StationGreeting has warn_below_by_kind = 1, so 1 line should not warn."""
         content = """<!-- provenance: tool=test model=test -->
 @StationGreeting<~>Test System<~>Test Station
@@ -844,7 +894,7 @@ Welcome <cmdrname>.
         result = validate_content(
             _payload(content_file),
             SYSTEM,
-            house_rules_path=HOUSE_RULES,
+            house_rules_path=reenabled_allbusiness_rules,
             systems_dir=SYSTEMS_DIR,
         )
         
@@ -853,8 +903,8 @@ Welcome <cmdrname>.
         warn_findings = [f for f in findings if f.severity == "warn"]
         assert len(warn_findings) == 0
 
-    def test_meets_threshold_passes(self, tmp_path):
-        """Tag meeting threshold should pass."""
+    def test_meets_threshold_passes_when_reenabled(self, tmp_path, reenabled_allbusiness_rules):
+        """Tag meeting threshold passes when the floor is re-enabled."""
         content = """<!-- provenance: tool=test model=test -->
 @SystemGreeting<~>Test System
 (allbusiness)First allbusiness line.
@@ -867,14 +917,14 @@ Welcome to the system.
         result = validate_content(
             _payload(content_file),
             SYSTEM,
-            house_rules_path=HOUSE_RULES,
+            house_rules_path=reenabled_allbusiness_rules,
             systems_dir=SYSTEMS_DIR,
         )
         
         findings = [f for f in result.findings if f.rule == "filters.allbusiness"]
         assert len(findings) == 0
 
-    def test_station_fact_exempt(self, tmp_path):
+    def test_station_fact_exempt(self, tmp_path, reenabled_allbusiness_rules):
         """StationFact should be exempt from allbusiness requirement."""
         content = """<!-- provenance: tool=test model=test -->
 @StationFact<~>Test System<~>Test Station
@@ -888,7 +938,7 @@ This fact has no allbusiness line.
         result = validate_content(
             _payload(content_file),
             SYSTEM,
-            house_rules_path=HOUSE_RULES,
+            house_rules_path=reenabled_allbusiness_rules,
             systems_dir=SYSTEMS_DIR,
         )
         
@@ -917,8 +967,12 @@ class TestFiltersFallback:
         assert findings[0].severity == "error"
         assert "filters every line" in findings[0].message
 
-    def test_no_clean_allbusiness_is_error(self, tmp_path):
-        """Tag with no line carrying only (allbusiness) should be error."""
+    def test_no_clean_allbusiness_is_not_required_by_default(self, tmp_path):
+        """Without a clean (allbusiness) line: no finding while the half is off.
+
+        The content has an unfiltered line, so the unfiltered-line requirement
+        is met and retiring the clean-(allbusiness) half leaves it passing.
+        """
         content_file = tmp_path / "content.txt"
         content_file.write_text(CONTENT_WITH_NO_CLEAN_ALLBUSINESS, encoding="utf-8", newline="\r\n")
         
@@ -926,6 +980,27 @@ class TestFiltersFallback:
             _payload(content_file),
             SYSTEM,
             house_rules_path=HOUSE_RULES,
+            systems_dir=SYSTEMS_DIR,
+        )
+        
+        findings = [f for f in result.findings if f.rule == "filters.fallback"]
+        assert len(findings) == 0
+
+    def test_no_clean_allbusiness_is_error_when_reenabled(self, tmp_path):
+        """A house rule setting require_allbusiness_clean = true restores the error."""
+        house_rules = tmp_path / "all.rules.toml"
+        house_rules.write_text(
+            '[rules.filters.fallback]\n'
+            'require_allbusiness_clean = true\n',
+            encoding="utf-8",
+        )
+        content_file = tmp_path / "content.txt"
+        content_file.write_text(CONTENT_WITH_NO_CLEAN_ALLBUSINESS, encoding="utf-8", newline="\r\n")
+        
+        result = validate_content(
+            _payload(content_file),
+            SYSTEM,
+            house_rules_path=house_rules,
             systems_dir=SYSTEMS_DIR,
         )
         
@@ -1664,7 +1739,6 @@ class TestValidateContentAPI:
         # Pair block: Prompted-By=1, Authored-By=2, tag=3, phrase=4.
         assert {(f.rule, f.severity): f.line for f in pair_result.findings} == {
             ("content.bounds", "error"): 3,
-            ("filters.allbusiness", "error"): 3,
             ("filters.fallback", "error"): 3,
             ("format.tag_shape", "error"): 3,
             ("syntax.filter_known", "error"): 4,
@@ -1673,7 +1747,6 @@ class TestValidateContentAPI:
         # Legacy block: marker=1, tag=2, phrase=3.
         assert {(f.rule, f.severity): f.line for f in legacy_result.findings} == {
             ("content.bounds", "error"): 2,
-            ("filters.allbusiness", "error"): 2,
             ("filters.fallback", "error"): 2,
             ("format.tag_shape", "error"): 2,
             ("syntax.filter_known", "error"): 3,

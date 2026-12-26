@@ -285,16 +285,16 @@ class TestValidateContentBasic:
 
     def test_multiple_provenance_validates_latest_only(self, content_base_rules_path, content_house_rules_path, content_systems_dir):
         """Only the latest provenance block should be validated."""
-        # The latest block has valid content, old block has no allbusiness
-        # If it validated the old block, it would fail
+        # The latest block is valid content; the old block has no allbusiness
+        # lines. filters.allbusiness is retired by default, so no error may
+        # come from either block.
         result = validate_content(MULTIPLE_PROVENANCE_BLOCKS, "Test System",
                                   base_rules_path=content_base_rules_path,
                                   house_rules_path=content_house_rules_path,
                                   systems_dir=content_systems_dir)
         
         assert isinstance(result, ValidationResult)
-        # Latest block has 2 allbusiness lines for SystemGreeting (warn_below=2), so should pass
-        # But old block had 0 - if validated, would error
+        # No filters.allbusiness error, whichever block was validated.
         errors = [f for f in result.findings if f.severity == "error" and f.rule == "filters.allbusiness"]
         assert len(errors) == 0
 
@@ -450,18 +450,19 @@ class TestValidateContentSyntaxRules:
 class TestValidateContentFilterRules:
     """Tests for filter rules (allbusiness, fallback) in validate_content."""
 
-    def test_no_allbusiness_is_error(self, content_base_rules_path, content_house_rules_path, content_systems_dir):
-        """Tag with no (allbusiness) lines should be error."""
+    def test_no_allbusiness_passes_by_default(self, content_base_rules_path, content_house_rules_path, content_systems_dir):
+        """Tag with no (allbusiness) lines passes: the floor is retired by default."""
         result = validate_content(CONTENT_NO_ALLBUSINESS, "Test System",
                                   base_rules_path=content_base_rules_path,
                                   house_rules_path=content_house_rules_path,
                                   systems_dir=content_systems_dir)
         
-        assert not result.passed
         findings = [f for f in result.findings if f.rule == "filters.allbusiness"]
-        assert len(findings) == 1
-        assert findings[0].severity == "error"
-        assert "no (allbusiness) line" in findings[0].message
+        assert len(findings) == 0
+        assert not any(
+            f.severity == "error" and f.rule == "filters.allbusiness"
+            for f in result.findings
+        )
 
     def test_no_fallback_is_error(self, content_base_rules_path, content_house_rules_path, content_systems_dir):
         """Tag where every line has a filter should be error."""
@@ -476,18 +477,15 @@ class TestValidateContentFilterRules:
         assert findings[0].severity == "error"
         assert "filters every line" in findings[0].message
 
-    def test_no_clean_allbusiness_is_error(self, content_base_rules_path, content_house_rules_path, content_systems_dir):
-        """Tag with no line carrying only (allbusiness) should be error."""
+    def test_no_clean_allbusiness_is_not_required_by_default(self, content_base_rules_path, content_house_rules_path, content_systems_dir):
+        """No clean-(allbusiness) half by default: the unfiltered line satisfies fallback."""
         result = validate_content(CONTENT_NO_CLEAN_ALLBUSINESS, "Test System",
                                   base_rules_path=content_base_rules_path,
                                   house_rules_path=content_house_rules_path,
                                   systems_dir=content_systems_dir)
         
-        assert not result.passed
         findings = [f for f in result.findings if f.rule == "filters.fallback"]
-        assert len(findings) == 1
-        assert findings[0].severity == "error"
-        assert "no line carrying (allbusiness) alone" in findings[0].message
+        assert len(findings) == 0
 
     def test_station_fact_exempt_from_allbusiness(self, content_base_rules_path, content_house_rules_path, content_systems_dir):
         """StationFact should be exempt from allbusiness requirement."""

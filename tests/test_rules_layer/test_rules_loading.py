@@ -166,7 +166,7 @@ class TestBaseRulesLoading:
         rules = engine.get_base_rules()
         allbusiness = rules["rules"]["filters"]["allbusiness"]
         assert allbusiness["impl"] == "rule_filters_allbusiness"
-        assert allbusiness["severity"] == "error"
+        assert allbusiness["severity"] == "off"
         assert "warn_below" in allbusiness
         assert "applies_to" in allbusiness
         assert set(allbusiness["applies_to"]) == {
@@ -182,7 +182,7 @@ class TestBaseRulesLoading:
         fallback = rules["rules"]["filters"]["fallback"]
         assert fallback["impl"] == "rule_filters_fallback"
         assert fallback["severity"] == "error"
-        assert fallback["require_allbusiness_clean"] is True
+        assert fallback["require_allbusiness_clean"] is False
 
     def test_content_rules_exist(self):
         """Test that content rules exist."""

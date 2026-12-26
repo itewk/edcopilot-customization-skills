@@ -409,7 +409,7 @@ hearing to something that can hear.
 
 [rules.filters.allbusiness]
 impl = "rule_filters_allbusiness"
-severity = "error"
+severity = "off"
 warn_below = 1
 why = """
 All Business mode plays ONLY phrases flagged (allbusiness), so a tag with none is
@@ -420,13 +420,15 @@ How many is a pattern rather than the floor is taste: it depends on the tag, and
 an author's own file sets `warn_below`, or `warn_below_by_kind` where one kind
 carries a single short line by design. The rule here holds the floor that
 EDCoPilot's mode requires.
+
+Retired by default (2026-12-26): the user ruled that (allbusiness) markers do not work in System-Colonization content — a marker ahead of the first voice tag is read aloud — and all markers were removed from the content. The implementation is kept; a house rules file can re-enable the floor by patching severity = "error" with its warn_below threshold.
 """
 applies_to = ["SystemGreeting", "SystemBroadcast", "StationGreeting", "StationChatter"]
 
 [rules.filters.fallback]
 impl = "rule_filters_fallback"
 severity = "error"
-require_allbusiness_clean = true
+require_allbusiness_clean = false
 why = """
 Whatever a tag's filters are, every player must still hear something from it. A
 filter is a gate: a phrase carrying one is never played while that mode is on,
@@ -441,6 +443,8 @@ all, and (with require_allbusiness_clean) a line carrying (allbusiness) and
 nothing else. Filters stack, so (vegan)(allbusiness) is a legal line; it is also
 one that a player with Vegan mode on will never hear, which is why the line that
 saves them has to carry (allbusiness) alone.
+
+The clean-(allbusiness) half is off by default now that (allbusiness) is retired; set require_allbusiness_clean = true in a house rules file to require a line carrying (allbusiness) alone. The unfiltered-line requirement still applies.
 """
 
 [rules.content.fact_image]
