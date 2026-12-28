@@ -4,7 +4,7 @@ description: "Build and maintain EDCoPilot station speech content for Elite Dang
 license: GPL-3.0
 compatibility: Requires Windows (EDCoPilot), Python 3.14+, and git
 metadata:
-  version: "2.0.0"
+  version: "3.0.0"
 ---
 
 # EDCoPilot Space and Station Chatter

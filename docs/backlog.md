@@ -274,7 +274,7 @@ an explicit `push`. Design spec
   section is kept and documented inert with a dual-shape pattern (no code reads
   it). Design + plans under `docs/superpowers/`.
 
-### Space station chatter rename + station events family (2026-12-27) - shipped, 2.0.0
+### Space station chatter rename + station events family (2026-12-27) - shipped, 3.0.0
 
 The third skill is renamed `edcopilot-space-station-chatter` (from
 `edcopilot-space-chatter`) and gains a second family, SpeechExtensions station
@@ -297,7 +297,9 @@ the shared `EDCoPilot.SpeechExtensions.Custom.txt`). Design spec
   `generated/README.md` templates with the Station-Events family row and
   `edcsc.py events push`; README, CONTRIBUTING, backlog and CI updated;
   SKILL.md keeps the ten-section spine under 500 lines.
-- **Version 2.0.0** in SKILL.md `metadata.version` and `edcsc.__version__`.
+- **Version 3.0.0** across all three skills: all release version strings are
+  aligned at `3.0.0` (each skill's SKILL.md `metadata.version` and its
+  `__version__`, plus `edcg.content.custom_file.VERSION`).
 
 ## After 1.0 — features and improvements
 
