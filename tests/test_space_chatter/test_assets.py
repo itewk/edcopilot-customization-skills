@@ -14,7 +14,7 @@ from pathlib import Path
 SKILL_DIR = (
     Path(__file__).resolve().parents[2]
     / "skills"
-    / "edcopilot-space-chatter"
+    / "edcopilot-space-station-chatter"
 )
 ASSETS = SKILL_DIR / "assets"
 
@@ -25,6 +25,8 @@ REQUIRED_ASSETS = [
     "rules-example.json",
     "generated-readme.md",
     "reviewer-prompt.md",
+    "events-rules-example.json",
+    "events-reviewer-prompt.md",
 ]
 
 
@@ -163,3 +165,87 @@ def test_reviewer_prompt_finding_fields_and_severities():
         assert field in text, f"reviewer-prompt.md misses finding field {field!r}"
     for severity in ("Critical", "Important", "Minor"):
         assert severity in text, f"reviewer-prompt.md misses severity {severity}"
+
+
+def test_events_rules_example_parses_with_the_three_key_file_order():
+    data = json.loads(
+        (ASSETS / "events-rules-example.json").read_text(encoding="utf-8")
+    )
+    assert list(data) == [
+        "replace_shipped",
+        "target_total",
+        "target_overrides",
+    ]
+    assert data["target_overrides"], "events-rules-example.json has no overrides"
+    assert data["target_overrides"][0]["pattern"] == "SocialSpace*"
+    for override in data["target_overrides"]:
+        assert list(override) == ["pattern", "count"], (
+            "override keys drifted out of schema order"
+        )
+    # Shared creative-direction keys live in the Space Chatter rules file.
+    for shared_key in (
+        "themes",
+        "tone",
+        "banned_words",
+        "lore_sources",
+        "canon_as_reality",
+        "language",
+    ):
+        assert shared_key not in data
+
+
+def test_events_rules_example_is_not_first_person():
+    text = (ASSETS / "events-rules-example.json").read_text(encoding="utf-8")
+    assert FIRST_PERSON_RE.findall(text) == []
+
+
+def test_events_reviewer_prompt_is_a_fill_in_template():
+    text = (ASSETS / "events-reviewer-prompt.md").read_text(encoding="utf-8")
+    for placeholder in (
+        "<events-rules-file>",
+        "<events-shared-rules-file>",
+        "<events-targets-output>",
+        "<events-generated-file>",
+        "<events-format-reference>",
+        "<events-writing-brief-reference>",
+        "<lore-sources-reference>",
+    ):
+        assert placeholder in text, (
+            f"events-reviewer-prompt.md misses placeholder {placeholder}"
+        )
+    lowered = " ".join(text.split()).lower()
+    assert "read" in lowered
+    assert "every tag block" in lowered
+    assert "context/space-chatter/edcopilot-space-chatter.rules.json" in text
+    assert "edcsc.py events rules targets" in text
+    assert "theme balance" in lowered
+    assert "quotas" in lowered
+
+
+def test_events_reviewer_prompt_finding_fields_and_severities():
+    text = (ASSETS / "events-reviewer-prompt.md").read_text(encoding="utf-8")
+    for field in ("Severity", "Tag", "Line", "Issue", "Fix"):
+        assert field in text, (
+            f"events-reviewer-prompt.md misses finding field {field!r}"
+        )
+    for severity in ("Critical", "Important", "Minor"):
+        assert severity in text, (
+            f"events-reviewer-prompt.md misses severity {severity}"
+        )
+    assert "Verdict: PASS" in text
+    assert "Verdict: CHANGES REQUIRED" in text
+    lowered = " ".join(text.split()).lower()
+    for phrase in (
+        "makes sense",
+        "canon as reality",
+        "token fitness",
+        "near-duplicates",
+        "every tag block",
+        "theme balance",
+        "quota",
+        "events rules targets",
+        "zero-quota",
+    ):
+        assert phrase in lowered, (
+            f"events-reviewer-prompt.md misses {phrase!r}"
+        )

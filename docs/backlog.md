@@ -274,6 +274,31 @@ an explicit `push`. Design spec
   section is kept and documented inert with a dual-shape pattern (no code reads
   it). Design + plans under `docs/superpowers/`.
 
+### Space station chatter rename + station events family (2026-12-27) - shipped, 2.0.0
+
+The third skill is renamed `edcopilot-space-station-chatter` (from
+`edcopilot-space-chatter`) and gains a second family, SpeechExtensions station
+events (34 owned station-event tags in `Station-Events.txt`, surgical push into
+the shared `EDCoPilot.SpeechExtensions.Custom.txt`). Design spec
+`docs/superpowers/specs/2026-12-27-space-station-chatter-design.md`, plan
+`docs/superpowers/plans/2026-12-27-space-station-chatter.md`:
+
+- **Rename:** the skill folder, `name:`, `SKILL_NAME` and docs become
+  `edcopilot-space-station-chatter`; the Space Chatter behaviour, CLI, state
+  paths and whole-file push are unchanged.
+- **Station-events family:** a complete second workflow in the same
+  self-contained stdlib-only skill — `edcsc.py events rules ...` state, a
+  34-tag format, validation, writer (`Station-Events.txt`), `events content`
+  reader, surgical push (preserve edcg/edcph/user lines, refuse
+  `tag_conflict`), `events status` and shared `doctor` checks, plus four events
+  references, two events assets and the documented interview/preview/review
+  gates.
+- **Shared template and docs:** all three skills ship byte-identical
+  `generated/README.md` templates with the Station-Events family row and
+  `edcsc.py events push`; README, CONTRIBUTING, backlog and CI updated;
+  SKILL.md keeps the ten-section spine under 500 lines.
+- **Version 2.0.0** in SKILL.md `metadata.version` and `edcsc.__version__`.
+
 ## After 1.0 — features and improvements
 
 9. **`--dry-run` flags** for the stateful commands (`write-content`,
@@ -339,6 +364,13 @@ an explicit `push`. Design spec
       (stdlib-only, self-contained); chit-chat remains planned. Galnet-news
       chatter is planned as a separate self-contained skill (human decision
       2026-12-25).
+    - **Renamed and extended, 2026-12-27 (2.0.0):** the third skill is now
+      `edcopilot-space-station-chatter` and adds the SpeechExtensions
+      station-events family (station chatter, station social chatter and
+      construction chatter events) beside its Space Chatter conversations;
+      design `docs/superpowers/specs/2026-12-27-space-station-chatter-design.md`,
+      plan `docs/superpowers/plans/2026-12-27-space-station-chatter.md`.
+      Chit-chat and Galnet-news chatter remain planned.
 20. **Promote the facts layer to a standalone capability** only if a second
     consumer appears. Do not build it speculatively.
 27. **Unify the sibling skill's provenance comment to the two-line

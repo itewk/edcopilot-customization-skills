@@ -26,6 +26,9 @@ from pathlib import Path
 # The runtime-repository commit subject for a deployed live custom file.
 RUNTIME_COMMIT_SUBJECT = "feat: deploy space chatter custom file"
 
+# The runtime-repository commit subject for a deployed station-events file.
+EVENTS_RUNTIME_COMMIT_SUBJECT = "feat: deploy station events custom file"
+
 # The fix hint when git itself cannot run or a status/commit step fails for a
 # git-level reason.
 _GIT_FIX = (
@@ -168,14 +171,20 @@ def _relative_live_path(live_path: Path, repo_root: Path) -> str:
         ) from exc
 
 
-def commit_live_file(repo_root: Path, live_path: Path, co_author: str) -> str:
+def commit_live_file(
+    repo_root: Path,
+    live_path: Path,
+    co_author: str,
+    subject: str = RUNTIME_COMMIT_SUBJECT,
+) -> str:
     """Stage and commit only ``live_path`` in the runtime repo; return the hash.
 
-    The commit message is :data:`RUNTIME_COMMIT_SUBJECT`, a blank line, then
-    ``Co-authored-by: <co_author>`` (the flag value is the trailer after
-    ``Co-authored-by: ``, carried verbatim including any non-ASCII
-    characters). Any non-zero git exit raises :class:`PushError` with the git
-    stderr detail and a fix (for example configuring git identity).
+    The commit message is ``subject`` (default :data:`RUNTIME_COMMIT_SUBJECT`),
+    a blank line, then ``Co-authored-by: <co_author>`` (the flag value is the
+    trailer after ``Co-authored-by: ``, carried verbatim including any
+    non-ASCII characters). Any non-zero git exit raises :class:`PushError`
+    with the git stderr detail and a fix (for example configuring git
+    identity).
     """
     relative = _relative_live_path(live_path, repo_root)
     result = _run_git(repo_root, "add", "--", relative)
@@ -185,9 +194,7 @@ def commit_live_file(repo_root: Path, live_path: Path, co_author: str) -> str:
             f"repository {repo_root}: {_detail(result)}",
             _GIT_FIX,
         )
-    message = (
-        f"{RUNTIME_COMMIT_SUBJECT}\n\nCo-authored-by: {co_author}"
-    )
+    message = f"{subject}\n\nCo-authored-by: {co_author}"
     result = _run_git(repo_root, "commit", "-m", message)
     if result.returncode != 0:
         raise PushError(

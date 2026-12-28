@@ -33,7 +33,7 @@ from edcsc.write.writer import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SKILL_DIR = REPO_ROOT / "skills" / "edcopilot-space-chatter"
+SKILL_DIR = REPO_ROOT / "skills" / "edcopilot-space-station-chatter"
 README_ASSET = SKILL_DIR / "assets" / "generated-readme.md"
 
 LINES_A = [

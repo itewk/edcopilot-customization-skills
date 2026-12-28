@@ -16,7 +16,7 @@ import pytest
 SKILL_DIR = (
     Path(__file__).resolve().parents[2]
     / "skills"
-    / "edcopilot-space-chatter"
+    / "edcopilot-space-station-chatter"
 )
 SKILL_MD = SKILL_DIR / "SKILL.md"
 REFERENCES = SKILL_DIR / "references"
@@ -27,6 +27,65 @@ REVIEW = "review.md"
 WORKFLOW = "workflow.md"
 FORMAT = "format.md"
 LORE = "lore-sources.md"
+
+EVENTS_INTERVIEW = "events-interview.md"
+EVENTS_WRITING_BRIEF = "events-writing-brief.md"
+EVENTS_WORKFLOW = "events-workflow.md"
+EVENTS_FORMAT = "events-format.md"
+
+SPACE_CHATTER_REFERENCES = (
+    FORMAT,
+    INTERVIEW,
+    LORE,
+    REVIEW,
+    WORKFLOW,
+    WRITING_BRIEF,
+)
+EVENTS_REFERENCES = (
+    EVENTS_FORMAT,
+    EVENTS_INTERVIEW,
+    EVENTS_WORKFLOW,
+    EVENTS_WRITING_BRIEF,
+)
+ALL_REFERENCES = SPACE_CHATTER_REFERENCES + EVENTS_REFERENCES
+
+# The 34 owned station-events tags, pinned as an independent contract list.
+EVENTS_TAGS = (
+    "StationChatterDockingRequest",
+    "StationChatterDockingStandby",
+    "StationChatterDockingAccepted",
+    "StationChatterDockingReminder",
+    "StationChatterClearThePad",
+    "StationChatterDockingShipConfirm",
+    "StationChatterReminderResponseHold",
+    "StationChatterReminderResponseGranted",
+    "StationChatterPadExcuse",
+    "StationChatterDockingRejectFCLockdown",
+    "StationChatterMissedTheFCJump",
+    "StationChatterGoingBountyHunting",
+    "StationChatterGoingBountyHuntingResponse",
+    "StationChatterShipDeparting",
+    "StationChatterShipDeparturePostComment",
+    "StationChatterControlConfirmDeparture",
+    "StationChatterMisc",
+    "StationDockedRepIsAllied",
+    "StationDockedRepIsFriendly",
+    "StationDockedRepIsNeutral",
+    "StationDockedRepIsUnfriendly",
+    "StationDockedRepIsHostile",
+    "StationDocked_Thargoid_Probing",
+    "StationDocked_UnderAttack",
+    "FullDockingSequenceDialogue",
+    "SocialSpaceChatterAds",
+    "SocialSpaceTopicalAnnouncements",
+    "SocialSpaceTopicalAnnouncementsPREVIOUS",
+    "SocialSpaceGalnetChatter",
+    "SocialSpaceGalnetChatterPREV",
+    "SocialSpaceChatter",
+    "SocialSpaceChatterPARKED",
+    "ConstructionSiteGreeting",
+    "ConstructionStationChatter",
+)
 
 REFERENCE_LINK_RE = re.compile(r"\]\(([^)\s]+\.md)(?:#[^)]*)?\)")
 
@@ -52,6 +111,64 @@ def _phases(text: str) -> dict[str, str]:
         parts[index].strip(): parts[index + 1]
         for index in range(1, len(parts), 2)
     }
+
+
+def _example_blocks(heading: str) -> dict[str, list[str]]:
+    """The ``@Tag -> lines`` blocks in a fenced example in the writing brief."""
+    text = _read(EVENTS_WRITING_BRIEF)
+    match = re.search(
+        rf"(?ms)^## {re.escape(heading)}\n\n```\n(.*?)\n```",
+        text,
+    )
+    assert match, f"events-writing-brief.md has no {heading} code block"
+    blocks: dict[str, list[str]] = {}
+    current: str | None = None
+    for raw in match.group(1).splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("@"):
+            current = line[1:].strip()
+            blocks[current] = []
+        else:
+            assert current is not None
+            blocks[current].append(line)
+    return blocks
+
+
+def _validate_example_blocks(blocks: dict[str, list[str]]):
+    """Validate example blocks as a rendered family file with exact targets."""
+    from edcsc.common.attribution import render_attribution
+    from edcsc.state.events_rules import TargetOverride, default_events_rules
+    from edcsc.validate.events_checks import validate_events_content
+
+    rules = default_events_rules()
+    rules.target_total = 0
+    rules.target_overrides = [
+        TargetOverride(pattern=tag, count=len(lines))
+        for tag, lines in blocks.items()
+    ]
+    chunks = []
+    for tag, lines in blocks.items():
+        chunks.append(
+            "\n".join(
+                [
+                    *render_attribution(
+                        "CMDR Example", "provider/model", "high", "2.0.0"
+                    ),
+                    f"@{tag}",
+                    *lines,
+                ]
+            )
+        )
+    text = "\n\n".join(chunks) + "\n"
+    return validate_events_content(
+        text,
+        rules,
+        master_tokens={},
+        master_voices={},
+        master_present=True,
+    )
 
 
 class TestFormat:
@@ -354,6 +471,15 @@ class TestWorkflow:
             "language",
         ):
             assert key in text, f"workflow.md misses rules key {key!r}"
+
+    def test_documents_shared_creative_direction_rules_note(self):
+        text = _read(WORKFLOW)
+        lowered = _flat(text).lower()
+        assert "shared with the station-events family" in lowered
+        assert "edcsc.py events rules" in text
+        assert "edcsc.py events rules theme-add" in text
+        assert "edcsc.py events rules theme-edit" in text
+        assert "unchanged" in lowered
 
     def test_validate_and_status_rows_document_the_new_contract(self):
         text = _read(WORKFLOW)
@@ -737,6 +863,29 @@ class TestReview:
         assert "attribution pair" not in lowered
         assert "replace_shipped" not in lowered
 
+    def test_documents_the_events_review_section(self):
+        text = _read(REVIEW)
+        assert "assets/events-reviewer-prompt.md" in text
+        assert (
+            "context/station-events/edcopilot-space-station-chatter.events.rules.json"
+            in text
+        )
+        assert (
+            "context/space-chatter/edcopilot-space-chatter.rules.json"
+            in text
+        )
+        assert "edcsc.py events rules targets" in text
+        assert "edcsc.py events rules show" in text
+        assert "theme balance" in _flat(text).lower()
+        assert "quotas" in text
+        assert (
+            "generated/EdCoPilot.SpeechExtensions.Custom/Station-Events.txt"
+            in text
+        )
+        assert "events-format.md" in text
+        assert "events-writing-brief.md" in text
+        assert "events-reviewer-prompt.md" in text
+
 
 class TestLoreSources:
     """Where the facts come from, and what is out of scope."""
@@ -770,6 +919,655 @@ class TestLoreSources:
         assert "separate" in lowered
         assert "future skill" in lowered
 
+    def test_names_the_events_family_sources(self):
+        text = _read(LORE)
+        assert "context/station-events/" in text
+        assert (
+            "context/space-chatter/edcopilot-space-chatter.rules.json"
+            in text
+        )
+        assert "theme descriptions" in text
+        assert "events rules file's theme descriptions" not in text
+        assert (
+            "generated/EdCoPilot.SpeechExtensions.Custom/Station-Events.txt"
+            in text
+        )
+
+
+class TestEventsFormat:
+    """The station-events file format the validator enforces."""
+
+    def test_documents_all_34_tags_in_a_34_row_table(self):
+        text = _read(EVENTS_FORMAT)
+        rows = [
+            line
+            for line in text.splitlines()
+            if re.match(r"^\| \d+ \|", line)
+        ]
+        assert len(rows) == 34, f"events-format.md has {len(rows)} tag rows"
+        for tag in EVENTS_TAGS:
+            assert f"`@{tag}`" in text, (
+                f"events-format.md never names tag @{tag}"
+            )
+
+    def test_documents_the_three_shape_classes(self):
+        text = _read(EVENTS_FORMAT)
+        lowered = _flat(text).lower()
+        for shape in ("plain", "voice-led", "mixed"):
+            assert shape in lowered, (
+                f"events-format.md never names shape {shape!r}"
+            )
+        assert "no voice tags" in lowered
+        assert "begin with" in lowered or "starts with" in lowered
+
+    def test_documents_per_event_tokens_voices_and_degrade(self):
+        text = _read(EVENTS_FORMAT)
+        lowered = _flat(text).lower()
+        assert "wiki" in lowered
+        assert "master" in lowered
+        assert "wiki global" in lowered
+        assert "case-insensitive" in lowered
+        assert "snapshot" in lowered
+        assert "master_missing" in text
+        assert "warning" in lowered
+        assert "degrade" in lowered or "degraded" in lowered
+
+    def test_documents_attribution_pair_and_replace_format(self):
+        text = _read(EVENTS_FORMAT)
+        assert "<!-- Prompted-By:" in text
+        assert "Prompted-By:" in text
+        assert (
+            "<!-- Authored-By: 🤖 OpenCode (<model>#<thinking_level>) "
+            "using edcopilot-space-station-chatter@<version>"
+        ) in text
+        assert "REPLACE" in text
+        assert "@<OwnedTag>" in text
+
+    def test_documents_filters_probability_and_syntax_exclusions(self):
+        text = _read(EVENTS_FORMAT)
+        lowered = _flat(text).lower()
+        for name in ("ignore_if_economy", "forcetannoy", "allbusiness"):
+            assert name in text, f"events-format.md misses filter {name!r}"
+        assert "(allbusiness)" in text
+        assert "(forcetannoy)" in text
+        assert "filter_position" in text
+        assert "filter_missing" in text
+        assert "filter_banned" in text
+        assert "position" in lowered
+        assert "after" in lowered
+        assert "@StationChatterMisc" in text
+        assert "{N}" in text
+        assert "[example]" in text
+        assert "UPDATEDB" in text
+
+    def test_documents_encoding_master_read_only_and_canon_terms(self):
+        text = _read(EVENTS_FORMAT)
+        for marker in ("ASCII", "0x20", "0x7E", "UTF-8", "BOM", "utf-8-sig"):
+            assert marker in text, f"events-format.md misses {marker!r}"
+        lowered = _flat(text).lower()
+        assert "read-only" in lowered
+        assert "never writes it" in lowered
+        for term in (
+            "Elite Dangerous",
+            "game",
+            "gamer",
+            "gaming",
+            "player",
+            "players",
+            "simulation",
+            "simulated",
+            "NPC",
+            "NPCs",
+            "respawn",
+            "gameplay",
+            "developer",
+            "developers",
+        ):
+            assert term in text, f"events-format.md misses canon term {term!r}"
+        assert "canon_as_reality" in text
+
+    def test_documents_every_validation_code(self):
+        text = _read(EVENTS_FORMAT)
+        for code in (
+            "rules",
+            "encoding",
+            "outside_block",
+            "tag_unknown",
+            "tag_duplicate",
+            "updatedb_forbidden",
+            "example_wrapper",
+            "attribution_missing",
+            "attribution_invalid",
+            "tag_conflict",
+            "replace_unexpected",
+            "replace_missing",
+            "replace_position",
+            "voice_shape",
+            "voice_unknown",
+            "voice_name",
+            "filter_unknown",
+            "filter_position",
+            "filter_missing",
+            "filter_banned",
+            "probability_forbidden",
+            "token_unknown",
+            "count_tag",
+            "duplicate",
+            "banned_word",
+            "canon_meta",
+            "ascii",
+            "master_missing",
+        ):
+            assert code in text, f"events-format.md misses code {code!r}"
+
+    def test_links_to_sibling_references(self):
+        text = _read(EVENTS_FORMAT)
+        for target in (WORKFLOW, WRITING_BRIEF, LORE):
+            assert f"]({target})" in text, (
+                f"events-format.md never links to {target}"
+            )
+
+    def test_documents_content_refuses_attribution_findings(self):
+        text = _read(EVENTS_FORMAT)
+        flat = _flat(text)
+        lowered = flat.lower()
+        assert "events content" in lowered
+        assert "attribution_missing" in text
+        assert "attribution_invalid" in text
+        assert "exits 1" in lowered
+        assert "no json" in lowered
+        assert "full rewrite" in lowered
+        assert "provenance: null" not in text
+
+    def test_documents_outside_block_blank_line_rule(self):
+        text = _read(EVENTS_FORMAT)
+        lowered = _flat(text).lower()
+        assert "blank line closes the current tag block" in lowered
+        row = next(
+            line
+            for line in text.splitlines()
+            if line.startswith("| `outside_block`")
+        )
+        assert "after a blank line closed a block" in row.lower()
+
+    def test_tag_table_lists_the_validator_voice_sets(self):
+        text = _read(EVENTS_FORMAT)
+        row = next(
+            line
+            for line in text.splitlines()
+            if "`@SocialSpaceChatterPARKED`" in line
+        )
+        assert "ship1, ship2, ship3" in row
+        ads_row = next(
+            line
+            for line in text.splitlines()
+            if "`@SocialSpaceChatterAds`" in line
+        )
+        assert "Advoice4" not in ads_row
+
+
+class TestEventsWorkflow:
+    """Events environment, paths, commands, payload, push and runtime git."""
+
+    def test_documents_the_environment_variables_and_paths(self):
+        text = _read(EVENTS_WORKFLOW)
+        for name in (
+            "EDCSC_EDCOPILOT_ROOT",
+            "EDCG_EDCOPILOT_ROOT",
+            "EDCSC_CONTENT_ROOT",
+            "EDCG_CONTENT_DEFINITIONS_ROOT",
+            "EDCSC_STATE_DIR",
+            "EDCSC_AUTO_COMMIT",
+        ):
+            assert name in text, f"events-workflow.md misses {name!r}"
+        for path in (
+            "context/station-events/edcopilot-space-station-chatter.events.rules.json",
+            "generated/EdCoPilot.SpeechExtensions.Custom/Station-Events.txt",
+            "generated/README.md",
+            "User custom files/EDCoPilot.SpeechExtensions.Custom.txt",
+            "working/EDCoPilot.SpeechExtensions.txt",
+            "<state_dir>/backups/EDCoPilot.SpeechExtensions.Custom."
+            "<YYYYMMDDTHHMMSS>.txt",
+        ):
+            assert path in text, f"events-workflow.md misses path {path!r}"
+
+    def test_documents_the_events_rules_model_and_defaults(self):
+        text = _read(EVENTS_WORKFLOW)
+        for key in (
+            "replace_shipped",
+            "target_total",
+            "target_overrides",
+            "themes",
+            "tone",
+            "banned_words",
+            "lore_sources",
+            "canon_as_reality",
+            "language",
+        ):
+            assert key in text, f"events-workflow.md misses rules key {key!r}"
+        assert '"pattern"' in text or "pattern" in text
+        assert "count" in text
+        lowered = _flat(text).lower()
+        assert "defaults before configuration" in lowered
+        assert "`replace_shipped` is `false`" in text
+        assert "`target_total` is `null`" in text
+        assert "`canon_as_reality` is `true`" in text
+        assert '`language` is `"English"`' in text
+
+    def test_documents_shared_rules_theme_balance_and_legacy_tolerance(self):
+        text = _read(EVENTS_WORKFLOW)
+        lowered = _flat(text).lower()
+        assert (
+            "context/space-chatter/edcopilot-space-chatter.rules.json"
+            in text
+        )
+        assert "three keys" in lowered
+        assert "merged" in lowered
+        assert "theme balance" in lowered
+        assert "largest" in lowered and "remainder" in lowered
+        assert "total_conversations" in text
+        assert "themed phrases" in lowered
+        assert "edcsc.py events rules targets" in text
+        assert "--count" in text and "--percent" in text
+        assert "legacy" in lowered
+        assert "corrupt" in lowered and "shared" in lowered
+        for prefix in (
+            "| `edcsc.py events rules theme-add",
+            "| `edcsc.py events rules theme-edit",
+            "| `edcsc.py events rules theme-remove",
+        ):
+            row = next(
+                line for line in text.splitlines() if line.startswith(prefix)
+            )
+            assert "corrupt shared rules" in row, (
+                f"{prefix} row misses the corrupt shared rules exit code"
+            )
+
+    def test_documents_every_events_command_and_exit_codes(self):
+        text = _read(EVENTS_WORKFLOW)
+        flat = _flat(text)
+        lowered = text.lower()
+        assert "0 success" in lowered
+        assert "1 refused/findings" in lowered
+        assert "2 usage error" in lowered
+        for command in (
+            "edcsc.py doctor",
+            "edcsc.py events rules show",
+            "edcsc.py events rules set",
+            "edcsc.py events rules list-set",
+            "edcsc.py events rules target-add",
+            "edcsc.py events rules target-remove",
+            "edcsc.py events rules targets",
+            "edcsc.py events rules theme-add",
+            "edcsc.py events rules theme-edit",
+            "edcsc.py events rules theme-remove",
+            "edcsc.py events validate",
+            "edcsc.py events content",
+            "edcsc.py events write",
+            "edcsc.py events push",
+            "edcsc.py events status",
+            "edcsc.py version",
+        ):
+            assert command in flat, (
+                f"events-workflow.md never names {command!r}"
+            )
+        assert "--live" in text
+        assert "--payload" in text
+        assert "--co-author" in text
+        assert "always exits 0" in lowered
+
+    def test_documents_the_payload_shape(self):
+        text = _read(EVENTS_WORKFLOW)
+        for field in (
+            '"blocks"',
+            '"tag"',
+            '"lines"',
+            '"provenance"',
+            '"prompted_by"',
+            '"model"',
+            '"thinking_level"',
+        ):
+            assert field in text, f"events-workflow.md misses payload field {field}"
+        lowered = _flat(text).lower()
+        assert "complete content set" in lowered
+        assert "unknown payload keys are ignored" in lowered
+
+    def test_documents_surgical_merge_semantics(self):
+        text = _read(EVENTS_WORKFLOW)
+        lowered = _flat(text).lower()
+        assert "append the block" in lowered
+        assert "in place" in lowered
+        assert "target 0" in lowered
+        assert "refuse" in lowered
+        assert "System-Colonization" in text
+        assert "NPC-Phrases" in text
+        assert "preserved verbatim" in lowered
+        assert "consecutive" in lowered
+        assert "comment run" in lowered
+        assert "user comment" in lowered
+        assert "feat: deploy station events custom file" in text
+        assert "no-op" in lowered
+        assert "no write, no backup, no commit" in lowered
+
+    def test_documents_backups_runtime_commit_and_no_op(self):
+        text = _read(EVENTS_WORKFLOW)
+        flat = _flat(text)
+        lowered = flat.lower()
+        assert (
+            "<state_dir>/backups/EDCoPilot.SpeechExtensions.Custom."
+            "<YYYYMMDDTHHMMSS>.txt"
+        ) in text
+        assert "UTC" in text
+        assert "-1" in text and "-2" in text
+        assert "feat: deploy station events custom file" in text
+        assert "Co-authored-by: <value>" in text
+        assert "EDCSC_AUTO_COMMIT" in text
+        assert "runtime commit: <short-sha>" in flat
+        assert (
+            "auto-commit disabled: commit the live file in the runtime repository"
+            in flat
+        )
+        assert "backup: <path>" in flat
+        assert "no previous live content to back up" in flat
+        assert "live station-events blocks already up to date" in flat
+        assert "no backup or commit" in flat
+        assert "dirty" in lowered
+        assert "git status --porcelain --untracked-files=all" in flat
+        assert "subprocess" in lowered
+        assert "git history" in lowered
+
+    def test_documents_top_up_provenance_ruling_and_closed_restart(self):
+        text = _read(EVENTS_WORKFLOW)
+        lowered = _flat(text).lower()
+        assert "top-up provenance ruling" in lowered
+        assert "carried over unchanged keeps its parsed provenance" in lowered
+        assert (
+            "stamped with the current payload's provenance" in lowered
+        )
+        assert "never trim" in lowered
+        assert "exceeds a target" in lowered
+        assert "removed from the rules" in lowered
+        assert "stop and ask the human" in lowered
+        assert "full rewrite" in lowered
+        assert "adjusted rules targets" in lowered
+        assert "must be closed" in lowered
+        assert "restart" in lowered
+        assert "the user's action" in lowered
+        assert "in-game test" in lowered or "test station events in game" in lowered
+        assert "`events content` refuses" in lowered
+        assert "exits 1 with no json" in lowered
+        assert "provenance: null" not in _read(EVENTS_WORKFLOW)
+
+    def test_content_row_documents_attribution_refusal_exit(self):
+        lines = _read(EVENTS_WORKFLOW).splitlines()
+        row = next(
+            line
+            for line in lines
+            if line.startswith("| `edcsc.py events content`")
+        )
+        lowered = row.lower()
+        assert "missing or invalid attribution pair" in lowered
+        assert "exits 1 with no json" in lowered
+        assert "full rewrite" in lowered
+
+    def test_documents_status_and_doctor_lines(self):
+        text = _read(EVENTS_WORKFLOW)
+        lowered = _flat(text).lower()
+        for line in (
+            "events rules",
+            "events generated",
+            "speech extensions master",
+            "speech extensions live",
+        ):
+            assert line in lowered, f"events-workflow.md misses {line!r}"
+        assert "not configured" in lowered
+        assert "in sync with generated" in lowered
+        assert "differs from generated" in lowered
+        assert "always exits 0" in lowered
+
+    def test_links_to_sibling_references(self):
+        text = _read(EVENTS_WORKFLOW)
+        for target in (EVENTS_FORMAT, EVENTS_INTERVIEW, EVENTS_WRITING_BRIEF):
+            assert f"]({target})" in text, (
+                f"events-workflow.md never links to {target}"
+            )
+
+
+class TestEventsInterview:
+    """The station-events four-phase interview and preview gate."""
+
+    def test_has_exactly_four_phases_in_order(self):
+        text = _read(EVENTS_INTERVIEW)
+        headings = re.findall(r"(?m)^## PHASE [^\n]+", text)
+        expected = [
+            "## PHASE 1: MODE & UPDATE",
+            "## PHASE 2: CONTENT PLAN",
+            "## PHASE 3: VOICE, TONE & LORE RULES",
+            "## PHASE 4: PREVIEW",
+        ]
+        assert headings == expected
+
+    def test_runs_one_phase_at_a_time_prefilled_from_events_rules_show(self):
+        lowered = _lower(EVENTS_INTERVIEW)
+        assert "one phase at a time" in lowered
+        assert "wait for" in lowered
+        assert "edcsc.py events rules show" in lowered
+        assert "pre-fill" in lowered
+
+    def test_phase_1_asks_mode_update_and_replace_shipped(self):
+        phase = _phases(_read(EVENTS_INTERVIEW))["PHASE 1: MODE & UPDATE"]
+        lowered = _flat(phase).lower()
+        assert "replace_shipped" in lowered
+        assert "supplement" in lowered
+        assert "REPLACE" in phase
+        assert "top-up" in lowered
+        assert "default" in lowered
+        assert "never trim" in lowered
+        assert "full rewrite" in lowered
+        assert "edcsc.py events content" in lowered
+        assert "exceeds a target" in lowered
+        assert "stop and ask" in lowered
+        assert "adjusted rules targets" in lowered or "adjusted targets" in lowered
+
+    def test_phase_2_asks_the_content_plan(self):
+        phase = _phases(_read(EVENTS_INTERVIEW))["PHASE 2: CONTENT PLAN"]
+        lowered = _flat(phase).lower()
+        assert "target_total" in lowered
+        assert "null" in lowered and "no target configured" in lowered
+        assert "accepts integers >= 0 only" in lowered
+        assert "target_overrides" in lowered or "target override" in lowered
+        assert "target-add" in lowered
+        assert "target-remove" in lowered
+        assert "0" in phase and "excludes" in lowered
+        assert "theme-add" in lowered
+        assert "theme-edit" in lowered
+        assert "theme-remove" in lowered
+        assert "edcsc.py events rules targets" in lowered
+        assert "shared with space chatter" in lowered
+        assert "theme balance" in lowered
+        assert "quota" in lowered
+        assert "--count" in phase and "--percent" in phase
+
+    def test_phase_3_asks_voice_tone_and_lore_rules(self):
+        phase = _phases(_read(EVENTS_INTERVIEW))["PHASE 3: VOICE, TONE & LORE RULES"]
+        lowered = _flat(phase).lower()
+        assert "shared" in lowered
+        assert "both families" in lowered
+        assert "tone" in lowered
+        assert "banned_words" in lowered
+        assert "lore_sources" in lowered
+        assert "canon_as_reality" in lowered
+        assert "literal reality" in lowered
+        assert "never a game" in lowered
+        assert "simulation" in lowered
+        assert "language" in lowered
+        assert "edcsc.py events rules list-set" in lowered
+        assert "edcsc.py events rules set" in lowered
+
+    def test_phase_4_is_the_preview_gate(self):
+        phase = _phases(_read(EVENTS_INTERVIEW))["PHASE 4: PREVIEW"]
+        lowered = _flat(phase).lower()
+        assert "1–2" in phase or "1-2" in phase
+        assert "sample" in lowered
+        assert "major tag" in lowered
+        assert "approv" in lowered
+        assert "before full generation" in lowered
+        assert "do not proceed" in lowered
+        assert "shared themes" in lowered
+        assert "theme balance" in lowered
+        assert "quota" in lowered
+        assert "edcsc.py events rules targets" in lowered
+        assert "zero-quota" in lowered
+
+    def test_never_invent_lore_facts(self):
+        lowered = _flat(_read(EVENTS_INTERVIEW)).lower()
+        assert "never invent" in lowered
+        assert "ask" in lowered
+
+    def test_links_to_sibling_references(self):
+        text = _read(EVENTS_INTERVIEW)
+        for target in (EVENTS_FORMAT, EVENTS_WORKFLOW, EVENTS_WRITING_BRIEF, LORE):
+            assert f"]({target})" in text, (
+                f"events-interview.md never links to {target}"
+            )
+
+
+class TestEventsWritingBrief:
+    """The station-events make-sense checklist, conventions and examples."""
+
+    def test_make_sense_checklist(self):
+        text = _read(EVENTS_WRITING_BRIEF)
+        lowered = _flat(text).lower()
+        assert "make sense" in lowered
+        assert "fits its event" in lowered or "line fits its event" in lowered
+        assert "voices in character" in lowered
+        assert "reads as an exchange" in lowered
+        assert "token substitution fitness" in lowered
+        assert "literal prose" in lowered
+        assert "documented tokens" in lowered
+        assert "master shape" in lowered
+        assert "filters" in lowered
+        assert "{N}" in text
+        assert "no helper-token library" in lowered
+        assert "canon as reality" in lowered
+        assert "banned words" in lowered
+        assert "ASCII" in text
+        assert "no duplicates" in lowered or "near-duplicates" in lowered
+
+    def test_advoice_numbering_convention(self):
+        text = _read(EVENTS_WRITING_BRIEF)
+        lowered = _flat(text).lower()
+        assert "@socialspacechatterads" in lowered
+        assert "<AdVoice2>" in text and "<AdVoice6>" in text
+        assert "<AdVoice1>" in text
+        assert "<AdVoice7>" in text
+        assert "<AdVoice9>" in text
+        assert "@SocialSpaceTopicalAnnouncements" in text
+        assert "@SocialSpaceTopicalAnnouncementsPREVIOUS" in text
+
+    def test_canon_as_reality_bans_game_player_simulation_words(self):
+        text = _read(EVENTS_WRITING_BRIEF)
+        lowered = text.lower()
+        assert "game" in lowered
+        assert "player" in lowered
+        assert "simulation" in lowered
+        assert "Elite Dangerous" in text
+        assert "fourth wall" in lowered
+
+    def test_has_explicit_good_and_bad_examples(self):
+        text = _read(EVENTS_WRITING_BRIEF)
+        assert "Good example" in text
+        assert "Bad example" in text
+        assert "@StationChatterDockingRequest" in text
+        assert "@SocialSpaceChatterAds" in text
+        assert "@ConstructionStationChatter" in text
+        assert "Why it works" in text
+        assert "Why it fails" in text
+        lowered = text.lower()
+        assert "non-sequitur" in lowered or "does not" in lowered
+
+    def test_documents_sample_sizes(self):
+        lowered = _flat(_read(EVENTS_WRITING_BRIEF)).lower()
+        assert "preview" in lowered
+        assert "1–2" in lowered or "1-2" in lowered
+        assert "major tag" in lowered
+        assert "never pad" in lowered
+
+    def test_documents_theme_balance_rule(self):
+        text = _read(EVENTS_WRITING_BRIEF)
+        lowered = _flat(text).lower()
+        assert "theme balance" in lowered
+        assert "edcsc.py events rules targets" in text
+        assert "quota" in lowered
+        assert "validator" in lowered
+        assert "reviewer" in lowered
+        assert "zero-quota" in lowered
+
+    def test_good_example_validates_clean_and_keeps_dialogues_single_line(self):
+        blocks = _example_blocks("Good example")
+        assert set(blocks) == {
+            "StationChatterDockingRequest",
+            "SocialSpaceChatterAds",
+            "SocialSpaceChatter",
+            "ConstructionStationChatter",
+        }
+        for tag, lines in blocks.items():
+            assert len(lines) == 1, (
+                f"Good example @{tag} must be one phrase line"
+            )
+        voice_re = re.compile(r"\[<[^>]+>\]")
+        for tag in ("SocialSpaceChatter", "ConstructionStationChatter"):
+            assert len(voice_re.findall(blocks[tag][0])) >= 2, (
+                f"Good example @{tag} must put its exchange on one line"
+            )
+        errors = [
+            finding
+            for finding in _validate_example_blocks(blocks)
+            if finding.level == "error"
+        ]
+        assert errors == [], [f"{f.code}: {f.message}" for f in errors]
+
+    def test_bad_example_claims_match_validator_findings(self):
+        blocks = _example_blocks("Bad example")
+        findings = _validate_example_blocks(blocks)
+        codes_by_tag: dict[str, set[str]] = {}
+        for finding in findings:
+            match = re.search(r"@([A-Za-z0-9_]+)", finding.message)
+            if match:
+                codes_by_tag.setdefault(match.group(1), set()).add(
+                    finding.code
+                )
+        expected = {
+            "SocialSpaceChatterAds": {"canon_meta"},
+            "SocialSpaceTopicalAnnouncements": {"filter_missing"},
+            "StationChatterDockingRequest": {
+                "voice_shape",
+                "filter_position",
+                "voice_unknown",
+            },
+            "StationChatterMisc": {"probability_forbidden", "canon_meta"},
+        }
+        for tag, wanted in expected.items():
+            missing = wanted - codes_by_tag.get(tag, set())
+            assert not missing, (
+                f"Bad example @{tag} findings "
+                f"{sorted(codes_by_tag.get(tag, set()))} miss "
+                f"{sorted(missing)}"
+            )
+
+
+class TestSkillMdEventsReferences:
+    """The new events references and assets are linked from SKILL.md."""
+
+    def test_skill_md_links_every_events_reference_and_asset(self):
+        text = SKILL_MD.read_text(encoding="utf-8")
+        for target in EVENTS_REFERENCES:
+            assert f"](references/{target})" in text, (
+                f"SKILL.md never links to references/{target}"
+            )
+        assert "](assets/events-rules-example.json)" in text
+        assert "](assets/events-reviewer-prompt.md)" in text
+
 
 class TestReferenceCrossLinks:
     """Every reference is reachable and every relative link resolves."""
@@ -791,10 +1589,7 @@ class TestReferenceCrossLinks:
                 f"{path.name} links to a missing file: {target}"
             )
 
-    @pytest.mark.parametrize(
-        "name",
-        [FORMAT, INTERVIEW, LORE, REVIEW, WORKFLOW, WRITING_BRIEF],
-    )
+    @pytest.mark.parametrize("name", ALL_REFERENCES)
     def test_each_reference_links_to_at_least_one_other_reference(self, name: str):
         path = REFERENCES / name
         text = path.read_text(encoding="utf-8")
@@ -805,14 +1600,7 @@ class TestReferenceCrossLinks:
         }
         others = {
             (REFERENCES / other).resolve()
-            for other in (
-                FORMAT,
-                INTERVIEW,
-                LORE,
-                REVIEW,
-                WORKFLOW,
-                WRITING_BRIEF,
-            )
+            for other in ALL_REFERENCES
             if other != name
         }
         assert linked & others, f"{name} links to no other reference"
@@ -826,6 +1614,20 @@ class TestCrossDocumentContract:
         texts += [
             path.read_text(encoding="utf-8")
             for path in sorted(REFERENCES.glob("*.md"))
+        ]
+        return "\n".join(texts)
+
+    def _space_chatter_docs(self) -> str:
+        """The six Space Chatter references only.
+
+        The station-events family legitimately uses REPLACE, attribution
+        comment lines and replace_shipped, so the Space Chatter retired-term
+        list must not scan the events references. SKILL.md now documents both
+        families and its retired-term guard lives in test_skill_md.py.
+        """
+        texts = [
+            (REFERENCES / name).read_text(encoding="utf-8")
+            for name in SPACE_CHATTER_REFERENCES
         ]
         return "\n".join(texts)
 
@@ -844,7 +1646,7 @@ class TestCrossDocumentContract:
         assert "adjusted rules targets" in lowered
 
     def test_no_retired_comment_or_replace_claims_in_the_docs(self):
-        lowered = _flat(self._all_docs()).lower()
+        lowered = _flat(self._space_chatter_docs()).lower()
         for stale in (
             "safe in the live file",
             "tolerated in the live file",

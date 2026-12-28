@@ -23,15 +23,17 @@ Generate canned NPC phrase overrides for EDCoPilot speech extensions: scan the g
 - Scan the journal for new fixed NPC phrases I have no override for
 - Top phrase families up to a per-family target count so they stop repeating
 
-### edcopilot-space-chatter
+### edcopilot-space-station-chatter
 
-Build and maintain EDCoPilot station space chatter for Elite Dangerous: interview the player for themes, lore, rules and quantities, generate conversations that make sense, validate them, run an independent review, write the generated family file, and push it into EDCoPilot's live `EDCoPilot.SpaceChatter.Custom.txt` (committing the changed live file in the git-backed runtime repository when the custom-files folder is a git repository, otherwise keeping a timestamped backup). The scripts are stdlib-only, like `edcopilot-canned-phrases` (push calls `git` via stdlib `subprocess` for the runtime-repo commit).
+Build and maintain EDCoPilot station speech content for Elite Dangerous across two families: station space chatter conversations for `EDCoPilot.SpaceChatter.Custom.txt`, and SpeechExtensions station events (station chatter events, station social chatter events, construction chatter events) in the shared `EDCoPilot.SpeechExtensions.Custom.txt`. Interview the player for themes, lore, rules and quantities, generate content that makes sense, validate it, run an independent review, write the generated family file, and push it into the live custom file (whole-file for space chatter, surgical merge for station events; committing the changed live file in the git-backed runtime repository when the custom-files folder is a git repository, otherwise keeping a timestamped backup). The scripts are stdlib-only, like `edcopilot-canned-phrases` (push calls `git` via stdlib `subprocess` for the runtime-repo commit).
 
 **Use when:**
 - Create a station space chatter set for conversations at my stations
 - Top up the station traffic chatter in my space chatter file
 - Rewrite my station space chatter set from updated themes or rules
 - Review the generated station chatter themes and conversations
+- Add or update station chatter events, station social chatter events or construction chatter events in my speech extension file
+- Top up or review the generated station events in my speech extension file
 
 ## Installation
 
@@ -49,7 +51,7 @@ The CLI will ask which harness to enable (Claude Code, Cursor, Codex, OpenCode, 
 
 - Windows with EDCoPilot installed and run at least once
 - Python 3.14 or later
-- For `edcopilot-system-content` only: `pip install httpx gitpython` (the `edcopilot-canned-phrases` and `edcopilot-space-chatter` scripts are stdlib-only and need no third-party packages)
+- For `edcopilot-system-content` only: `pip install httpx gitpython` (the `edcopilot-canned-phrases` and `edcopilot-space-station-chatter` scripts are stdlib-only and need no third-party packages)
 - Git with `user.name`/`user.email` configured
 - A skills-compatible chat client
 
@@ -66,9 +68,9 @@ Each workflow includes human gates: preview, review choice, restart, and listeni
 
 **edcopilot-canned-phrases** walks a generation flow: scan your Elite Dangerous journals for fixed NPC phrases, generate themed overrides to a target total per phrase, validate, write the generated family file, and push it into EDCoPilot's custom file with backup.
 
-**edcopilot-space-chatter** walks an authoring flow: interview for themes, lore, rules and quantities, preview samples, generate and validate station conversations, run an independent review, write the generated family file, and push it whole into EDCoPilot's `EDCoPilot.SpaceChatter.Custom.txt`, committing the changed live file in the git-backed runtime repository when applicable and otherwise keeping a timestamped backup.
+**edcopilot-space-station-chatter** walks an authoring flow for two families: station space chatter conversations and SpeechExtensions station events (station chatter, station social chatter, construction chatter). It interviews for themes, lore, rules and quantities, previews samples per theme or major tag, generates and validates the content, runs an independent review, writes the generated family file, and pushes it into the live custom file — whole-file into `EDCoPilot.SpaceChatter.Custom.txt`, or surgically into the shared `EDCoPilot.SpeechExtensions.Custom.txt` — committing the changed live file in the git-backed runtime repository when applicable and otherwise keeping a timestamped backup.
 
-All three skills author into the context repository they run in: the design sources live under `context/` and the deployable family files under `generated/`. The speech-extension skills write under `generated/EdCoPilot.SpeechExtensions.Custom/` and the space-chatter skill under `generated/EDCoPilot.SpaceChatter.Custom/`. EDCoPilot's live custom files change only via an explicit `push` (surgical for speech extensions; whole-file replace for space chatter, committed in the git-backed runtime repository or backed up otherwise) or a documented manual copy. Each skill's `generated/README.md` documents the layout and the manual-copy option.
+All three skills author into the context repository they run in: the design sources live under `context/` and the deployable family files under `generated/`. The speech-extension families write under `generated/EdCoPilot.SpeechExtensions.Custom/` (including the station-events family) and the space-chatter family under `generated/EDCoPilot.SpaceChatter.Custom/`. EDCoPilot's live custom files change only via an explicit `push` (surgical for speech extensions, including station events; whole-file replace for space chatter, committed in the git-backed runtime repository or backed up otherwise) or a documented manual copy. Each skill's `generated/README.md` documents the layout and the manual-copy option.
 
 Refer to each skill's `SKILL.md` as the full agent-facing documentation.
 
@@ -87,7 +89,7 @@ Refer to each skill's `SKILL.md` as the full agent-facing documentation.
 │   │   ├── references/                      # Detailed reference materials
 │   │   ├── assets/                          # Supporting files
 │   │   └── scripts/                         # Python implementation
-│   └── edcopilot-space-chatter/             # Third skill folder
+│   └── edcopilot-space-station-chatter/     # Third skill folder
 │       ├── SKILL.md                         # Skill main documentation
 │       ├── references/                      # Detailed reference materials
 │       ├── assets/                          # Supporting files

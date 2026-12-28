@@ -13,6 +13,10 @@ import subprocess
 import pytest
 from edcsc import cli
 from edcsc.common import config
+from edcsc.state.events_rules import (
+    default_events_rules,
+    save_events_rules,
+)
 from edcsc.state.manifest import Manifest, save_manifest
 from edcsc.state.rules import Rules, Theme, save_rules
 
@@ -44,6 +48,30 @@ def paths(tmp_path):
             / "edcopilot"
             / "User custom files"
             / "EDCoPilot.SpaceChatter.Custom.txt"
+        ),
+        "events_rules": (
+            tmp_path
+            / "context"
+            / "station-events"
+            / "edcopilot-space-station-chatter.events.rules.json"
+        ),
+        "events_family": (
+            tmp_path
+            / "generated"
+            / "EdCoPilot.SpeechExtensions.Custom"
+            / "Station-Events.txt"
+        ),
+        "se_master": (
+            tmp_path
+            / "edcopilot"
+            / "working"
+            / "EDCoPilot.SpeechExtensions.txt"
+        ),
+        "se_live": (
+            tmp_path
+            / "edcopilot"
+            / "User custom files"
+            / "EDCoPilot.SpeechExtensions.Custom.txt"
         ),
     }
 
@@ -306,6 +334,112 @@ def test_doctor_source_labels_default_and_config(
     lines = capsys.readouterr().out.splitlines()
     assert f"OK   content root: {tmp_path} (source: default)" in lines
     assert f"OK   edcopilot root: {edcopilot} (source: config)" in lines
+
+
+def test_doctor_reports_events_lines_when_absent_as_warn_exit_0(
+    tmp_path, clean_env, monkeypatch, capsys
+):
+    set_roots(tmp_path, monkeypatch)
+    p = paths(tmp_path)
+
+    assert cli.main(["doctor"]) == 0
+
+    lines = capsys.readouterr().out.splitlines()
+    assert f"WARN events rules: not found - {p['events_rules']}" in lines
+    assert f"WARN events generated: not found - {p['events_family']}" in lines
+    assert (
+        f"WARN speech extensions master: not found - {p['se_master']} "
+        "(token validation limited to the shipped baseline)" in lines
+    )
+    assert f"WARN speech extensions live: not found - {p['se_live']}" in lines
+    # The events lines come after the Space Chatter manifest line.
+    manifest_index = next(
+        i for i, line in enumerate(lines) if line.startswith("WARN manifest:")
+    )
+    events_rules_index = lines.index(
+        f"WARN events rules: not found - {p['events_rules']}"
+    )
+    events_generated_index = lines.index(
+        f"WARN events generated: not found - {p['events_family']}"
+    )
+    se_master_index = lines.index(
+        f"WARN speech extensions master: not found - {p['se_master']} "
+        "(token validation limited to the shipped baseline)"
+    )
+    se_live_index = lines.index(
+        f"WARN speech extensions live: not found - {p['se_live']}"
+    )
+    assert manifest_index < events_rules_index < events_generated_index
+    assert events_generated_index < se_master_index < se_live_index
+
+
+def test_doctor_reports_events_ok_when_present(
+    tmp_path, clean_env, monkeypatch, capsys
+):
+    set_roots(tmp_path, monkeypatch)
+    p = paths(tmp_path)
+    save_events_rules(p["events_rules"], default_events_rules())
+    p["events_family"].parent.mkdir(parents=True)
+    p["events_family"].write_text("", encoding="utf-8")
+    p["se_master"].parent.mkdir(parents=True)
+    p["se_master"].write_text("<!-- master -->\n", encoding="utf-8")
+    p["se_live"].write_text("<!-- live -->\n", encoding="utf-8")
+
+    assert cli.main(["doctor"]) == 0
+
+    lines = capsys.readouterr().out.splitlines()
+    assert f"OK   events rules: {p['events_rules']}" in lines
+    assert f"OK   events generated: {p['events_family']}" in lines
+    assert f"OK   speech extensions master: {p['se_master']}" in lines
+    assert f"OK   speech extensions live: {p['se_live']}" in lines
+    assert not any(
+        line.startswith(
+            (
+                "WARN events rules:",
+                "WARN events generated:",
+                "WARN speech extensions master:",
+                "WARN speech extensions live:",
+            )
+        )
+        for line in lines
+    )
+
+
+def test_doctor_corrupt_events_rules_fails_with_fix(
+    tmp_path, clean_env, monkeypatch, capsys
+):
+    set_roots(tmp_path, monkeypatch)
+    p = paths(tmp_path)
+    p["events_rules"].parent.mkdir(parents=True)
+    p["events_rules"].write_text("{not json", encoding="utf-8")
+
+    assert cli.main(["doctor"]) == 1
+
+    lines = capsys.readouterr().out.splitlines()
+    index = next(
+        i
+        for i, line in enumerate(lines)
+        if line.startswith("FAIL events rules:")
+    )
+    fix_line = lines[index + 1]
+    assert fix_line.startswith("     fix: ")
+    assert "repair or remove the corrupt events rules file" in fix_line
+    assert "edcsc events rules commands" in fix_line
+
+
+def test_doctor_missing_speech_extensions_master_is_warn(
+    tmp_path, clean_env, monkeypatch, capsys
+):
+    set_roots(tmp_path, monkeypatch)
+    p = paths(tmp_path)
+
+    assert cli.main(["doctor"]) == 0
+
+    lines = capsys.readouterr().out.splitlines()
+    assert (
+        f"WARN speech extensions master: not found - {p['se_master']} "
+        "(token validation limited to the shipped baseline)" in lines
+    )
 
 
 def test_help_lists_every_command(clean_env, capsys):

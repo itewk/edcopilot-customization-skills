@@ -92,6 +92,42 @@ The review ends with exactly one verdict line: `Verdict: PASS` or
    over an unresolved Critical or Important finding without the human's
    explicit acceptance.
 
+## Events review
+
+The SpeechExtensions station-events family has its own reviewer template,
+[`assets/events-reviewer-prompt.md`](../assets/events-reviewer-prompt.md),
+and its own inputs: the merged rules document (`edcsc.py events rules show`),
+the events rules file
+(`context/station-events/edcopilot-space-station-chatter.events.rules.json`),
+the shared Space Chatter rules file
+(`context/space-chatter/edcopilot-space-chatter.rules.json`, which holds the
+shared creative-direction rules), the `edcsc.py events rules targets` output
+(the per-tag table and the shared theme phrase quotas — pass this to the
+reviewer so a reviewer without a shell still gets the quotas), the generated
+events family file
+(`generated/EdCoPilot.SpeechExtensions.Custom/Station-Events.txt`),
+[`references/events-format.md`](events-format.md),
+[`references/events-writing-brief.md`](events-writing-brief.md) and
+[`references/lore-sources.md`](lore-sources.md). The reviewer reads those files
+first, then evaluates **every tag block** in the generated events file (not a
+sample) with the same mechanical-plus-judgement split, the same severities
+and the same verdicts:
+
+- mechanical compliance (the same rules `edcsc.py events validate` enforces):
+  block attribution and tag, shapes, allowed voices and tokens, filters and
+  `(forcetannoy)`, `{N}` only in `@StationChatterMisc`, ASCII, per-tag counts,
+  banned words, canon meta-terms and no duplicates;
+- judgement: each line fits its event, voices in character, a dialogue reads
+  as an exchange, lore accuracy, token fitness, near-duplicates, theme
+  balance, tone and canon as reality.
+
+Findings carry Severity, Tag, Line, Issue and Fix; the verdict is
+`Verdict: PASS` or `Verdict: CHANGES REQUIRED`. Fix Critical and Important
+findings, re-run `edcsc.py events write --payload <file>` and
+`edcsc.py events validate`, then re-review; at most 3 review rounds, after
+which the human decides. The Space Chatter prompt and inputs above stay the
+default for the Space Chatter family.
+
 ## Fallback without a subagent tool
 
 When the harness has no subagent tool, the independent review still happens:

@@ -73,13 +73,19 @@ EDCoPilot's live file. The content root's layout is fixed:
 <content root>/
 ├── context/
 │   ├── systems/        edcg: dossiers, per-system rules, all.rules.toml
-│   └── npc-phrases/    edcph: edcopilot-canned-phrases.rules.json
+│   ├── npc-phrases/    edcph: edcopilot-canned-phrases.rules.json
+│   ├── space-chatter/  edcsc: edcopilot-space-chatter.rules.json,
+│   │                   edcopilot-space-chatter.manifest.json
+│   └── station-events/ edcsc: edcopilot-space-station-chatter.events.rules.json
 └── generated/
     ├── README.md       skill-written: layout, family→destination map,
     │                   manual-copy and push instructions
-    └── EdCoPilot.SpeechExtensions.Custom/
-        ├── NPC-Phrases.txt         edcph managed blocks
-        └── System-Colonization.txt edcg authored blocks
+    ├── EdCoPilot.SpeechExtensions.Custom/
+    │   ├── NPC-Phrases.txt         edcph managed blocks
+    │   ├── System-Colonization.txt edcg authored blocks
+    │   └── Station-Events.txt      edcsc station-events blocks
+    └── EDCoPilot.SpaceChatter.Custom/
+        └── Station-Chatter.txt     edcsc space-chatter conversations
 ```
 
 The rules a new skill must follow:
@@ -91,9 +97,13 @@ The rules a new skill must follow:
   family file's).
 - **New destination = new folder** under `generated/`, named after the live
   file it deploys into.
-- The live custom file changes only via an explicit `push` (surgical merge,
-  backup first) or a documented manual copy. Authoring commands write the
-  generated family file, never the live file.
+- The live custom file changes only via an explicit `push` (surgical merge
+  for the speech-extension families — edcg, edcph and the edcsc station-events
+  family; whole-file replace for the edcsc space-chatter family; backup or a
+  runtime-repository commit first) or a documented manual copy. Authoring
+  commands write the generated family file, never the live file. The three
+  speech-extension family files (`NPC-Phrases.txt`, `System-Colonization.txt`,
+  `Station-Events.txt`) feed the same `EDCoPilot.SpeechExtensions.Custom.txt`.
 - Ship the `generated/README.md` template in `assets/` so every skill writes a
   byte-identical copy into the content root (the mapping stays the same whoever
   wrote it last).

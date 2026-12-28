@@ -1,0 +1,10 @@
+{
+  "replace_shipped": false,
+  "target_total": 8,
+  "target_overrides": [
+    {
+      "pattern": "SocialSpace*",
+      "count": 12
+    }
+  ]
+}

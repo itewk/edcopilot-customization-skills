@@ -7,7 +7,7 @@ clears the EDCSC_*/EDCG_* overrides, and each CLI test pins
 folder or the developer's working directory.
 
 The schema pinned here is exactly the nine keys of
-``skills/edcopilot-space-chatter/assets/rules-example.json``:
+``skills/edcopilot-space-station-chatter/assets/rules-example.json``:
 
     total_conversations, min_turns, max_turns, themes, tone, banned_words,
     lore_sources, canon_as_reality, language
@@ -407,7 +407,7 @@ def test_rules_example_asset_matches_schema_and_resolves():
     example = (
         Path(__file__).resolve().parents[2]
         / "skills"
-        / "edcopilot-space-chatter"
+        / "edcopilot-space-station-chatter"
         / "assets"
         / "rules-example.json"
     )

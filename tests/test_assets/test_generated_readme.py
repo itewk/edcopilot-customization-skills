@@ -30,7 +30,7 @@ EDCPH_SCRIPTS = (
 EDCSC_SCRIPTS = (
     Path(__file__).resolve().parents[2]
     / "skills"
-    / "edcopilot-space-chatter"
+    / "edcopilot-space-station-chatter"
     / "scripts"
 )
 if str(EDCG_SCRIPTS) not in sys.path:
@@ -44,6 +44,7 @@ from edcg import cli as edcg_cli
 from edcg.content.custom_file import refresh_generated_readme as edcg_refresh
 from edcph import cli as edcph_cli
 from edcph.write.writer import refresh_generated_readme as edcph_refresh
+from edcsc import cli as edcsc_cli
 from edcsc.write.writer import refresh_generated_readme as edcsc_refresh
 
 
@@ -53,7 +54,7 @@ def test_readme_assets_are_identical():
     assets = [
         root / "edcopilot-system-content" / "assets" / "generated-readme.md",
         root / "edcopilot-canned-phrases" / "assets" / "generated-readme.md",
-        root / "edcopilot-space-chatter" / "assets" / "generated-readme.md",
+        root / "edcopilot-space-station-chatter" / "assets" / "generated-readme.md",
     ]
     for asset in assets:
         assert asset.is_file(), f"missing: {asset}"
@@ -88,13 +89,19 @@ def test_readme_documents_mapping_and_push():
     assert "NPC-Phrases.txt" in text
     assert "System-Colonization.txt" in text
     assert "Station-Chatter.txt" in text
+    assert "Station-Events.txt" in text
     assert "EDCoPilot.SpaceChatter.Custom/Station-Chatter.txt" in text
+    assert (
+        "EdCoPilot.SpeechExtensions.Custom/Station-Events.txt" in text
+    )
     assert "EDCoPilot.SpeechExtensions.Custom.txt" in text
     assert "EDCoPilot.SpaceChatter.Custom.txt" in text
     assert "edcph.py push" in text
     assert "edcg.py push --system" in text
     assert "edcsc.py push" in text
+    assert "edcsc.py events push" in text
     assert "context/space-chatter/" in text
+    assert "context/station-events/" in text
     assert "@RandomShipName" in text
     # Space-chatter family is comment-free and copy-pasteable; provenance is
     # in the context/space-chatter/ manifest, not in the file; a manual copy
@@ -151,6 +158,8 @@ def test_readme_is_idempotent_across_skills(tmp_path, monkeypatch):
     monkeypatch.setenv("EDCG_AUTO_COMMIT", "false")
     monkeypatch.setenv("EDCPH_EDCOPILOT_ROOT", str(tmp_path / "edcopilot"))
     monkeypatch.setenv("EDCPH_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.setenv("EDCSC_CONTENT_ROOT", str(content))
+    monkeypatch.setenv("EDCSC_EDCOPILOT_ROOT", str(tmp_path / "edcopilot"))
 
     # edcg init is the README's creator.
     assert edcg_cli.main(["init", "--no-git"]) == 0
@@ -197,6 +206,65 @@ def test_readme_is_idempotent_across_skills(tmp_path, monkeypatch):
     assert family.read_bytes() == family_before, "edcsc README refresh perturbed the NPC family file"
     assert edcg_family.read_bytes() == edcg_family_before, (
         "edcsc README refresh perturbed the system family file"
+    )
+
+    # edcsc events write: the events family writer refreshes the README
+    # byte-identically too, and leaves the sibling family files untouched.
+    events_rules = content / "context" / "station-events" / (
+        "edcopilot-space-station-chatter.events.rules.json"
+    )
+    events_rules.parent.mkdir(parents=True, exist_ok=True)
+    events_rules.write_text(
+        json.dumps(
+            {
+                "replace_shipped": False,
+                "target_total": 0,
+                "target_overrides": [
+                    {"pattern": "StationChatterDockingRequest", "count": 1}
+                ],
+                "themes": [],
+                "tone": [],
+                "banned_words": [],
+                "lore_sources": [],
+                "canon_as_reality": True,
+                "language": "English",
+            }
+        ),
+        encoding="utf-8",
+    )
+    events_payload = tmp_path / "events-payload.json"
+    events_payload.write_text(
+        json.dumps(
+            {
+                "blocks": [
+                    {
+                        "tag": "StationChatterDockingRequest",
+                        "lines": ["Control, this is <callsign>."],
+                        "provenance": {
+                            "prompted_by": "test",
+                            "model": "lmstudio/qwen/qwen4-35b-a3b",
+                            "thinking_level": "medium",
+                        },
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert (
+        edcsc_cli.main(
+            ["events", "write", "--payload", str(events_payload)]
+        )
+        == 0
+    )
+    assert readme.read_bytes() == first, (
+        "edcsc events write changed the README bytes"
+    )
+    assert family.read_bytes() == family_before, (
+        "edcsc events write perturbed the NPC family file"
+    )
+    assert edcg_family.read_bytes() == edcg_family_before, (
+        "edcsc events write perturbed the system family file"
     )
 
 
@@ -271,7 +339,7 @@ def test_readme_template_asset_has_no_identity_strings():
     assets = [
         root / "edcopilot-system-content" / "assets" / "generated-readme.md",
         root / "edcopilot-canned-phrases" / "assets" / "generated-readme.md",
-        root / "edcopilot-space-chatter" / "assets" / "generated-readme.md",
+        root / "edcopilot-space-station-chatter" / "assets" / "generated-readme.md",
     ]
     identity_re = re.compile(r"ii-?42|skyrunner42|skyrunner", re.IGNORECASE)
     first_person_re = re.compile(r"\bI\b|\bmy\b|\bI'm\b")

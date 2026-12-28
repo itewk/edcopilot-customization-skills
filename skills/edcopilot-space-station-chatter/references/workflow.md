@@ -78,6 +78,18 @@ conversations are unallocated or over-allocated. `edcsc.py rules show` prints
 the JSON in schema order, with defaults when the file is missing. Validation,
 generation and `edcsc.py write` require a configured, valid rules plan.
 
+**Shared creative-direction rules.** The themes (with their `count`/`percent`
+balance), `tone`, `banned_words`, `lore_sources`, `canon_as_reality` and
+`language` keys in this rules file are shared with the station-events family;
+Space Chatter's own commands, schema and behaviour are unchanged, and
+`total_conversations`, `min_turns` and `max_turns` remain Space Chatter-only.
+The events rules file keeps only the three events quantities; the events CLI
+merges these shared keys into its effective rules and can edit them in place
+through `edcsc.py events rules set`, `edcsc.py events rules list-set`,
+`edcsc.py events rules theme-add`, `edcsc.py events rules theme-edit` and
+`edcsc.py events rules theme-remove`. Edits through either family's commands
+change both families.
+
 The neutral schema example is
 [`assets/rules-example.json`](../assets/rules-example.json) (a valid plan:
 4 fixed + 60% of 10 = 10).
@@ -103,7 +115,7 @@ the content root as `python <skill-dir>/scripts/edcsc.py <command>`.
 | `edcsc.py content` | prints the generated content as one JSON document: `present`, `family_path`, `blocks` (`theme`, `lines`, `provenance` from the manifest when synced, otherwise `null`), `themes` counts, `manifest_synced`; a missing family is `present: false` | 0 success (including missing family), 1 corrupt/unparseable, 2 usage |
 | `edcsc.py write --payload <file\|->` | validates the payload against the rules and writes the comment-free generated family file, its manifest with per-block provenance and the refreshed `generated/README.md`; invalid payload prints aggregated `error:`/`fix:` and writes nothing | 0 success, 1 refusal, 2 usage |
 | `edcsc.py push [--co-author <value>]` | validates the generated family file (a comment line or a `REPLACE` line refuses), then deploys the family bytes verbatim to the live custom file. Git-backed runtime folder: commits the changed live file there (subject `feat: deploy space chatter custom file` + `Co-authored-by: <value>` trailer; `--co-author` required when auto-commit is on; a dirty runtime tree refuses before writing and a missing/blank/multiline `--co-author` refuses when auto-commit is on; no timestamped backup; `EDCSC_AUTO_COMMIT=false` writes without committing). Non-git folder: backs up non-empty previous live content under `<state_dir>/backups/` (missing/0-byte live skipped), then writes. An unchanged live file is a no-op (`no backup or commit`). Output: `edcsc: pushed <N> conversation(s); runtime commit: <short-sha>`, `...; auto-commit disabled: commit the live file in the runtime repository`, `...; backup: <path>`, `...; no previous live content to back up`, or `edcsc: live file already up to date (<N> conversation(s)); no backup or commit` | 0 success, 1 refusal, 2 usage |
-| `edcsc.py version` | prints `1.0.0` | 0 |
+| `edcsc.py version` | prints `2.0.0` | 0 |
 
 ## Write payload
 

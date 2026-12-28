@@ -12,8 +12,9 @@ The content repository splits into two top-level folders:
 
 - `context/` — the authored sources: system dossiers and per-system rules
   (`context/systems/`), the canned-phrases rules document
-  (`context/npc-phrases/`), and the space-chatter rules, manifest and notes
-  (`context/space-chatter/`). These are the work products the skills read
+  (`context/npc-phrases/`), the space-chatter rules, manifest and notes
+  (`context/space-chatter/`), and the station-events rules
+  (`context/station-events/`). These are the work products the skills read
   and refine.
 - `generated/` — the deployed artifacts the skills assemble from those
   sources. The folder name under `generated/` *is* the destination
@@ -26,19 +27,24 @@ The content repository splits into two top-level folders:
 | --- | --- |
 | `EdCoPilot.SpeechExtensions.Custom/NPC-Phrases.txt` (edcph, canned phrases) | `EDCoPilot.SpeechExtensions.Custom.txt` |
 | `EdCoPilot.SpeechExtensions.Custom/System-Colonization.txt` (edcg, system content) | `EDCoPilot.SpeechExtensions.Custom.txt` |
+| `EdCoPilot.SpeechExtensions.Custom/Station-Events.txt` (edcsc, station events) | `EDCoPilot.SpeechExtensions.Custom.txt` |
 | `EDCoPilot.SpaceChatter.Custom/Station-Chatter.txt` (edcsc, space chatter) | `EDCoPilot.SpaceChatter.Custom.txt` |
 
-The two speech-extension family files feed the same live file,
-`EDCoPilot.SpeechExtensions.Custom.txt`. Each family file holds
-self-contained managed blocks: attribution comments, the `@tag` header and
-the lines. The live file's own header and any user-defined tokens live
-only there, never in a family file. The space-chatter family file feeds its
-own live file, `EDCoPilot.SpaceChatter.Custom.txt`, which the space-chatter
-skill owns whole. The space-chatter family file holds `[example]`
-conversation blocks only — no comment lines and no `REPLACE` line — so it is
-comment-free and copy-pasteable. Its per-block provenance (`prompted_by`,
-`model`, `thinking_level`) is recorded in the `context/space-chatter/`
-manifest, not in the file.
+The three speech-extension family files feed the same live file,
+`EDCoPilot.SpeechExtensions.Custom.txt`. Each speech-extension family file
+holds self-contained managed blocks: attribution comments, the `@tag` header
+and the lines. The live file's own header and any user-defined tokens live
+only there, never in a family file. The station-events family file
+(`Station-Events.txt`) holds managed blocks for the 34 station-event tags,
+each with its attribution comments, `@Tag`, optional `REPLACE` line (when
+the events rules enable the global `replace_shipped` option) and phrase
+lines. The space-chatter family file feeds its own live file,
+`EDCoPilot.SpaceChatter.Custom.txt`, which the space-chatter skill owns
+whole. The space-chatter family file holds `[example]` conversation blocks
+only — no comment lines and no `REPLACE` line — so it is comment-free and
+copy-pasteable. Its per-block provenance (`prompted_by`, `model`,
+`thinking_level`) is recorded in the `context/space-chatter/` manifest, not
+in the file.
 
 ## deploying
 
@@ -50,6 +56,16 @@ file into the live custom file in EDCoPilot's "User custom files" folder:
   line.
 - `edcg.py push --system "<name>"` — deploys that system's blocks from
   `System-Colonization.txt`, surgically replacing only that region.
+- `edcsc.py events push` — validates the `Station-Events.txt` family and
+  surgically reconciles this skill's owned tag blocks into the shared live
+  `EDCoPilot.SpeechExtensions.Custom.txt` (appending missing blocks,
+  replacing its attributed blocks in place, removing owned target-0 blocks,
+  preserving every other line such as edcg/edcph blocks and user tokens).
+  An owned-tag live block without this skill's attribution refuses as a
+  conflict. When the live custom file's folder is a git repository it
+  commits the changed live file there (no timestamped backup; git history is
+  the rollback); otherwise it backs up the previous non-empty live content
+  under `<state_dir>/backups/`.
 - `edcsc.py push` — validates the comment-free `Station-Chatter.txt` family
   and copies it over the whole `EDCoPilot.SpaceChatter.Custom.txt` live
   custom file verbatim. When the live custom file's folder is a git
@@ -57,17 +73,18 @@ file into the live custom file in EDCoPilot's "User custom files" folder:
   git history is the rollback); otherwise it backs up the previous non-empty
   live content under `<state_dir>/backups/`.
 
-Manual copy also works: append the speech-extension family file's managed
-blocks to the live `EDCoPilot.SpeechExtensions.Custom.txt`, or copy the
-space-chatter family file `Station-Chatter.txt` over the live
-`EDCoPilot.SpaceChatter.Custom.txt`, in EDCoPilot's "User custom files"
-folder. The speech-extension family files hold self-contained managed blocks
-(attribution comments + tag + lines), so appending them is what push does
-surgically. The space-chatter family file is comment-free with no `REPLACE`
-line, so a manual copy works for it too. After a manual copy, commit the
-live `EDCoPilot.SpaceChatter.Custom.txt` in the runtime repository when that
-folder is git-backed. Close EDCoPilot before either method, and
-restart it after.
+Manual copy also works: append the system-colonization and canned-phrase
+speech-extension family files' managed blocks to the live
+`EDCoPilot.SpeechExtensions.Custom.txt`, or copy the space-chatter family
+file `Station-Chatter.txt` over the live `EDCoPilot.SpaceChatter.Custom.txt`,
+in EDCoPilot's "User custom files" folder. The speech-extension family files
+hold self-contained managed blocks (attribution comments + tag + lines); for
+`Station-Events.txt`, a manual copy must keep each owned block's attribution
+comments unchanged and replace existing owned blocks in place rather than
+append them, because appending blocks that already exist would duplicate the
+tags. The space-chatter family file is comment-free with no `REPLACE` line,
+so a manual copy works for it too. After a manual copy, commit the live
+custom file in the runtime repository when that folder is git-backed. Close EDCoPilot before either method, and restart it after.
 
 ## what push does not touch
 

@@ -14,7 +14,7 @@ import pytest
 SKILL_SCRIPTS = (
     Path(__file__).resolve().parents[2]
     / "skills"
-    / "edcopilot-space-chatter"
+    / "edcopilot-space-station-chatter"
     / "scripts"
 )
 if str(SKILL_SCRIPTS) not in sys.path:

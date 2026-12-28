@@ -17,7 +17,7 @@ import tomllib
 from pathlib import Path
 from typing import Mapping
 
-SKILL_NAME = "edcopilot-space-chatter"
+SKILL_NAME = "edcopilot-space-station-chatter"
 
 # EDCoPilot's root, in priority order: this skill's own override, then the
 # sibling skill's, then the content repo's config file, then the conventional
@@ -49,6 +49,16 @@ FAMILY_FILE_NAME = "Station-Chatter.txt"
 
 RULES_FILE_NAME = "edcopilot-space-chatter.rules.json"
 MANIFEST_FILE_NAME = "edcopilot-space-chatter.manifest.json"
+
+# The station-events family's layout: rules in ``context/station-events/``,
+# generated family under ``generated/EdCoPilot.SpeechExtensions.Custom/``, and
+# the live/master SpeechExtensions files EDCoPilot ships and loads.
+EVENTS_CONTEXT_DIR_FRAGMENT = "context/station-events"
+EVENTS_DESTINATION_DIR_NAME = "EdCoPilot.SpeechExtensions.Custom"
+EVENTS_FAMILY_FILE_NAME = "Station-Events.txt"
+EVENTS_RULES_FILE_NAME = "edcopilot-space-station-chatter.events.rules.json"
+SPEECH_EXTENSIONS_LIVE_FILE_NAME = "EDCoPilot.SpeechExtensions.Custom.txt"
+SPEECH_EXTENSIONS_MASTER_FILE_NAME = "EDCoPilot.SpeechExtensions.txt"
 
 # Gates the runtime-repository commit in ``push`` when the live custom file's
 # folder is a git repository: absent/blank keeps it on; false/0/no/off (case-
@@ -234,6 +244,38 @@ def family_file_path(env: Mapping[str, str]) -> Path:
 def generated_readme_path(env: Mapping[str, str]) -> Path:
     """The shared generated/README.md template copy in the content root."""
     return content_root(env) / GENERATED_DIR_NAME / "README.md"
+
+
+def events_dir(env: Mapping[str, str]) -> Path:
+    """The directory holding the station-events family's rules inside the
+    content root: ``<content_root>/context/station-events``."""
+    return content_root(env) / EVENTS_CONTEXT_DIR_FRAGMENT
+
+
+def events_rules_file_path(env: Mapping[str, str]) -> Path:
+    """The station-events rules file inside ``context/station-events/``."""
+    return events_dir(env) / EVENTS_RULES_FILE_NAME
+
+
+def events_family_file_path(env: Mapping[str, str]) -> Path:
+    """The generated events family file: ``<content_root>/generated/
+    EdCoPilot.SpeechExtensions.Custom/Station-Events.txt``."""
+    return (
+        content_root(env)
+        / GENERATED_DIR_NAME
+        / EVENTS_DESTINATION_DIR_NAME
+        / EVENTS_FAMILY_FILE_NAME
+    )
+
+
+def speech_extensions_custom_file_path(env: Mapping[str, str]) -> Path:
+    """EDCoPilot's live SpeechExtensions custom file."""
+    return custom_files_dir(env) / SPEECH_EXTENSIONS_LIVE_FILE_NAME
+
+
+def speech_extensions_master_file_path(env: Mapping[str, str]) -> Path:
+    """EDCoPilot's shipped master SpeechExtensions file, under ``working``."""
+    return edcopilot_root(env) / "working" / SPEECH_EXTENSIONS_MASTER_FILE_NAME
 
 
 def commander_name(env: Mapping[str, str]) -> str | None:

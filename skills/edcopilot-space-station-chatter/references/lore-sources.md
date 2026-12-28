@@ -19,10 +19,20 @@ The content repository is the first source and the one the player curates:
 - `context/space-chatter/` — the skill's own notes: the rules file's theme
   descriptions and `lore` strings, plus any lore notes kept beside the rules
   and manifest.
+- `context/station-events/` — the station-events family's own notes: the
+  events rules file's three events quantities; the shared theme descriptions
+  and `lore` strings live in the Space Chatter rules file at
+  `context/space-chatter/edcopilot-space-chatter.rules.json` (see
+  [`events-interview.md`](events-interview.md) and
+  [`events-format.md`](events-format.md)).
 - existing conversation content
   (`generated/EDCoPilot.SpaceChatter.Custom/Station-Chatter.txt` and its
   manifest) — what has already been said, so new blocks stay continuous with
   it and do not contradict or repeat it.
+- existing station-events content
+  (`generated/EdCoPilot.SpeechExtensions.Custom/Station-Events.txt`) — what
+  the events family has already said, so new lines stay continuous with it
+  and do not contradict or repeat it.
 
 ## The player's play history
 
