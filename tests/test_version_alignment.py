@@ -10,12 +10,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS_DIR = ROOT / "skills"
-RELEASE_VERSION = "3.0.0"
+RELEASE_VERSION = "3.1.0"
 
 SKILL_NAMES = (
     "edcopilot-canned-phrases",
     "edcopilot-space-station-chatter",
     "edcopilot-system-content",
+    "edcopilot-fleet-carrier-chatter",
 )
 
 
@@ -76,3 +77,10 @@ def test_space_chatter_version_strings_are_aligned():
 
     assert _metadata_version("edcopilot-space-station-chatter") == RELEASE_VERSION
     assert edcsc.__version__ == RELEASE_VERSION
+
+
+def test_fleet_carrier_chatter_version_strings_are_aligned():
+    import edcfc
+
+    assert _metadata_version("edcopilot-fleet-carrier-chatter") == "3.1.0"
+    assert edcfc.__version__ == "3.1.0"

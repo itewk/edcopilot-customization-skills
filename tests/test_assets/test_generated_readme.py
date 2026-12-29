@@ -1,9 +1,9 @@
 """Hermetic tests for the generated/README.md template shipped by all skills.
 
 These tests verify:
-1. The three assets/generated-readme.md files are byte-identical (Review Focus #4).
+1. The four assets/generated-readme.md files are byte-identical (Review Focus #4).
 2. The README content documents the required mappings and push instructions.
-3. The README refresh is idempotent across all three skills.
+3. The README refresh is idempotent across all four skills.
 4. The template asset is neutral (no author identity strings).
 """
 
@@ -33,12 +33,20 @@ EDCSC_SCRIPTS = (
     / "edcopilot-space-station-chatter"
     / "scripts"
 )
+EDCFC_SCRIPTS = (
+    Path(__file__).resolve().parents[2]
+    / "skills"
+    / "edcopilot-fleet-carrier-chatter"
+    / "scripts"
+)
 if str(EDCG_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(EDCG_SCRIPTS))
 if str(EDCPH_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(EDCPH_SCRIPTS))
 if str(EDCSC_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(EDCSC_SCRIPTS))
+if str(EDCFC_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(EDCFC_SCRIPTS))
 
 from edcg import cli as edcg_cli
 from edcg.content.custom_file import refresh_generated_readme as edcg_refresh
@@ -46,23 +54,28 @@ from edcph import cli as edcph_cli
 from edcph.write.writer import refresh_generated_readme as edcph_refresh
 from edcsc import cli as edcsc_cli
 from edcsc.write.writer import refresh_generated_readme as edcsc_refresh
+from edcfc import cli as edcfc_cli
+from edcfc.write.writer import refresh_generated_readme as edcfc_refresh
 
 
 def test_readme_assets_are_identical():
-    """The three assets/generated-readme.md files are byte-identical (Review Focus #4)."""
+    """The four assets/generated-readme.md files are byte-identical (Review Focus #4)."""
     root = Path(__file__).resolve().parents[2] / "skills"
     assets = [
         root / "edcopilot-system-content" / "assets" / "generated-readme.md",
         root / "edcopilot-canned-phrases" / "assets" / "generated-readme.md",
         root / "edcopilot-space-station-chatter" / "assets" / "generated-readme.md",
+        root / "edcopilot-fleet-carrier-chatter" / "assets" / "generated-readme.md",
     ]
     for asset in assets:
         assert asset.is_file(), f"missing: {asset}"
     edcg_bytes = assets[0].read_bytes()
     edcph_bytes = assets[1].read_bytes()
     edcsc_bytes = assets[2].read_bytes()
+    edcfc_bytes = assets[3].read_bytes()
     assert edcg_bytes == edcph_bytes, "the system/canned templates differ"
     assert edcg_bytes == edcsc_bytes, "the system/space-chatter templates differ"
+    assert edcg_bytes == edcfc_bytes, "the system/fleet-carrier templates differ"
 
 
 def test_readme_documents_mapping_and_push():
@@ -90,9 +103,13 @@ def test_readme_documents_mapping_and_push():
     assert "System-Colonization.txt" in text
     assert "Station-Chatter.txt" in text
     assert "Station-Events.txt" in text
+    assert "Fleet-Carrier-Events.txt" in text
     assert "EDCoPilot.SpaceChatter.Custom/Station-Chatter.txt" in text
     assert (
         "EdCoPilot.SpeechExtensions.Custom/Station-Events.txt" in text
+    )
+    assert (
+        "EdCoPilot.SpeechExtensions.Custom/Fleet-Carrier-Events.txt" in text
     )
     assert "EDCoPilot.SpeechExtensions.Custom.txt" in text
     assert "EDCoPilot.SpaceChatter.Custom.txt" in text
@@ -100,8 +117,10 @@ def test_readme_documents_mapping_and_push():
     assert "edcg.py push --system" in text
     assert "edcsc.py push" in text
     assert "edcsc.py events push" in text
+    assert "edcfc.py push" in text
     assert "context/space-chatter/" in text
     assert "context/station-events/" in text
+    assert "context/fleet-carrier-events/" in text
     assert "@RandomShipName" in text
     # Space-chatter family is comment-free and copy-pasteable; provenance is
     # in the context/space-chatter/ manifest, not in the file; a manual copy
@@ -123,6 +142,11 @@ def test_readme_documents_mapping_and_push():
     assert "git history is the rollback" in lowered
     assert "<state_dir>/backups/" in text
     assert "after backing up the previous live file" not in lowered
+    # Four-skill wording and the four-speech-extension-family map.
+    assert "all four skills" in lowered
+    assert "all three skills" not in lowered
+    assert "four speech-extension family files" in lowered
+    assert "three speech-extension family files" not in lowered
 
 
 def _edcph_payload() -> dict:
@@ -147,8 +171,9 @@ def _edcph_payload() -> dict:
 
 
 def test_readme_is_idempotent_across_skills(tmp_path, monkeypatch):
-    """edcg init + writes, edcph writes and the edcsc refresh all leave the
-    README bytes identical, so all three skills agree on the shared template."""
+    """edcg init + writes, edcph writes, the edcsc refresh and events write,
+    and the edcfc refresh and write all leave the README bytes identical, so
+    all four skills agree on the shared template."""
     import json
 
     content = tmp_path / "content"
@@ -160,6 +185,8 @@ def test_readme_is_idempotent_across_skills(tmp_path, monkeypatch):
     monkeypatch.setenv("EDCPH_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("EDCSC_CONTENT_ROOT", str(content))
     monkeypatch.setenv("EDCSC_EDCOPILOT_ROOT", str(tmp_path / "edcopilot"))
+    monkeypatch.setenv("EDCFC_CONTENT_ROOT", str(content))
+    monkeypatch.setenv("EDCFC_EDCOPILOT_ROOT", str(tmp_path / "edcopilot"))
 
     # edcg init is the README's creator.
     assert edcg_cli.main(["init", "--no-git"]) == 0
@@ -266,6 +293,101 @@ def test_readme_is_idempotent_across_skills(tmp_path, monkeypatch):
     assert edcg_family.read_bytes() == edcg_family_before, (
         "edcsc events write perturbed the system family file"
     )
+    events_family = (
+        content / "generated" / "EdCoPilot.SpeechExtensions.Custom" / "Station-Events.txt"
+    )
+    events_family_before = events_family.read_bytes()
+
+    # edcfc's README refresh: still byte-identical, and the sibling family
+    # files are untouched by the README refresh.
+    edcfc_refresh(readme)
+    assert readme.read_bytes() == first, "edcfc README refresh changed the README bytes"
+    assert family.read_bytes() == family_before, (
+        "edcfc README refresh perturbed the NPC family file"
+    )
+    assert edcg_family.read_bytes() == edcg_family_before, (
+        "edcfc README refresh perturbed the system family file"
+    )
+    assert events_family.read_bytes() == events_family_before, (
+        "edcfc README refresh perturbed the station-events family file"
+    )
+
+    # edcfc write: the fleet-carrier family writer refreshes the README
+    # byte-identically too, and leaves the sibling family files untouched.
+    fleet_rules = content / "context" / "fleet-carrier-events" / (
+        "edcopilot-fleet-carrier-chatter.rules.json"
+    )
+    fleet_rules.parent.mkdir(parents=True, exist_ok=True)
+    fleet_rules.write_text(
+        json.dumps(
+            {
+                "replace_shipped": False,
+                "target_total": 0,
+                "target_overrides": [
+                    {"pattern": "FleetCarrierOwnerWelcome", "count": 1}
+                ],
+                "themes": [],
+                "plots": [],
+                "tone": [],
+                "banned_words": [],
+                "lore_sources": [],
+                "canon_as_reality": True,
+                "language": "English",
+            }
+        ),
+        encoding="utf-8",
+    )
+    fleet_payload = tmp_path / "fleet-payload.json"
+    fleet_payload.write_text(
+        json.dumps(
+            {
+                "blocks": [
+                    {
+                        "tag": "FleetCarrierOwnerWelcome",
+                        "lines": ["[<fccaptain>] Welcome to <stationname>."],
+                    }
+                ],
+                "provenance": {
+                    "prompted_by": "test",
+                    "model": "lmstudio/qwen/qwen4-35b-a3b",
+                    "thinking_level": "medium",
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert edcfc_cli.main(["write", "--payload", str(fleet_payload)]) == 0
+    fleet_family = (
+        content
+        / "generated"
+        / "EdCoPilot.SpeechExtensions.Custom"
+        / "Fleet-Carrier-Events.txt"
+    )
+    assert fleet_family.is_file()
+    fleet_family_before = fleet_family.read_bytes()
+    assert readme.read_bytes() == first, "edcfc write changed the README bytes"
+    assert family.read_bytes() == family_before, (
+        "edcfc write perturbed the NPC family file"
+    )
+    assert edcg_family.read_bytes() == edcg_family_before, (
+        "edcfc write perturbed the system family file"
+    )
+    assert events_family.read_bytes() == events_family_before, (
+        "edcfc write perturbed the station-events family file"
+    )
+
+    # A second edcfc refresh and write stay identical and leave the fleet
+    # family file untouched.
+    edcfc_refresh(readme)
+    assert readme.read_bytes() == first, "second edcfc README refresh changed the README bytes"
+    assert fleet_family.read_bytes() == fleet_family_before, (
+        "edcfc README refresh perturbed the fleet family file"
+    )
+    assert edcfc_cli.main(["write", "--payload", str(fleet_payload)]) == 0
+    assert readme.read_bytes() == first, "second edcfc write changed the README bytes"
+    assert fleet_family.read_bytes() == fleet_family_before, (
+        "second edcfc write perturbed the fleet family file"
+    )
 
 
 def test_edcph_write_creates_generated_readme_on_an_empty_root(tmp_path, monkeypatch):
@@ -340,6 +462,7 @@ def test_readme_template_asset_has_no_identity_strings():
         root / "edcopilot-system-content" / "assets" / "generated-readme.md",
         root / "edcopilot-canned-phrases" / "assets" / "generated-readme.md",
         root / "edcopilot-space-station-chatter" / "assets" / "generated-readme.md",
+        root / "edcopilot-fleet-carrier-chatter" / "assets" / "generated-readme.md",
     ]
     identity_re = re.compile(r"ii-?42|skyrunner42|skyrunner", re.IGNORECASE)
     first_person_re = re.compile(r"\bI\b|\bmy\b|\bI'm\b")

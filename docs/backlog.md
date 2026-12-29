@@ -301,6 +301,50 @@ the shared `EDCoPilot.SpeechExtensions.Custom.txt`). Design spec
   aligned at `3.0.0` (each skill's SKILL.md `metadata.version` and its
   `__version__`, plus `edcg.content.custom_file.VERSION`).
 
+### Fleet carrier chatter skill (2026-12-28) - shipped, 3.1.0
+
+The fourth skill, `edcopilot-fleet-carrier-chatter`, adds the
+fleet-carrier-events family: 43 voice-led SpeechExtensions fleet-carrier tags
+in `Fleet-Carrier-Events.txt`, surgically pushed into the shared
+`EDCoPilot.SpeechExtensions.Custom.txt` and shipped in the 3.1.0 bundle.
+Base skill design spec
+`docs/superpowers/specs/2026-12-28-fleet-carrier-chatter-design.md`, plan
+`docs/superpowers/plans/2026-12-28-fleet-carrier-chatter.md`; owner/visitor
+refactor design spec
+`docs/superpowers/specs/2026-12-28-fleet-carrier-chatter-refactor-design.md`,
+plan `docs/superpowers/plans/2026-12-28-fleet-carrier-chatter-refactor.md`;
+carrier-services feature design spec
+`docs/superpowers/specs/2026-12-29-fleet-carrier-chatter-carrier-services-design.md`,
+plan `docs/superpowers/plans/2026-12-29-fleet-carrier-chatter-carrier-services.md`:
+
+- **Skill:** a self-contained stdlib-only skill — `edcfc.py` CLI (`doctor`,
+  `status`, `rules ...`, `write --payload`, `content`, `validate [--live]`,
+  `push [--co-author]`, `version`), a 43-tag format with voice-led lines and
+  allowed voice/token sets, rules state (themes, plots, targets, replace
+  shipped), validation, payload writer/render, surgical push (append, replace
+  in place, remove target-0, conflict/duplicate refusals, preserve
+  sibling/user lines), six references, two assets, generated docs and the
+  documented interview/preview/review gates.
+- **Owner/visitor lanes:** owner-side `FleetCarrierOwner*` and
+  `SocialSpaceChatter*OwnFC*` tags carry plots and officer roles; visitor
+  tier events use general universe themes/lore; visitor target
+  recommendation 5; visitor plots default to no via `visitor_plots`; a
+  `visitor_tone` prompt sets the visitor voice.
+- **Own-FC Exclusive/Additional modes:** mutually exclusive own-FC ad/chatter
+  modes default to Exclusive (`own_fc_ads`/`own_fc_chatter`).
+- **Default tone rule:** sci-fi inspiration with no direct reference by
+  default.
+- **Carrier services:** `edcfc.py carrier-services` scans the journal (latest
+  FleetCarrier `CarrierStats` plus later `CarrierCrewServices` replay),
+  requires human confirmation, persists `installed_services`, and the
+  validator restricts owner-side officer and `fcCaptain` tokens to confirmed
+  services.
+- **Shared template, docs and CI:** all four skills ship byte-identical
+  `generated/README.md` templates with the `Fleet-Carrier-Events.txt` row,
+  `context/fleet-carrier-events/` and `edcfc.py push`; README, CONTRIBUTING,
+  backlog and CI updated; all four skills' release version strings are
+  aligned at `3.1.0`.
+
 ## After 1.0 — features and improvements
 
 9. **`--dry-run` flags** for the stateful commands (`write-content`,

@@ -1,0 +1,19 @@
+{
+  "replace_shipped": false,
+  "target_total": null,
+  "target_overrides": [],
+  "own_fc_ads": "exclusive",
+  "own_fc_chatter": "exclusive",
+  "themes": [],
+  "plots": [],
+  "visitor_plots": false,
+  "tone": [
+    "Use science-fiction shows and books (for example The Expanse, Firefly, Star Trek and Battlestar Galactica) as inspiration for tone and ideas, but never make direct references, quotations, character or ship name-drops, or crossovers with them."
+  ],
+  "visitor_tone": [],
+  "installed_services": [],
+  "banned_words": [],
+  "lore_sources": [],
+  "canon_as_reality": true,
+  "language": "English"
+}
