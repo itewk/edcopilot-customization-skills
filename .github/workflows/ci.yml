@@ -54,3 +54,6 @@ jobs:
         python skills/edcopilot-space-station-chatter/scripts/edcsc.py events --help
         python skills/edcopilot-fleet-carrier-chatter/scripts/edcfc.py version
         python skills/edcopilot-fleet-carrier-chatter/scripts/edcfc.py --help
+        python skills/edcopilot-copilot-events/scripts/edcpe.py version
+        python skills/edcopilot-copilot-events/scripts/edcpe.py --help
+        python skills/edcopilot-copilot-events/scripts/edcpe.py profile --help

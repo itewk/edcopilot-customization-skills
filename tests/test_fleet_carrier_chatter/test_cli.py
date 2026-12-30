@@ -36,7 +36,7 @@ PROV = {
     "model": "opencode/deepseek-v4.1-flash",
     "thinking_level": "high",
 }
-VERSION = "3.1.0"
+VERSION = "3.2.0"
 
 
 # ---------------------------------------------------------------------------

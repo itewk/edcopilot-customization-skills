@@ -6,7 +6,7 @@ author identity may ship in any skill file, the rules example must not be
 written in the author's first person and must be the empty defaults document
 under the rules model (no suggested plots or creative content built in), and
 the reviewer prompt must carry the required placeholders, checks and verdict
-strings. The shared ``generated/README.md`` template now covers all four
+strings. The shared ``generated/README.md`` template now covers all five
 skills and the fleet-carrier-events family.
 """
 
@@ -219,11 +219,11 @@ def test_reviewer_prompt_checks_installed_carrier_services():
 
 
 def test_generated_readme_documents_fleet_carrier_family_and_keeps_sibling_phrases():
-    """The shared template covers all four skills and still carries the
+    """The shared template covers all five skills and still carries the
     sibling families' required phrases."""
     text = (ASSETS / "generated-readme.md").read_text(encoding="utf-8")
     lowered = " ".join(text.split()).lower()
-    assert "all four skills" in lowered
+    assert "all five skills" in lowered
     assert "no comment lines" in lowered
     assert "no `replace` line" in lowered
     assert "manifest" in lowered
@@ -240,4 +240,4 @@ def test_generated_readme_documents_fleet_carrier_family_and_keeps_sibling_phras
     assert "NPC-Phrases.txt" in text
     assert "System-Colonization.txt" in text
     assert "attribution comments" in lowered
-    assert "four speech-extension family files" in lowered
+    assert "five speech-extension family files" in lowered

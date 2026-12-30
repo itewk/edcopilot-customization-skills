@@ -47,6 +47,17 @@ Build and maintain EDCoPilot fleet carrier speech content for Elite Dangerous: t
 - Review or top up the generated fleet carrier chatter
 - Push the fleet carrier chatter into my speech extension file
 
+### edcopilot-copilot-events
+
+Build and maintain EDCoPilot copilot events for Elite Dangerous: the 333 Edie-spoken tags in the shared `EDCoPilot.SpeechExtensions.Custom.txt` (209 unique wiki tags across the 21 remaining phrase groups, 35 master-only Edie tags and 90 `@Event<SampleName>` user-sample tags). Define a ship AI personality as one profile rules file under `context/copilot-events/profiles/<slug>.json` with an active-profile pointer, plan a 21-filter mix, run the filter and silence report, interview for themes, tone and lore, generate content that makes sense, validate it, run an independent review, write the generated per-profile family file `Copilot-Events-<profile>.txt`, and push it surgically into the live custom file (replacing this skill's attributed blocks in place, removing owned target-0 blocks so a profile swap replaces the previous personality's blocks, and preserving every other line; committing the changed live file in the git-backed runtime repository when the custom-files folder is a git repository, otherwise keeping a timestamped backup). The scripts are stdlib-only, like `edcopilot-canned-phrases`, `edcopilot-space-station-chatter` and `edcopilot-fleet-carrier-chatter`.
+
+**Use when:**
+- Create a ship AI personality for my Edie
+- Write copilot event phrases for my ship AI
+- Run a filter and silence report on my copilot events
+- Swap copilot event personalities
+- Top up, review or push my copilot events
+
 ## Installation
 
 Install the skills using:
@@ -63,7 +74,7 @@ The CLI will ask which harness to enable (Claude Code, Cursor, Codex, OpenCode, 
 
 - Windows with EDCoPilot installed and run at least once
 - Python 3.14 or later
-- For `edcopilot-system-content` only: `pip install httpx gitpython` (the `edcopilot-canned-phrases`, `edcopilot-space-station-chatter` and `edcopilot-fleet-carrier-chatter` scripts are stdlib-only and need no third-party packages; push calls `git` via stdlib `subprocess` for the runtime-repo commit)
+- For `edcopilot-system-content` only: `pip install httpx gitpython` (the `edcopilot-canned-phrases`, `edcopilot-space-station-chatter`, `edcopilot-fleet-carrier-chatter` and `edcopilot-copilot-events` scripts are stdlib-only and need no third-party packages; push calls `git` via stdlib `subprocess` for the runtime-repo commit)
 - Git with `user.name`/`user.email` configured
 - A skills-compatible chat client
 
@@ -84,7 +95,9 @@ Each workflow includes human gates: preview, review choice, restart, and listeni
 
 **edcopilot-fleet-carrier-chatter** walks an authoring flow for the fleet-carrier-events family: 43 voice-led fleet-carrier tags covering owner events, the visitor tiers (VIP, Wingman, Squadron, Faction and Standard) and own-carrier social-space chatter. It interviews for themes, plots, lore, tone and rules, previews samples per major tag, theme and plot, generates and validates the content, runs an independent review, writes the generated family file `Fleet-Carrier-Events.txt`, and pushes it surgically into the shared `EDCoPilot.SpeechExtensions.Custom.txt` — committing the changed live file in the git-backed runtime repository when applicable and otherwise keeping a timestamped backup.
 
-All four skills author into the context repository they run in: the design sources live under `context/` and the deployable family files under `generated/`. The speech-extension families write under `generated/EdCoPilot.SpeechExtensions.Custom/` (including the station-events and fleet-carrier-events families) and the space-chatter family under `generated/EDCoPilot.SpaceChatter.Custom/`. EDCoPilot's live custom files change only via an explicit `push` (surgical for speech extensions, including station events and fleet carrier events; whole-file replace for space chatter, committed in the git-backed runtime repository or backed up otherwise) or a documented manual copy. Each skill's `generated/README.md` documents the layout and the manual-copy option.
+**edcopilot-copilot-events** walks an authoring flow for the copilot-events family: the 333 Edie-spoken tags in the shared `EDCoPilot.SpeechExtensions.Custom.txt`, one personality profile at a time (`context/copilot-events/profiles/<slug>.json`, with `active.txt` naming the active profile). It interviews for personality, update mode, themes, tone, lore, filter mix and per-tag targets, previews samples per major tag, theme and planned filter, generates and validates the content, runs the filter and silence report, runs an independent review, writes the generated per-profile family file `Copilot-Events-<profile>.txt`, and pushes it surgically into the shared `EDCoPilot.SpeechExtensions.Custom.txt` — replacing this skill's attributed blocks in place and removing owned blocks a profile swap no longer covers, committing the changed live file in the git-backed runtime repository when applicable and otherwise keeping a timestamped backup.
+
+All five skills author into the context repository they run in: the design sources live under `context/` and the deployable family files under `generated/`. The speech-extension families write under `generated/EdCoPilot.SpeechExtensions.Custom/` (including the station-events, fleet-carrier-events and per-profile copilot-events families) and the space-chatter family under `generated/EDCoPilot.SpaceChatter.Custom/`. EDCoPilot's live custom files change only via an explicit `push` (surgical for speech extensions, including station events, fleet carrier events and copilot events; whole-file replace for space chatter, committed in the git-backed runtime repository or backed up otherwise) or a documented manual copy. Each skill's `generated/README.md` documents the layout and the manual-copy option.
 
 Refer to each skill's `SKILL.md` as the full agent-facing documentation.
 
@@ -108,7 +121,12 @@ Refer to each skill's `SKILL.md` as the full agent-facing documentation.
 │   │   ├── references/                      # Detailed reference materials
 │   │   ├── assets/                          # Supporting files
 │   │   └── scripts/                         # Python implementation
-│   └── edcopilot-fleet-carrier-chatter/     # Fourth skill folder
+│   ├── edcopilot-fleet-carrier-chatter/     # Fourth skill folder
+│   │   ├── SKILL.md                         # Skill main documentation
+│   │   ├── references/                      # Detailed reference materials
+│   │   ├── assets/                          # Supporting files
+│   │   └── scripts/                         # Python implementation
+│   └── edcopilot-copilot-events/            # Fifth skill folder
 │       ├── SKILL.md                         # Skill main documentation
 │       ├── references/                      # Detailed reference materials
 │       ├── assets/                          # Supporting files

@@ -1,9 +1,9 @@
 """Hermetic tests for the generated/README.md template shipped by all skills.
 
 These tests verify:
-1. The four assets/generated-readme.md files are byte-identical (Review Focus #4).
+1. The five assets/generated-readme.md files are byte-identical (Review Focus #4).
 2. The README content documents the required mappings and push instructions.
-3. The README refresh is idempotent across all four skills.
+3. The README refresh is idempotent across all five skills.
 4. The template asset is neutral (no author identity strings).
 """
 
@@ -39,6 +39,12 @@ EDCFC_SCRIPTS = (
     / "edcopilot-fleet-carrier-chatter"
     / "scripts"
 )
+EDCPE_SCRIPTS = (
+    Path(__file__).resolve().parents[2]
+    / "skills"
+    / "edcopilot-copilot-events"
+    / "scripts"
+)
 if str(EDCG_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(EDCG_SCRIPTS))
 if str(EDCPH_SCRIPTS) not in sys.path:
@@ -47,6 +53,8 @@ if str(EDCSC_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(EDCSC_SCRIPTS))
 if str(EDCFC_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(EDCFC_SCRIPTS))
+if str(EDCPE_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(EDCPE_SCRIPTS))
 
 from edcg import cli as edcg_cli
 from edcg.content.custom_file import refresh_generated_readme as edcg_refresh
@@ -56,16 +64,19 @@ from edcsc import cli as edcsc_cli
 from edcsc.write.writer import refresh_generated_readme as edcsc_refresh
 from edcfc import cli as edcfc_cli
 from edcfc.write.writer import refresh_generated_readme as edcfc_refresh
+from edcpe import cli as edcpe_cli
+from edcpe.write.writer import refresh_generated_readme as edcpe_refresh
 
 
 def test_readme_assets_are_identical():
-    """The four assets/generated-readme.md files are byte-identical (Review Focus #4)."""
+    """The five assets/generated-readme.md files are byte-identical (Review Focus #4)."""
     root = Path(__file__).resolve().parents[2] / "skills"
     assets = [
         root / "edcopilot-system-content" / "assets" / "generated-readme.md",
         root / "edcopilot-canned-phrases" / "assets" / "generated-readme.md",
         root / "edcopilot-space-station-chatter" / "assets" / "generated-readme.md",
         root / "edcopilot-fleet-carrier-chatter" / "assets" / "generated-readme.md",
+        root / "edcopilot-copilot-events" / "assets" / "generated-readme.md",
     ]
     for asset in assets:
         assert asset.is_file(), f"missing: {asset}"
@@ -73,9 +84,11 @@ def test_readme_assets_are_identical():
     edcph_bytes = assets[1].read_bytes()
     edcsc_bytes = assets[2].read_bytes()
     edcfc_bytes = assets[3].read_bytes()
+    edcpe_bytes = assets[4].read_bytes()
     assert edcg_bytes == edcph_bytes, "the system/canned templates differ"
     assert edcg_bytes == edcsc_bytes, "the system/space-chatter templates differ"
     assert edcg_bytes == edcfc_bytes, "the system/fleet-carrier templates differ"
+    assert edcg_bytes == edcpe_bytes, "the system/copilot-events templates differ"
 
 
 def test_readme_documents_mapping_and_push():
@@ -121,6 +134,10 @@ def test_readme_documents_mapping_and_push():
     assert "context/space-chatter/" in text
     assert "context/station-events/" in text
     assert "context/fleet-carrier-events/" in text
+    assert "context/copilot-events/" in text
+    assert "Copilot-Events-<profile>.txt" in text
+    assert "edcpe.py push" in text
+    assert "personality profile" in text
     assert "@RandomShipName" in text
     # Space-chatter family is comment-free and copy-pasteable; provenance is
     # in the context/space-chatter/ manifest, not in the file; a manual copy
@@ -142,11 +159,14 @@ def test_readme_documents_mapping_and_push():
     assert "git history is the rollback" in lowered
     assert "<state_dir>/backups/" in text
     assert "after backing up the previous live file" not in lowered
-    # Four-skill wording and the four-speech-extension-family map.
-    assert "all four skills" in lowered
+    # Five-skill wording and the five-speech-extension-family map.
+    assert "all five skills" in lowered
+    assert "all four skills" not in lowered
     assert "all three skills" not in lowered
-    assert "four speech-extension family files" in lowered
+    assert "five speech-extension family files" in lowered
+    assert "four speech-extension family files" not in lowered
     assert "three speech-extension family files" not in lowered
+    assert "profile" in lowered
 
 
 def _edcph_payload() -> dict:
@@ -172,8 +192,8 @@ def _edcph_payload() -> dict:
 
 def test_readme_is_idempotent_across_skills(tmp_path, monkeypatch):
     """edcg init + writes, edcph writes, the edcsc refresh and events write,
-    and the edcfc refresh and write all leave the README bytes identical, so
-    all four skills agree on the shared template."""
+    the edcfc refresh and write, and the edcpe profile write all leave the
+    README bytes identical, so all five skills agree on the shared template."""
     import json
 
     content = tmp_path / "content"
@@ -187,6 +207,10 @@ def test_readme_is_idempotent_across_skills(tmp_path, monkeypatch):
     monkeypatch.setenv("EDCSC_EDCOPILOT_ROOT", str(tmp_path / "edcopilot"))
     monkeypatch.setenv("EDCFC_CONTENT_ROOT", str(content))
     monkeypatch.setenv("EDCFC_EDCOPILOT_ROOT", str(tmp_path / "edcopilot"))
+    monkeypatch.setenv("EDCPE_CONTENT_ROOT", str(content))
+    monkeypatch.setenv("EDCPE_EDCOPILOT_ROOT", str(tmp_path / "edcopilot"))
+    monkeypatch.setenv("EDCPE_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.delenv("EDCPE_PROFILE", raising=False)
 
     # edcg init is the README's creator.
     assert edcg_cli.main(["init", "--no-git"]) == 0
@@ -389,6 +413,111 @@ def test_readme_is_idempotent_across_skills(tmp_path, monkeypatch):
         "second edcfc write perturbed the fleet family file"
     )
 
+    # edcpe creates a profile under context/copilot-events/profiles/ demo.json,
+    # configures it through the CLI and writes a copilot-events family payload:
+    # the README stays byte-identical and every sibling family is untouched.
+    master = tmp_path / "edcopilot" / "working" / "EDCoPilot.SpeechExtensions.txt"
+    master.parent.mkdir(parents=True, exist_ok=True)
+    master.write_text(
+        "<!-- shipped SpeechExtensions master fixture -->\n"
+        "@FSSEarthlikeWorldDiscovered\n"
+        "Earthlike world found, <cmdrname>.\n",
+        encoding="utf-8",
+    )
+    assert (
+        edcpe_cli.main(["profile", "new", "demo", "--label", "Demo"])
+        == 0
+    )
+    assert (
+        content / "context" / "copilot-events" / "profiles" / "demo.json"
+    ).is_file()
+    assert edcpe_cli.main(["rules", "set", "target_total", "0"]) == 0
+    assert (
+        edcpe_cli.main(
+            ["rules", "target-add", "FSSEarthlikeWorldDiscovered", "1"]
+        )
+        == 0
+    )
+    assert (
+        edcpe_cli.main(["rules", "list-set", "personality", "Demo pilot"])
+        == 0
+    )
+    assert (
+        edcpe_cli.main(
+            [
+                "rules",
+                "theme-add",
+                "life",
+                "--description",
+                "Life aboard.",
+                "--count",
+                "1",
+            ]
+        )
+        == 0
+    )
+    copilot_payload = tmp_path / "copilot-payload.json"
+    copilot_payload.write_text(
+        json.dumps(
+            {
+                "blocks": [
+                    {
+                        "tag": "FSSEarthlikeWorldDiscovered",
+                        "lines": ["Earthlike world found, <cmdrname>."],
+                    }
+                ],
+                "provenance": {
+                    "prompted_by": "test",
+                    "model": "lmstudio/qwen/qwen4-35b-a3b",
+                    "thinking_level": "medium",
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert (
+        edcpe_cli.main(["write", "--payload", str(copilot_payload)]) == 0
+    )
+    copilot_family = (
+        content
+        / "generated"
+        / "EdCoPilot.SpeechExtensions.Custom"
+        / "Copilot-Events-demo.txt"
+    )
+    assert copilot_family.is_file()
+    copilot_family_before = copilot_family.read_bytes()
+    assert readme.read_bytes() == first, "edcpe write changed the README bytes"
+    assert family.read_bytes() == family_before, (
+        "edcpe write perturbed the NPC family file"
+    )
+    assert edcg_family.read_bytes() == edcg_family_before, (
+        "edcpe write perturbed the system family file"
+    )
+    assert events_family.read_bytes() == events_family_before, (
+        "edcpe write perturbed the station-events family file"
+    )
+    assert fleet_family.read_bytes() == fleet_family_before, (
+        "edcpe write perturbed the fleet family file"
+    )
+
+    # edcpe's README refresh and a second write stay identical and leave the
+    # copilot family and the sibling families untouched.
+    edcpe_refresh(readme)
+    assert readme.read_bytes() == first, "edcpe README refresh changed the README bytes"
+    assert copilot_family.read_bytes() == copilot_family_before, (
+        "edcpe README refresh perturbed the copilot family file"
+    )
+    assert (
+        edcpe_cli.main(["write", "--payload", str(copilot_payload)]) == 0
+    )
+    assert readme.read_bytes() == first, "second edcpe write changed the README bytes"
+    assert copilot_family.read_bytes() == copilot_family_before, (
+        "second edcpe write perturbed the copilot family file"
+    )
+    assert fleet_family.read_bytes() == fleet_family_before, (
+        "second edcpe write perturbed the fleet family file"
+    )
+
 
 def test_edcph_write_creates_generated_readme_on_an_empty_root(tmp_path, monkeypatch):
     """The first edcph write against an empty content root creates generated/
@@ -463,6 +592,7 @@ def test_readme_template_asset_has_no_identity_strings():
         root / "edcopilot-canned-phrases" / "assets" / "generated-readme.md",
         root / "edcopilot-space-station-chatter" / "assets" / "generated-readme.md",
         root / "edcopilot-fleet-carrier-chatter" / "assets" / "generated-readme.md",
+        root / "edcopilot-copilot-events" / "assets" / "generated-readme.md",
     ]
     identity_re = re.compile(r"ii-?42|skyrunner42|skyrunner", re.IGNORECASE)
     first_person_re = re.compile(r"\bI\b|\bmy\b|\bI'm\b")

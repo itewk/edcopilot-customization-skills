@@ -345,6 +345,46 @@ plan `docs/superpowers/plans/2026-12-29-fleet-carrier-chatter-carrier-services.m
   backlog and CI updated; all four skills' release version strings are
   aligned at `3.1.0`.
 
+### Copilot events skill (2026-12-29) — shipped, 3.2.0
+
+The fifth skill, `edcopilot-copilot-events`, adds the copilot-events family:
+the 333 Edie-spoken tags in the shared `EDCoPilot.SpeechExtensions.Custom.txt`
+(209 unique wiki tags across the 21 remaining phrase groups, 35 master-only
+Edie tags and 90 `@Event<SampleName>` user-sample tags), shipped in the 3.2.0
+bundle:
+
+- **Skill:** a self-contained stdlib-only skill — `edcpe.py` CLI (`doctor`,
+  `status`, `profile ...`, `rules ...`, `content`, `validate [--live]`,
+  `filter-report [--tag]`, `write --payload`, `push [--co-author]`,
+  `version`), the plain-line format (no voice tags), the twelve-key rules
+  model (personality, tone, themes, filters, per-tag targets, the global
+  `REPLACE` option, banned words, lore sources, canon as reality, language),
+  validation, payload writer/render, filter and silence report, surgical push
+  (append, replace in place, remove target-0, profile swap, conflict and
+  duplicate refusals, preserve sibling/user lines), seven references, three
+  assets and the documented interview/preview/review gates.
+- **Personality profiles:** one rules file per ship AI personality at
+  `context/copilot-events/profiles/<slug>.json` with the active-profile
+  pointer `context/copilot-events/active.txt`, and one generated family file
+  per profile
+  `generated/EdCoPilot.SpeechExtensions.Custom/Copilot-Events-<profile>.txt`.
+  A profile swap replaces the previous profile's attributed blocks for shared
+  tags and removes its blocks for tags absent from the new profile.
+- **Filter plan and report:** the 21 wiki filters with their EDCoPilot
+  setting bindings and share quotas; `filter-report` simulates every Ship AI
+  Personality setting in isolation and warns on silence (0 lines, under 5%
+  of lines, or any tag with content silenced) without failing the command.
+- **Audit exclusions:** non-Edie and control/liner tags, user-defined tokens
+  and the six squadron-carrier tags are out of scope; the audit in
+  `skills/edcopilot-copilot-events/references/audit.md` records the 21-group /
+  209-tag coverage table, the 35 master-only Edie tags and the 90
+  user-sample tags.
+- **Shared template, docs and CI:** all five skills ship byte-identical
+  `generated/README.md` templates with the `Copilot-Events-<profile>.txt`
+  row, `context/copilot-events/`, `edcpe.py push` and five-skills wording;
+  README, CONTRIBUTING, backlog and CI updated; all five skills' release
+  version strings are aligned at `3.2.0`.
+
 ## After 1.0 — features and improvements
 
 9. **`--dry-run` flags** for the stateful commands (`write-content`,
@@ -390,6 +430,16 @@ plan `docs/superpowers/plans/2026-12-29-fleet-carrier-chatter-carrier-services.m
 18. **Distribution decision:** whether zip/directory installs are supported
     (untracked `__pycache__` would travel; a clean script or packaging step if
     so). Git-based installs are clean.
+28. **Squadron carrier events** (`@SquadronCarrier*`,
+    `@SquadonCarrierExitFireZone`): excluded from the copilot-events skill's
+    ownership; handle them separately (a dedicated skill/family) after
+    auditing the six tags, keeping the spelling of
+    `@SquadonCarrierExitFireZone` as shipped.
+29. **STYLE and emote delivery tokens** (`<STYLE:...>`, `<LAUGH>`, `<SIGH>`,
+    `<BREATH>`, `<CLEARTHROAT>`, `<COUGH>`, `<YAWN>`): currently forbidden by
+    the copilot-events validator (`delivery_token_forbidden`); verify with the
+    EDCoPilot developers how they behave across speech providers before
+    allowing or documenting them.
 
 ## Future capability
 
@@ -417,6 +467,11 @@ plan `docs/superpowers/plans/2026-12-29-fleet-carrier-chatter-carrier-services.m
       design `docs/superpowers/specs/2026-12-27-space-station-chatter-design.md`,
       plan `docs/superpowers/plans/2026-12-27-space-station-chatter.md`.
       Chit-chat and Galnet-news chatter remain planned.
+    - **Extended, 2026-12-29 (3.2.0):** the fifth skill,
+      `edcopilot-copilot-events`, arrived for the copilot-events family
+      (stdlib-only, self-contained); the script-sharing decision stays
+      **self-contained** and a shared library remains backlog. Chit-chat and
+      Galnet-news chatter remain planned.
 20. **Promote the facts layer to a standalone capability** only if a second
     consumer appears. Do not build it speculatively.
 27. **Unify the sibling skill's provenance comment to the two-line

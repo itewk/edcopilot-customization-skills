@@ -337,7 +337,7 @@ the content root as `python <skill-dir>/scripts/edcfc.py <command>`.
 | `edcfc.py validate [--live]` | validates the generated family file (default) or the live attributed blocks (`--live`); findings print as `error:`/`warning:` lines on stderr; exit 1 on any error; silent on success (exit 0, no findings); `--live` ignores other tags and lines and reports owned-tag foreign live blocks as `tag_conflict`, and does not require owned tags absent from live. `--live` against old live blocks can legitimately report `replace_missing`/`replace_unexpected` or count mismatches after a rule change until the next push replaces them: validate the generated family first, push, then re-run `validate --live` | 0 clean (warnings do not fail), 1 error findings, 2 usage |
 | `edcfc.py write --payload <file\|->` | validates the complete tag-block payload against the rules, renders the attribution pair + `@Tag` + optional `REPLACE` + lines, validates the rendered content, writes the family file atomically and refreshes `generated/README.md`; invalid payloads write nothing; prints `edcfc: wrote <N> tag block(s), <M> phrase(s); file: <path>` | 0 success, 1 refusal, 2 usage |
 | `edcfc.py push [--co-author <value>]` | re-validates the family file (any error finding or invalid/missing rules refuses before write, backup or commit), then surgically reconciles the blocks into the live `EDCoPilot.SpeechExtensions.Custom.txt` | 0 success, 1 refusal, 2 usage |
-| `edcfc.py version` | prints `3.1.0` | 0 |
+| `edcfc.py version` | prints `3.2.0` | 0 |
 
 ### Journal scanning and `carrier-services` output
 

@@ -1,0 +1,14 @@
+{
+  "label": "",
+  "personality": [],
+  "tone": [],
+  "themes": [],
+  "filters": [],
+  "target_total": 5,
+  "target_overrides": [],
+  "replace_shipped": false,
+  "banned_words": [],
+  "lore_sources": [],
+  "canon_as_reality": true,
+  "language": "English"
+}

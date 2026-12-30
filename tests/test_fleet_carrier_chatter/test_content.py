@@ -19,7 +19,7 @@ from edcfc.write.writer import (
     write_events_content,
 )
 
-VERSION = "3.1.0"
+VERSION = "3.2.0"
 WELCOME = "FleetCarrierOwnerWelcome"
 RETURN = "FleetCarrierOwnerReturn"
 

@@ -35,7 +35,7 @@ _ASSET = Path(__file__).resolve().parents[3] / "assets" / "generated-readme.md"
 
 #: The skill release version, rendered in the Authored-By line as
 #: ``using edcopilot-system-content@<version>``.
-VERSION = "3.1.0"
+VERSION = "3.2.0"
 
 
 @dataclass(frozen=True)

@@ -25,7 +25,7 @@ from edcfc.write.writer import (
 )
 from support import run_git
 
-VERSION = "3.1.0"
+VERSION = "3.2.0"
 OLD_VERSION = "1.0.0"
 NEW_PROV = ("CMDR Example", "opencode/deepseek-v4.1-flash", "high")
 OLD_PROV = ("CMDR Old", "opencode/old-model", "low")

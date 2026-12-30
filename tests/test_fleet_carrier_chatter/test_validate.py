@@ -20,7 +20,7 @@ from edcfc.validate.checks import validate_events_content
 PROMPTED_BY = "CMDR Example"
 MODEL = "opencode/flash"
 THINKING = "high"
-VERSION = "3.1.0"
+VERSION = "3.2.0"
 
 
 def base_rules(**overrides):

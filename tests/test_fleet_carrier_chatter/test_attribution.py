@@ -24,14 +24,14 @@ def test_render_attribution_pair_exact():
         "CMDR Example",
         "opencode/deepseek-v4.1-flash",
         "high",
-        "3.1.0",
+        "3.2.0",
     )
 
     assert prompted == "<!-- Prompted-By: CMDR Example"
     assert authored == (
         "<!-- Authored-By: 🤖 OpenCode "
         "(opencode/deepseek-v4.1-flash#high) "
-        "using edcopilot-fleet-carrier-chatter@3.1.0"
+        "using edcopilot-fleet-carrier-chatter@3.2.0"
     )
     assert PROMPTED_BY_PREFIX == "<!-- Prompted-By:"
     assert AUTHORED_BY_PREFIX == "<!-- Authored-By:"
@@ -44,7 +44,7 @@ def test_parse_attribution_round_trip():
             "CMDR Example",
             "opencode/deepseek-v4.1-flash",
             "high",
-            "3.1.0",
+            "3.2.0",
         )
     )
 
@@ -56,7 +56,7 @@ def test_parse_attribution_round_trip():
         model="opencode/deepseek-v4.1-flash",
         thinking_level="high",
         skill="edcopilot-fleet-carrier-chatter",
-        version="3.1.0",
+        version="3.2.0",
     )
 
 
@@ -66,7 +66,7 @@ def test_parse_attribution_model_containing_hash():
             "CMDR Example",
             "opencode/flash#high",
             "high",
-            "3.1.0",
+            "3.2.0",
         )
     )
 
@@ -83,7 +83,7 @@ def test_parse_attribution_rejects_malformed_pair():
         "CMDR Example",
         "opencode/flash",
         "high",
-        "3.1.0",
+        "3.2.0",
     )
 
     # Only one line of the pair.

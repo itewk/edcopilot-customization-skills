@@ -25,7 +25,7 @@ from edcfc.write.writer import (
     write_events_content,
 )
 
-VERSION = "3.1.0"
+VERSION = "3.2.0"
 TAG = "FleetCarrierOwnerWelcome"
 RETURN_TAG = "FleetCarrierOwnerReturn"
 
@@ -469,7 +469,7 @@ def test_write_events_content_writes_family_and_validates(tmp_path):
     )
     assert text.startswith(prompted + os.linesep + authored + os.linesep)
     assert authored in text
-    assert "using edcopilot-fleet-carrier-chatter@3.1.0" in text
+    assert "using edcopilot-fleet-carrier-chatter@3.2.0" in text
     lines = text.splitlines()
     assert lines.index(f"@{TAG}") < lines.index(
         "[<fccaptain>] Welcome to <stationname>."
