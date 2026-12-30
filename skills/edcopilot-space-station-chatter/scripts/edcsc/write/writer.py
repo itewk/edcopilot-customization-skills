@@ -58,10 +58,7 @@ merging, and the family file is comment-free and copy-pasteable.
 
 from __future__ import annotations
 
-import os
-import tempfile
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 
 from edcsc.state.manifest import (
@@ -85,6 +82,16 @@ from edcsc.write.runtime_git import (
     is_git_repo,
     unstage_live_file,
     validate_co_author,
+)
+from edcshared.fileio import (
+    atomic_write_bytes,
+    backup_bytes,
+    dominant_newline,
+    existing_file_text,
+    normalize_provenance,
+    provenance_field,
+    refresh_readme,
+    utc_stamp,
 )
 
 # The UTF-8 BOM: output never writes one, and reads tolerate an input one.
@@ -393,38 +400,10 @@ def _validate_provenance(provenance, where: str) -> list[tuple[str, str]]:
 # ---------------------------------------------------------------------------
 
 
-def _provenance_field(value) -> str:
-    """Normalize one provenance value: CR/LF -> space, strip, blank -> unknown.
-
-    Mirrors the sibling writer's comment-field normalization: every character
-    of the value survives (emoji and other non-ASCII included) except that
-    each CR and each LF becomes a space; the result is stripped and a blank
-    value reads ``unknown``.
-    """
-    if value is None:
-        return "unknown"
-    cleaned = str(value).replace("\r", " ").replace("\n", " ").strip()
-    return cleaned or "unknown"
-
-
-def _normalize_provenance(
-    provenance: dict, default_prompted_by: str | None
-) -> dict:
-    """Resolve and normalize one block's provenance for the manifest.
-
-    ``prompted_by`` comes from the block's effective provenance, falling back
-    to ``default_prompted_by`` and then ``unknown``. Every field is
-    normalized with :func:`_provenance_field`; the result has the canonical
-    ``prompted_by`` → ``model`` → ``thinking_level`` key order.
-    """
-    prompted_by = provenance.get("prompted_by")
-    if prompted_by is None:
-        prompted_by = default_prompted_by
-    return {
-        "prompted_by": _provenance_field(prompted_by),
-        "model": _provenance_field(provenance.get("model")),
-        "thinking_level": _provenance_field(provenance.get("thinking_level")),
-    }
+# Shared file-io helpers, kept under this module's historical names so callers
+# and tests can still resolve (and monkeypatch) them here.
+_provenance_field = provenance_field
+_normalize_provenance = normalize_provenance
 
 
 def render_family(
@@ -458,43 +437,9 @@ def render_family(
 # ---------------------------------------------------------------------------
 
 
-def _existing_family_text(family_path: Path) -> str | None:
-    """The existing family file's text without BOM, or None when absent."""
-    try:
-        raw = family_path.read_bytes()
-    except FileNotFoundError:
-        return None
-    return raw.removeprefix(_BOM).decode("utf-8")
-
-
-def _dominant_newline(text: str | None) -> str:
-    """CRLF when at least as common as LF, else LF; a new file uses os.linesep."""
-    if text is None:
-        return os.linesep
-    crlf = text.count("\r\n")
-    lf = text.count("\n") - crlf
-    if crlf == 0 and lf == 0:
-        return os.linesep
-    return "\r\n" if crlf >= lf else "\n"
-
-
-def _atomic_write_bytes(path: Path, data: bytes) -> None:
-    """Write ``data`` to ``path`` atomically via a temp sibling and os.replace."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temp_name = tempfile.mkstemp(
-        dir=path.parent, prefix=f".{path.name}.", suffix=".tmp"
-    )
-    temporary = Path(temp_name)
-    try:
-        with os.fdopen(descriptor, "wb") as handle:
-            handle.write(data)
-        os.replace(temporary, path)
-    except BaseException:
-        try:
-            temporary.unlink(missing_ok=True)
-        except OSError:
-            pass
-        raise
+_existing_family_text = existing_file_text
+_dominant_newline = dominant_newline
+_atomic_write_bytes = atomic_write_bytes
 
 
 def write_content(
@@ -587,9 +532,8 @@ def write_content(
 # ---------------------------------------------------------------------------
 
 
-def _utc_stamp() -> str:
-    """The backup timestamp: UTC ``YYYYMMDDTHHMMSS`` (sortable, ASCII)."""
-    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+# The backup timestamp: UTC ``YYYYMMDDTHHMMSS`` (sortable, ASCII).
+_utc_stamp = utc_stamp
 
 
 def _backup(raw: bytes, backup_dir: Path) -> Path:
@@ -601,16 +545,12 @@ def _backup(raw: bytes, backup_dir: Path) -> Path:
     :func:`_utc_stamp` (UTC); a collision within the same second takes a
     ``-1``, ``-2`` ... suffix rather than overwriting an earlier backup.
     """
-    backups = backup_dir / "backups"
-    backups.mkdir(parents=True, exist_ok=True)
-    stamp = _utc_stamp()
-    path = backups / f"{_BACKUP_BASE}.{stamp}.txt"
-    counter = 0
-    while path.exists():
-        counter += 1
-        path = backups / f"{_BACKUP_BASE}.{stamp}-{counter}.txt"
-    path.write_bytes(raw)
-    return path
+    return backup_bytes(
+        raw,
+        backup_dir / "backups",
+        base_name=_BACKUP_BASE,
+        stamp=_utc_stamp(),
+    )
 
 
 def push_family(
@@ -815,6 +755,4 @@ def refresh_generated_readme(readme_path: Path) -> None:
     skills ship the same template, so the last writer wins harmlessly and
     the copy is idempotent.
     """
-    data = _ASSET.read_bytes()
-    readme_path.parent.mkdir(parents=True, exist_ok=True)
-    readme_path.write_bytes(data)
+    refresh_readme(readme_path, _ASSET, atomic=False)

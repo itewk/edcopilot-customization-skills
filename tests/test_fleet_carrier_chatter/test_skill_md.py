@@ -322,7 +322,7 @@ class TestFrontmatter:
         from edcfc import __version__
 
         data, _ = _body()
-        assert data["metadata"]["version"] == "3.2.0"
+        assert data["metadata"]["version"] == "4.0.0"
         assert data["metadata"]["version"] == __version__
 
 

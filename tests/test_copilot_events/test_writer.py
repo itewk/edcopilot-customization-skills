@@ -26,7 +26,7 @@ from edcpe.write.writer import (
     write_content,
 )
 
-VERSION = "3.2.0"
+VERSION = "4.0.0"
 ADDRESS = "DefaultCommanderAddress"
 CONFIRMED = "ConfirmedCommander"
 WRITER_SOURCE = (
@@ -476,7 +476,7 @@ def test_write_content_writes_family_and_validates(tmp_path):
     )
     assert text.startswith(prompted + os.linesep + authored + os.linesep)
     assert authored in text
-    assert "using edcopilot-copilot-events@3.2.0" in text
+    assert "using edcopilot-copilot-events@4.0.0" in text
     lines = text.splitlines()
     assert lines.index(f"@{ADDRESS}") < lines.index(
         "Welcome aboard, <cmdrname>."

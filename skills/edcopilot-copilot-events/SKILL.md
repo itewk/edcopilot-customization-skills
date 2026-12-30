@@ -4,7 +4,7 @@ description: "Use when the user wants EDCoPilot copilot events for Elite Dangero
 license: GPL-3.0
 compatibility: Requires Windows (EDCoPilot), Python 3.14+, and git
 metadata:
-  version: "3.2.0"
+  version: "4.0.0"
 ---
 
 # EDCoPilot Copilot Events

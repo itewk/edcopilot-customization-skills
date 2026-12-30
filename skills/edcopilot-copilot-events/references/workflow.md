@@ -329,7 +329,7 @@ the content root as `python <skill-dir>/scripts/edcpe.py <command>`.
 | `edcpe.py filter-report [--tag <tag>]` | isolated-dimension setting simulation over the selected profile's family file, per-filter usage, warnings, optional per-tag matrix; warnings exit 0, invalid/missing refuses exit 1 | 0, 1, 2 |
 | `edcpe.py write --payload <file\|->` | validates the complete tag-block payload against the rules, renders the attribution pair + `@Tag` + optional `REPLACE` + lines, validates the rendered content, writes the family file atomically and refreshes `generated/README.md`; invalid payloads write nothing; validation warnings print as `warning:` lines on stderr without changing the exit code or stdout; prints `edcpe: wrote <N> tag block(s), <M> phrase(s); file: <path>` | 0 success, 1 refusal, 2 usage |
 | `edcpe.py push [--co-author <value>]` | re-validates the family file (any error finding or invalid/missing rules refuses before write, backup or commit; warning-level findings print as `warning:` lines on stderr before pushing without changing the exit code or stdout), then surgically reconciles the owned tag blocks into the live `EDCoPilot.SpeechExtensions.Custom.txt` | 0 success, 1 refusal, 2 usage |
-| `edcpe.py version` | prints `3.2.0` (the `version` subcommand) | 0 |
+| `edcpe.py version` | prints `4.0.0` (the `version` subcommand) | 0 |
 
 ## Write payload
 

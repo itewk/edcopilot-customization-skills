@@ -13,9 +13,9 @@ from edcfc import cli
 def test_version_prints_3_0_0(clean_env, capsys):
     assert cli.main(["version"]) == 0
     captured = capsys.readouterr()
-    assert captured.out == "3.2.0\n"
+    assert captured.out == "4.0.0\n"
     assert captured.err == ""
-    assert edcfc.__version__ == "3.2.0"
+    assert edcfc.__version__ == "4.0.0"
 
 
 def test_no_command_prints_help_and_exits_0(clean_env, capsys):

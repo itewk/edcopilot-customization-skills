@@ -166,7 +166,7 @@ the content root as `python <skill-dir>/scripts/edcsc.py <command>`.
 | `edcsc.py events write --payload <file\|->` | validates the payload against the events rules, renders the blocks (attribution pair, `@Tag`, optional `REPLACE`, lines), runs the same content validation as `events validate`, writes the generated events family file atomically and refreshes `generated/README.md`; invalid payloads print aggregated `error:`/`fix:` lines and write nothing; prints `edcsc: wrote <N> tag block(s), <M> phrase(s); file: <path>` | 0 success, 1 refusal, 2 usage |
 | `edcsc.py events push [--co-author <value>]` | re-validates the generated events family file (any error finding or invalid/missing rules refuses before any write, backup or commit), then surgically reconciles its blocks into the live `EDCoPilot.SpeechExtensions.Custom.txt` (see below) | 0 success, 1 refusal, 2 usage |
 | `edcsc.py events status` | five prose lines: content root, EDCoPilot root, events rules (`not configured`, `invalid` with the first problem — including a corrupt shared Space Chatter rules file — or `configured (<N> tag(s) targeted, <M> override(s), replace`/`supplement)`), events generated (`missing`, `invalid` with the first problem, or `<N> tag(s), <M> phrase(s)`), events live (`missing`, `in sync with generated (<N> block(s))`, or `differs from generated`) | always exits 0 |
-| `edcsc.py version` | prints `3.2.0` | 0 |
+| `edcsc.py version` | prints `4.0.0` | 0 |
 
 ## Write payload
 

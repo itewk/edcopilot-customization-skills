@@ -776,7 +776,7 @@ class TestWorkflow:
         text = _read(WORKFLOW)
         for command in COMMANDS:
             assert command in text, f"workflow.md misses command {command!r}"
-        assert "3.2.0" in text
+        assert "4.0.0" in text
         assert "0 success, 1 refused/findings, 2 usage error" in _flat(text)
         assert "`version`" in text
 

@@ -17,9 +17,14 @@ updatable with `npx skills update` (whole-folder replace; `metadata.version`
 in each SKILL.md tracks releases; git tags mark them).
 
 Every skill folder carries everything it needs: `SKILL.md`, `references/`,
-`assets/`, `scripts/`. Scripts are not shared between skills. The Python is
-internally layered so that a future refactor — a shared library, a promoted
-service, or per-skill stamping — is a mechanical extraction:
+`assets/`, `scripts/`. Scripts are not shared between skills. **Updated
+(2026-12-30):** shared stdlib helpers live in `shared/edcshared/` and are
+stamped into the four speech-extension skills; the sharing decision was made on
+the overlap review's evidence
+([review](../../reviews/2026-12-30-skill-code-overlap-review.md)). The Python is
+internally layered so that a refactor is a mechanical extraction — a shared
+library and per-skill stamping are now implemented as `shared/edcshared/`; a
+promoted service remains a future extraction:
 
 - `common/` — configuration and roots resolution
 - `facts/` — Raven Colonial, player journal, Spansh, Inara clients

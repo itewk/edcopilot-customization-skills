@@ -40,7 +40,12 @@ skills-ref validate skills/*
 
 ## Modifying a skill
 
-Each skill is completely self-contained. The structure follows:
+Each installed skill folder is completely self-contained. The four
+speech-extension skills' shared helpers live canonically in `shared/edcshared/`
+and are stamped into `skills/<skill>/scripts/edcshared/` with
+`python tools/stamp_shared.py` (never edit a stamped copy;
+`tests/test_shared/test_stamp_drift.py` enforces byte-identity). The structure
+follows:
 - `SKILL.md` - Main documentation (agent-facing)
 - `references/` - Detailed materials  
 - `assets/` - Supporting files
@@ -51,6 +56,10 @@ Rules that guard changes:
 - No `assets` references under `scripts/`
 - Hermetic tests only (no network, no real EDCoPilot folders)
 - `skills-ref validate` is run automatically
+- After changing `shared/edcshared/`, run `python tools/stamp_shared.py` and
+  commit the stamped copies.
+- Shared code under `shared/edcshared/` must not reference `assets` or count
+  parent directories (`parents[...]`).
 
 Run the suite before opening a PR.
 

@@ -385,6 +385,39 @@ bundle:
   README, CONTRIBUTING, backlog and CI updated; all five skills' release
   version strings are aligned at `3.2.0`.
 
+### Shared speech-extension core (2026-12-30) — shipped, 4.0.0
+
+The overlap review (`docs/reviews/2026-12-30-skill-code-overlap-review.md`)
+found 10,138 code lines (40.5%) duplicated via ≥0.75 body matches, 96% of it
+inside the edcpe / edcfc / edcsc-events triad; it recommended a shared library
+for that triad plus utilities but rejected PyPI distribution in favour of
+in-repo canonical source stamped into each skill. Design
+`docs/superpowers/specs/2026-12-30-shared-speech-core-design.md`, plan
+`docs/superpowers/plans/2026-12-30-shared-speech-core.md`. Shipped as 4.0.0:
+
+- **Canonical `shared/edcshared/`** (stdlib-only, no skill imports, no
+  `assets`/`parents[` paths): `attribution`, `runtime_git`, `fileio`, `config`,
+  `cli_support`, `events_writer` (`EventsWriterSpec`-driven) and
+  `events_checks` (`EventFamilySpec`-driven parser + validator).
+- **Stamped copies** in the four speech-extension skills
+  (`scripts/edcshared/`, byte-identical) + `tools/stamp_shared.py` (`--check`
+  drift mode) + byte-hash drift test and shared unit tests in
+  `tests/test_shared/`; the CI smoke step runs the stamp check.
+- **Thin adapters** in `edcph`, `edcpe`, `edcfc` and `edcsc`: every module
+  path, test-imported name, signature, error message, finding code/order,
+  exit code, commit subject, backup convention, newline/BOM rule and live
+  monkeypatch point is preserved; every per-family divergence stays an
+  explicit spec field or hook (never silently unified).
+  `edcopilot-system-content` (`edcg`) is untouched; no PyPI/pip dependency;
+  skills remain self-contained with no build step for users.
+- **Version 4.0.0** across all five skills: all release version strings
+  (SKILL.md `metadata.version`, each `__version__`,
+  `edcg.content.custom_file.VERSION`), version-pinned tests and reference
+  examples are aligned at `4.0.0`. This release step supersedes the design's
+  D6 "no version bump" for the release commit only.
+- **Docs:** README, CONTRIBUTING, repo-design note, backlog and CI updated;
+  includes the overlap review, design spec and implementation plan.
+
 ## After 1.0 — features and improvements
 
 9. **`--dry-run` flags** for the stateful commands (`write-content`,
@@ -472,6 +505,12 @@ bundle:
       (stdlib-only, self-contained); the script-sharing decision stays
       **self-contained** and a shared library remains backlog. Chit-chat and
       Galnet-news chatter remain planned.
+    - **Extended, 2026-12-30:** the overlap review justified a shared library
+      for the edcpe/edcfc/edcsc-events triad plus utilities; implemented as
+      canonical `shared/edcshared/` stamped into the four speech-extension
+      skills (no PyPI, no pip dependency); design
+      `docs/superpowers/specs/2026-12-30-shared-speech-core-design.md`, review
+      `docs/reviews/2026-12-30-skill-code-overlap-review.md`.
 20. **Promote the facts layer to a standalone capability** only if a second
     consumer appears. Do not build it speculatively.
 27. **Unify the sibling skill's provenance comment to the two-line
@@ -577,7 +616,10 @@ bundle:
   resolve; a resolution test guards them).
 - Scripts are self-contained: rule data is package data; `assets/` is
   agent-facing only; `init` is a skeleton command; the agent copies and
-  reviews the house rules (script/skill separation, 2026-11-11).
+  reviews the house rules (script/skill separation, 2026-11-11). Amended
+  2026-12-30: sharing was re-opened on the overlap review's new evidence;
+  shared stdlib helpers are stamped into each skill (skills still
+  self-contained and build-free for users).
 - One rule entry point: `validate_content(...)` is the only content oracle, and
   `validate_definition(...)` the only definition oracle. A second, path-based
   engine (`RuleEngine`/`validate()`), its Markdown rule table and the

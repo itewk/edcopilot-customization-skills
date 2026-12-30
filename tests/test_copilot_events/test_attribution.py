@@ -24,14 +24,14 @@ def test_render_attribution_pair_exact():
         "CMDR Test",
         "provider/model",
         "high",
-        "3.2.0",
+        "4.0.0",
     )
 
     assert prompted == "<!-- Prompted-By: CMDR Test"
     assert authored == (
         "<!-- Authored-By: 🤖 OpenCode "
         "(provider/model#high) "
-        "using edcopilot-copilot-events@3.2.0"
+        "using edcopilot-copilot-events@4.0.0"
     )
     assert PROMPTED_BY_PREFIX == "<!-- Prompted-By:"
     assert AUTHORED_BY_PREFIX == "<!-- Authored-By:"
@@ -44,7 +44,7 @@ def test_parse_attribution_round_trip():
             "CMDR Test",
             "provider/model",
             "high",
-            "3.2.0",
+            "4.0.0",
         )
     )
 
@@ -56,7 +56,7 @@ def test_parse_attribution_round_trip():
         model="provider/model",
         thinking_level="high",
         skill="edcopilot-copilot-events",
-        version="3.2.0",
+        version="4.0.0",
     )
 
 
@@ -66,7 +66,7 @@ def test_parse_attribution_model_containing_hash():
             "CMDR Test",
             "provider/flash#high",
             "low",
-            "3.2.0",
+            "4.0.0",
         )
     )
 
@@ -83,7 +83,7 @@ def test_parse_attribution_none_and_invalid():
     assert parse_attribution(["<!-- just a comment"]) == ("none", None)
 
     prompted, authored = render_attribution(
-        "CMDR Test", "provider/model", "high", "3.2.0"
+        "CMDR Test", "provider/model", "high", "4.0.0"
     )
 
     # Single line.
@@ -99,13 +99,13 @@ def test_parse_attribution_none_and_invalid():
     # Bad identity: no # separator.
     bad_identity = (
         "<!-- Authored-By: 🤖 OpenCode (provider/model) "
-        "using edcopilot-copilot-events@3.2.0"
+        "using edcopilot-copilot-events@4.0.0"
     )
     assert parse_attribution([prompted, bad_identity]) == ("invalid", None)
     # Bad identity: missing thinking level after #.
     empty_level = (
         "<!-- Authored-By: 🤖 OpenCode (provider/model#) "
-        "using edcopilot-copilot-events@3.2.0"
+        "using edcopilot-copilot-events@4.0.0"
     )
     assert parse_attribution([prompted, empty_level]) == ("invalid", None)
     # Missing Prompted-By (two authored lines? no, only authored with an

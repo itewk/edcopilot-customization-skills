@@ -63,13 +63,19 @@ The mechanics (per the plan's rulings):
 
 from __future__ import annotations
 
-import datetime
 import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
 
 from edcph import __version__
+from edcshared.fileio import (
+    backup_bytes,
+    dominant_newline,
+    provenance_field,
+    refresh_readme,
+    utc_stamp,
+)
 
 # The UTF-8 BOM: write and push never write one and strip an input one.
 _BOM = b"\xef\xbb\xbf"
@@ -283,19 +289,10 @@ def _validate_block(block, index: int) -> list[tuple[str, str]]:
 # ---------------------------------------------------------------------------
 
 
-def _marker_field(value) -> str:
-    """Normalize a provenance field value for its attribution line (ruling 7).
-
-    The two-line unclosed format is the user's required convention, so values
-    are preserved verbatim: every character of the value survives — the 🤖
-    emoji, commas, and non-ASCII included — except that each CR and LF becomes
-    a single space (they would otherwise split the comment line). The result
-    is stripped; a blank/empty value reads ``unknown``, never an empty field.
-    """
-    if value is None:
-        return "unknown"
-    cleaned = str(value).replace("\r", " ").replace("\n", " ").strip()
-    return cleaned or "unknown"
+# Normalise a provenance field value for its attribution line (ruling 7):
+# values are preserved verbatim except CR/LF become one space, the result is
+# stripped, and a blank value reads ``unknown``.
+_marker_field = provenance_field
 
 
 def _provenance_comment(provenance: dict) -> list[str]:
@@ -533,17 +530,10 @@ def _run_ends_above_managed(
     return tag is not None and tag in renderings
 
 
-def _dominant_newline(text: str) -> str:
-    """The file's dominant newline style: CRLF when at least as common as LF.
-
-    A text with no newline at all takes the platform separator (a new file
-    uses ``os.linesep``, per the plan).
-    """
-    crlf = text.count("\r\n")
-    lf = text.count("\n") - crlf
-    if crlf == 0 and lf == 0:
-        return os.linesep
-    return "\r\n" if crlf >= lf else "\n"
+# The file's dominant newline style: CRLF when at least as common as LF; a
+# text with no newline at all takes the platform separator (a new file uses
+# ``os.linesep``, per the plan).
+_dominant_newline = dominant_newline
 
 
 # ---------------------------------------------------------------------------
@@ -619,9 +609,7 @@ def refresh_generated_readme(readme_path: Path) -> None:
     the copy is idempotent — identical bytes every time, leaving the family
     file untouched.
     """
-    data = _ASSET.read_bytes()
-    readme_path.parent.mkdir(parents=True, exist_ok=True)
-    readme_path.write_bytes(data)
+    refresh_readme(readme_path, _ASSET, atomic=False)
 
 
 def push_family(
@@ -765,13 +753,9 @@ def _backup(raw: bytes, state_dir: Path) -> Path:
     (ruling 5). A name collision within the same second takes a ``-1``,
     ``-2`` ... suffix rather than overwriting an earlier backup.
     """
-    backups = state_dir / "backups"
-    backups.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S")
-    path = backups / f"{_BACKUP_BASE}.{stamp}.txt"
-    counter = 0
-    while path.exists():
-        counter += 1
-        path = backups / f"{_BACKUP_BASE}.{stamp}-{counter}.txt"
-    path.write_bytes(raw)
-    return path
+    return backup_bytes(
+        raw,
+        state_dir / "backups",
+        base_name=_BACKUP_BASE,
+        stamp=utc_stamp(),
+    )

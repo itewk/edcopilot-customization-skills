@@ -19,7 +19,7 @@ from edcpe.write.writer import (
     write_content,
 )
 
-VERSION = "3.2.0"
+VERSION = "4.0.0"
 ADDRESS = "DefaultCommanderAddress"
 CONFIRMED = "ConfirmedCommander"
 
@@ -176,7 +176,7 @@ def test_read_attribution_findings_raise_content_error(tmp_path):
         "CMDR Example", "m", "high", VERSION
     )
     other_authored = (
-        "<!-- Authored-By: 🤖 OpenCode (m#high) using other-skill@3.2.0"
+        "<!-- Authored-By: 🤖 OpenCode (m#high) using other-skill@4.0.0"
     )
     family.write_text(
         prompted + "\n" + other_authored + "\n" + plain_tag,

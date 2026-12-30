@@ -46,7 +46,7 @@ PROV = {
     "model": "opencode/deepseek-v4.1-flash",
     "thinking_level": "high",
 }
-VERSION = "3.2.0"
+VERSION = "4.0.0"
 
 MASTER_TEXT = (
     "<!-- shipped SpeechExtensions master fixture -->\n"

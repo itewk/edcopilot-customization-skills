@@ -45,13 +45,19 @@ from edcph.validate.checks import (
     parse_custom_file,
     validate_file,
 )
-
+from edcshared.cli_support import (
+    command_version as _shared_command_version,
+    read_payload as _shared_read_payload,
+    report_line as _shared_report_line,
+    run_main as _shared_run_main,
+    usage_error as _shared_usage_error,
+    warn_line as _shared_warn_line,
+)
 
 
 def command_version(args: argparse.Namespace) -> int:
     """Print the release version and nothing else."""
-    print(__version__)
-    return 0
+    return _shared_command_version(args, __version__)
 
 
 # ---------------------------------------------------------------------------
@@ -62,14 +68,11 @@ def command_version(args: argparse.Namespace) -> int:
 def _report_line(
     label: str, ok: bool, detail: str, hint: str | None = None
 ) -> bool:
-    print(f"{'OK  ' if ok else 'FAIL'} {label}: {detail}")
-    if not ok and hint:
-        print(f"     fix: {hint}")
-    return ok
+    return _shared_report_line(label, ok, detail, hint)
 
 
 def _warn_line(label: str, detail: str) -> None:
-    print(f"WARN {label}: {detail}")
+    _shared_warn_line(label, detail)
 
 
 def _env_source(env: Mapping[str, str], names: tuple[str, ...]) -> str | None:
@@ -268,8 +271,7 @@ _SETTABLE_KEYS = (
 
 def _rules_usage(message: str) -> int:
     """Report a rules usage error: message on stderr, exit 2, empty stdout."""
-    print(f"edcph rules: {message}", file=sys.stderr)
-    return 2
+    return _shared_usage_error("edcph rules: ", message)
 
 
 # F-5: a target_total value must be a bare non-negative integer literal.
@@ -543,18 +545,7 @@ def _read_payload(source: str) -> str | None:
     custom-file handling; undecodable bytes on either path take the same
     aggregated refusal.
     """
-    try:
-        if source == "-":
-            return sys.stdin.read()
-        return Path(source).read_text(encoding="utf-8-sig")
-    except (OSError, UnicodeDecodeError) as exc:
-        print(f"error: cannot read the payload: {exc}", file=sys.stderr)
-        print(
-            f"fix: check that {source!r} exists and is readable "
-            "(or pass - to read the payload from stdin)",
-            file=sys.stderr,
-        )
-        return None
+    return _shared_read_payload(source)
 
 
 def _write(args: argparse.Namespace) -> int:
@@ -784,14 +775,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = build_parser()
-    args = parser.parse_args(argv)
-
-    if args.command is None:
-        parser.print_help()
-        return 0
-
-    return args.func(args)
+    return _shared_run_main(build_parser, argv)
 
 
 if __name__ == "__main__":

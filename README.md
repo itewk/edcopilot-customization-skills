@@ -75,6 +75,7 @@ The CLI will ask which harness to enable (Claude Code, Cursor, Codex, OpenCode, 
 - Windows with EDCoPilot installed and run at least once
 - Python 3.14 or later
 - For `edcopilot-system-content` only: `pip install httpx gitpython` (the `edcopilot-canned-phrases`, `edcopilot-space-station-chatter`, `edcopilot-fleet-carrier-chatter` and `edcopilot-copilot-events` scripts are stdlib-only and need no third-party packages; push calls `git` via stdlib `subprocess` for the runtime-repo commit)
+- Each speech-extension skill ships a stamped byte-identical copy of `edcshared` in `scripts/edcshared/`, so skills remain self-contained with no install step; `edcopilot-system-content`'s `edcg` is unchanged and not stamped
 - Git with `user.name`/`user.email` configured
 - A skills-compatible chat client
 
@@ -131,6 +132,10 @@ Refer to each skill's `SKILL.md` as the full agent-facing documentation.
 │       ├── references/                      # Detailed reference materials
 │       ├── assets/                          # Supporting files
 │       └── scripts/                         # Python implementation
+├── shared/
+│   └── edcshared/                           # Canonical shared stdlib-only helpers
+├── tools/
+│   └── stamp_shared.py                      # Stamps edcshared into each skill
 └── CONTRIBUTING.md                          # Development guidelines
 ```
 

@@ -98,12 +98,23 @@ from edcsc.write.writer import (
     refresh_generated_readme,
     write_content,
 )
+from edcshared.cli_support import (
+    command_version as _shared_command_version,
+    diagnose as _shared_diagnose,
+    normalize_percent as _shared_normalize_percent,
+    parse_bool as _shared_parse_bool,
+    parse_int as _shared_parse_int,
+    read_payload as _shared_read_payload,
+    report_line as _shared_report_line,
+    run_main as _shared_run_main,
+    usage_error as _shared_usage_error,
+    warn_line as _shared_warn_line,
+)
 
 
 def command_version(args: argparse.Namespace) -> int:
     """Print the release version and nothing else."""
-    print(__version__)
-    return 0
+    return _shared_command_version(args, __version__)
 
 
 # ---------------------------------------------------------------------------
@@ -115,15 +126,12 @@ def _report_line(
     label: str, ok: bool, detail: str, hint: str | None = None
 ) -> bool:
     """Print one ``OK``/``FAIL`` doctor line, with a ``fix:`` hint under FAIL."""
-    print(f"{'OK  ' if ok else 'FAIL'} {label}: {detail}")
-    if not ok and hint:
-        print(f"     fix: {hint}")
-    return ok
+    return _shared_report_line(label, ok, detail, hint)
 
 
 def _warn_line(label: str, detail: str) -> None:
     """Print a bare ``WARN`` doctor line (never moves the exit code)."""
-    print(f"WARN {label}: {detail}")
+    _shared_warn_line(label, detail)
 
 
 def _doctor(args: argparse.Namespace) -> int:
@@ -321,22 +329,14 @@ _SCALAR_KEYS = (
     "language",
 )
 
-# A bare integer literal (optional leading minus; range checks decide whether
-# a negative value is a refusal rather than a usage error).
-_INT_RE = re.compile(r"-?\d+\Z")
-
-
 def _rules_usage(message: str) -> int:
     """Report a rules usage error: message on stderr, exit 2, empty stdout."""
-    print(f"edcsc rules: {message}", file=sys.stderr)
-    return 2
+    return _shared_usage_error("edcsc rules: ", message)
 
 
 def _diagnose(error: str, fix: str) -> int:
     """Report an error/fix refusal pair on stderr and return exit 1."""
-    print(f"error: {error}", file=sys.stderr)
-    print(f"fix: {fix}", file=sys.stderr)
-    return 1
+    return _shared_diagnose(error, fix)
 
 
 def _save_rules_or_refuse(rules, path) -> int:
@@ -354,26 +354,17 @@ def _save_rules_or_refuse(rules, path) -> int:
 
 def _parse_bool(text: str) -> bool | None:
     """``true``/``false`` case-insensitively only; anything else is None."""
-    lowered = text.strip().lower()
-    if lowered == "true":
-        return True
-    if lowered == "false":
-        return False
-    return None
+    return _shared_parse_bool(text)
 
 
 def _parse_int(text: str) -> int | None:
     """A bare integer literal, or None when ``text`` is not one."""
-    if not _INT_RE.match(text):
-        return None
-    return int(text)
+    return _shared_parse_int(text)
 
 
 def _normalize_percent(value: float) -> int | float:
     """Store integral percentages as ints so JSON shows ``60``, not ``60.0``."""
-    if float(value).is_integer():
-        return int(value)
-    return float(value)
+    return _shared_normalize_percent(value)
 
 
 def _format_percent(value: int | float) -> str:
@@ -726,14 +717,12 @@ def cmd_rules(argv: list[str]) -> int:
 
 def _events_usage(message: str) -> int:
     """Report an events usage error: message on stderr, exit 2, empty stdout."""
-    print(f"edcsc events: {message}", file=sys.stderr)
-    return 2
+    return _shared_usage_error("edcsc events: ", message)
 
 
 def _events_rules_usage(message: str) -> int:
     """Report an events rules usage error: stderr, exit 2, empty stdout."""
-    print(f"edcsc events rules: {message}", file=sys.stderr)
-    return 2
+    return _shared_usage_error("edcsc events rules: ", message)
 
 
 def _save_events_rules_or_refuse(rules, path) -> int:
@@ -1773,18 +1762,7 @@ def _read_payload(source: str) -> str | None:
     (common from Windows PowerShell) is accepted; undecodable bytes on either
     path take the same refusal.
     """
-    try:
-        if source == "-":
-            return sys.stdin.read()
-        return Path(source).read_text(encoding="utf-8-sig")
-    except (OSError, UnicodeDecodeError) as exc:
-        print(f"error: cannot read the payload: {exc}", file=sys.stderr)
-        print(
-            f"fix: check that {source!r} exists and is readable "
-            "(or pass - to read the payload from stdin)",
-            file=sys.stderr,
-        )
-        return None
+    return _shared_read_payload(source)
 
 
 def _write(args: argparse.Namespace) -> int:
@@ -2488,14 +2466,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = build_parser()
-    args = parser.parse_args(argv)
-
-    if args.command is None:
-        parser.print_help()
-        return 0
-
-    return args.func(args)
+    return _shared_run_main(build_parser, argv)
 
 
 if __name__ == "__main__":

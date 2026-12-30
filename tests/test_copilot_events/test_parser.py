@@ -17,7 +17,7 @@ from edcpe.validate.checks import (
 PROMPTED_BY = "CMDR Example"
 MODEL = "opencode/flash"
 THINKING = "high"
-VERSION = "3.2.0"
+VERSION = "4.0.0"
 
 
 def _pair(
@@ -175,7 +175,7 @@ def test_attribution_missing_and_invalid():
     invalid = (
         "<!-- Prompted-By: Other\n"
         "<!-- Authored-By: 🤖 OpenCode (model#high) using "
-        "other-skill@3.2.0\n"
+        "other-skill@4.0.0\n"
         "@MiningCoreDetected\n"
         "A line.\n"
     )

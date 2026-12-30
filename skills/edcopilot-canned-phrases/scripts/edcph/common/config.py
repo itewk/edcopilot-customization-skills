@@ -15,6 +15,8 @@ import tempfile
 from pathlib import Path
 from typing import Mapping
 
+from edcshared import config as _shared
+
 # EDCoPilot's root, in priority order: this skill's own override, then the
 # sibling skill's, then the conventional install location.
 EDCOPILOT_ROOT_ENV_NAMES = ("EDCPH_EDCOPILOT_ROOT", "EDCG_EDCOPILOT_ROOT")
@@ -71,31 +73,28 @@ def env_value(env: Mapping[str, str], name: str) -> str | None:
     Mirrors the sibling skill's ``edcg.common.config``: an empty value is as
     good as an absent one, so a stray ``set FOO=`` never shadows a fallback.
     """
-    for key, value in env.items():
-        if key.upper() == name.upper():
-            return value or None
-    return None
+    return _shared.env_value(env, name)
 
 
 def _first_env_value(env: Mapping[str, str], names: tuple[str, ...]) -> str | None:
     """The first of ``names`` the environment supplies, in order."""
-    for name in names:
-        value = env_value(env, name)
-        if value is not None:
-            return value
-    return None
+    return _shared.first_env_value(env, names)
 
 
 def edcopilot_root(env: Mapping[str, str]) -> Path:
     """EDCoPilot's root: EDCPH_EDCOPILOT_ROOT, then EDCG_EDCOPILOT_ROOT,
-    then ``C:/EDCoPilot``."""
-    value = _first_env_value(env, EDCOPILOT_ROOT_ENV_NAMES)
-    return Path(value) if value is not None else DEFAULT_EDCOPILOT_ROOT
+    then ``C:/EDCoPilot``. This skill never reads a TOML config file."""
+    return _shared.edcopilot_root(
+        env,
+        env_names=EDCOPILOT_ROOT_ENV_NAMES,
+        default_root=DEFAULT_EDCOPILOT_ROOT,
+        configured_root_fn=None,
+    )
 
 
 def custom_files_dir(env: Mapping[str, str]) -> Path:
     """EDCoPilot's "User custom files" folder, a child of its root."""
-    return edcopilot_root(env) / CUSTOM_FILES_DIR_NAME
+    return _shared.custom_files_dir(edcopilot_root(env), CUSTOM_FILES_DIR_NAME)
 
 
 def custom_file_path(env: Mapping[str, str]) -> Path:
@@ -112,22 +111,18 @@ def journal_dir(env: Mapping[str, str]) -> Path:
     """Elite Dangerous's journal directory: the override chain, then the
     ``%USERPROFILE%\\Saved Games\\Frontier Developments\\Elite Dangerous``
     default."""
-    value = _first_env_value(env, JOURNAL_DIR_ENV_NAMES)
-    if value is not None:
-        return Path(value)
-    profile = env_value(env, "USERPROFILE")
-    home = Path(profile) if profile is not None else Path.home()
-    return home / "Saved Games" / "Frontier Developments" / "Elite Dangerous"
+    return _shared.journal_dir(
+        env, env_names=JOURNAL_DIR_ENV_NAMES, strip_values=False
+    )
 
 
 def state_dir(env: Mapping[str, str]) -> Path:
     """Where this skill keeps its backups: EDCPH_STATE_DIR, or beside the
     custom file by default. The rules file no longer lives here — it belongs
     to the content root (:func:`content_root`)."""
-    value = env_value(env, "EDCPH_STATE_DIR")
-    if value is not None:
-        return Path(value)
-    return custom_files_dir(env)
+    return _shared.state_dir(
+        env, env_name="EDCPH_STATE_DIR", default_dir=custom_files_dir(env)
+    )
 
 
 def content_root(env: Mapping[str, str]) -> Path:
@@ -138,8 +133,7 @@ def content_root(env: Mapping[str, str]) -> Path:
     Context repo points at — so the rules file can be versioned alongside
     the system dossiers.
     """
-    value = _first_env_value(env, CONTENT_ROOT_ENV_NAMES)
-    return Path(value) if value is not None else Path.cwd()
+    return _shared.content_root(env, CONTENT_ROOT_ENV_NAMES)
 
 
 def phrases_dir(env: Mapping[str, str]) -> Path:
@@ -199,27 +193,6 @@ def probe_writable(directory: Path) -> None:
     scanner or a sync client says nothing about whether the root accepts
     writes.
     """
-    if not directory.is_dir():
-        raise ContentRootError(
-            f"Content root does not exist or is not a directory: {directory}"
-        )
-    try:
-        descriptor, probe_name = tempfile.mkstemp(dir=directory, prefix=_PROBE_PREFIX)
-    except OSError as exc:
-        raise ContentRootError(f"Content root is not writable: {directory}") from exc
-
-    probe = Path(probe_name)
-    try:
-        # mkstemp hands back an open descriptor; close it before writing so
-        # the probe is not left open if the write itself fails.
-        os.close(descriptor)
-        probe.write_text("test", encoding="utf-8")
-    except OSError as exc:
-        raise ContentRootError(f"Content root is not writable: {directory}") from exc
-    finally:
-        try:
-            probe.unlink(missing_ok=True)
-        except OSError:
-            # Cleanup failure is not a writability verdict: reporting it as
-            # one would turn a transient lock into a false "unwritable" error.
-            pass
+    _shared.probe_writable(
+        directory, prefix=_PROBE_PREFIX, error_cls=ContentRootError
+    )

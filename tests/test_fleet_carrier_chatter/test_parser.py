@@ -24,7 +24,7 @@ def _pair(
     prompted_by: str = "CMDR Example",
     model: str = "opencode/flash",
     thinking_level: str = "high",
-    version: str = "3.2.0",
+    version: str = "4.0.0",
 ) -> list[str]:
     return list(
         render_attribution(prompted_by, model, thinking_level, version)

@@ -17,6 +17,8 @@ import tomllib
 from pathlib import Path
 from typing import Mapping
 
+from edcshared import config as _shared
+
 SKILL_NAME = "edcopilot-fleet-carrier-chatter"
 
 # EDCoPilot's root, in priority order: this skill's own override, then the
@@ -76,19 +78,12 @@ def env_value(env: Mapping[str, str], name: str) -> str | None:
     Mirrors the sibling skills' config helpers: an empty value is as good as
     an absent one, so a stray ``set FOO=`` never shadows a fallback.
     """
-    for key, value in env.items():
-        if key.upper() == name.upper():
-            return value or None
-    return None
+    return _shared.env_value(env, name)
 
 
 def _first_env(env: Mapping[str, str], names: tuple[str, ...]) -> tuple[str, str] | None:
     """The first of ``names`` the environment supplies, with its name."""
-    for name in names:
-        value = env_value(env, name)
-        if value is not None:
-            return name, value
-    return None
+    return _shared.first_env(env, names)
 
 
 def content_root(env: Mapping[str, str]) -> Path:
@@ -99,14 +94,12 @@ def content_root(env: Mapping[str, str]) -> Path:
     Context repo points at — so the rules file can be versioned alongside the
     system dossiers.
     """
-    found = _first_env(env, CONTENT_ROOT_ENV_NAMES)
-    return Path(found[1]) if found is not None else Path.cwd()
+    return _shared.content_root(env, CONTENT_ROOT_ENV_NAMES)
 
 
 def content_root_source(env: Mapping[str, str]) -> str:
     """Which source supplied :func:`content_root`: an env name or ``"default"``."""
-    found = _first_env(env, CONTENT_ROOT_ENV_NAMES)
-    return found[0] if found is not None else "default"
+    return _shared.content_root_source(env, CONTENT_ROOT_ENV_NAMES)
 
 
 def config_file_path(env: Mapping[str, str]) -> Path:
@@ -122,11 +115,7 @@ def _load_config(env: Mapping[str, str]) -> dict:
     here has a documented fallback (the default root, or ``None`` for the
     commander name).
     """
-    path = config_file_path(env)
-    try:
-        return tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError):
-        return {}
+    return _shared.load_config(config_file_path(env))
 
 
 def _configured_edcopilot_root(env: Mapping[str, str]) -> Path | None:
@@ -135,62 +124,52 @@ def _configured_edcopilot_root(env: Mapping[str, str]) -> Path | None:
     A relative value resolves against the content root, mirroring the sibling
     skill's stored-path handling; a blank or non-string value is ignored.
     """
-    roots = _load_config(env).get("roots")
-    if not isinstance(roots, dict):
-        return None
-    value = roots.get("edcopilot")
-    if not isinstance(value, str) or not value.strip():
-        return None
-    candidate = Path(value.strip())
-    if not candidate.is_absolute():
-        candidate = content_root(env) / candidate
-    return candidate
+    return _shared.configured_edcopilot_root(
+        env, content_root_fn=content_root, load_config_fn=_load_config
+    )
 
 
 def edcopilot_root(env: Mapping[str, str]) -> Path:
     """EDCoPilot's root: the env chain, then the content config's
     ``[roots].edcopilot``, then ``C:/EDCoPilot``."""
-    found = _first_env(env, EDCOPILOT_ROOT_ENV_NAMES)
-    if found is not None:
-        return Path(found[1])
-    configured = _configured_edcopilot_root(env)
-    return configured if configured is not None else DEFAULT_EDCOPILOT_ROOT
+    return _shared.edcopilot_root(
+        env,
+        env_names=EDCOPILOT_ROOT_ENV_NAMES,
+        default_root=DEFAULT_EDCOPILOT_ROOT,
+        configured_root_fn=_configured_edcopilot_root,
+    )
 
 
 def edcopilot_root_source(env: Mapping[str, str]) -> str:
     """Which source supplied :func:`edcopilot_root`: an env name, ``"config"``
     or ``"default"``."""
-    found = _first_env(env, EDCOPILOT_ROOT_ENV_NAMES)
-    if found is not None:
-        return found[0]
-    return "config" if _configured_edcopilot_root(env) is not None else "default"
+    return _shared.edcopilot_root_source(
+        env,
+        env_names=EDCOPILOT_ROOT_ENV_NAMES,
+        configured_root_fn=_configured_edcopilot_root,
+    )
 
 
 def custom_files_dir(env: Mapping[str, str]) -> Path:
     """EDCoPilot's "User custom files" folder, a child of its root."""
-    return edcopilot_root(env) / CUSTOM_FILES_DIR_NAME
+    return _shared.custom_files_dir(edcopilot_root(env), CUSTOM_FILES_DIR_NAME)
 
 
 def journal_dir(env: Mapping[str, str]) -> Path:
     """Elite Dangerous's journal directory: the override chain, then the
     ``%USERPROFILE%\\Saved Games\\Frontier Developments\\Elite Dangerous``
     default (``Path.home()`` when ``USERPROFILE`` is unset or empty)."""
-    for name in JOURNAL_DIR_ENV_NAMES:
-        value = env_value(env, name)
-        if value is not None and value.strip():
-            return Path(value.strip())
-    profile = env_value(env, "USERPROFILE")
-    home = Path(profile.strip()) if profile is not None and profile.strip() else Path.home()
-    return home / "Saved Games" / "Frontier Developments" / "Elite Dangerous"
+    return _shared.journal_dir(
+        env, env_names=JOURNAL_DIR_ENV_NAMES, strip_values=True
+    )
 
 
 def state_dir(env: Mapping[str, str]) -> Path:
     """Where this skill keeps its backups: EDCFC_STATE_DIR, or beside the
     custom file by default."""
-    value = env_value(env, "EDCFC_STATE_DIR")
-    if value is not None:
-        return Path(value)
-    return custom_files_dir(env)
+    return _shared.state_dir(
+        env, env_name="EDCFC_STATE_DIR", default_dir=custom_files_dir(env)
+    )
 
 
 def auto_commit(env: Mapping[str, str]) -> bool:
@@ -200,10 +179,7 @@ def auto_commit(env: Mapping[str, str]) -> bool:
     stripped lower-cased values ``false``, ``0``, ``no`` and ``off`` are
     false; every other value (including unrecognised text) is true.
     """
-    value = env_value(env, AUTO_COMMIT_ENV_NAME)
-    if value is None:
-        return True
-    return value.strip().lower() not in _AUTO_COMMIT_FALSE_TOKENS
+    return _shared.auto_commit(env, env_name=AUTO_COMMIT_ENV_NAME)
 
 
 def rules_file_path(env: Mapping[str, str]) -> Path:
@@ -248,13 +224,7 @@ def commander_name(env: Mapping[str, str]) -> str | None:
     An absent, blank, mistyped or corrupt config is reported as missing, never
     invented, and never an exception.
     """
-    commander = _load_config(env).get("commander")
-    if not isinstance(commander, dict):
-        return None
-    value = commander.get("name")
-    if not isinstance(value, str) or not value.strip():
-        return None
-    return value.strip()
+    return _shared.commander_name(env, load_config_fn=_load_config)
 
 
 def probe_writable(directory: Path) -> None:
@@ -267,27 +237,6 @@ def probe_writable(directory: Path) -> None:
     because a probe briefly locked by an antivirus scanner or a sync client
     says nothing about whether the root accepts writes.
     """
-    if not directory.is_dir():
-        raise ContentRootError(
-            f"Content root does not exist or is not a directory: {directory}"
-        )
-    try:
-        descriptor, probe_name = tempfile.mkstemp(dir=directory, prefix=_PROBE_PREFIX)
-    except OSError as exc:
-        raise ContentRootError(f"Content root is not writable: {directory}") from exc
-
-    probe = Path(probe_name)
-    try:
-        # mkstemp hands back an open descriptor; close it before writing so
-        # the probe is not left open if the write itself fails.
-        os.close(descriptor)
-        probe.write_text("test", encoding="utf-8")
-    except OSError as exc:
-        raise ContentRootError(f"Content root is not writable: {directory}") from exc
-    finally:
-        try:
-            probe.unlink(missing_ok=True)
-        except OSError:
-            # Cleanup failure is not a writability verdict: reporting it as
-            # one would turn a transient lock into a false "unwritable" error.
-            pass
+    _shared.probe_writable(
+        directory, prefix=_PROBE_PREFIX, error_cls=ContentRootError
+    )

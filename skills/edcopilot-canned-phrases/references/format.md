@@ -112,7 +112,7 @@ stays silent. Use it deliberately, by hand.
   line in a block that carries `@Associate` lines as an error. Attribution
   comments are the exception — they use
   the user's two-line unclosed convention,
-  `<!-- Prompted-By: ...` / `<!-- Authored-By: 🤖 OpenCode (<model>#<thinking_level>) using edcopilot-canned-phrases@3.2.0`,
+  `<!-- Prompted-By: ...` / `<!-- Authored-By: 🤖 OpenCode (<model>#<thinking_level>) using edcopilot-canned-phrases@4.0.0`,
   and the parser skips `<!--` lines, so the emoji never draws a finding.
 - The writer preserves the file's dominant newline style (CRLF or LF); a new
   file uses the platform separator.
