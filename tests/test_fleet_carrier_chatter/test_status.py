@@ -27,10 +27,10 @@ CLEAN_WELCOME = "[<fccaptain>] Welcome to <stationname>."
 CLEAN_RETURN = "[<fccaptain>] Back aboard <stationname>."
 PROV = {
     "prompted_by": "CMDR Example",
-    "model": "opencode/deepseek-v4.1-flash",
+    "model": "provider/model",
     "thinking_level": "high",
 }
-VERSION = "4.0.0"
+VERSION = "4.0.1"
 
 
 def set_roots(tmp_path, monkeypatch):

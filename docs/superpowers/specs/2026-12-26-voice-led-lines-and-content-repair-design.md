@@ -4,7 +4,7 @@ Date: 2026-12-26
 
 ## Problem
 
-The generated `CMDR-Skyrunner42-EDCoPilot-Customization-Context` System-Colonization
+The generated `<content-repo>` System-Colonization
 content has two defects reported by the user:
 
 1. Spoken lines do not all start with a speaker tag. Some lines start with
@@ -13,7 +13,7 @@ content has two defects reported by the user:
    lines carry no voice tag at all. The user's ruling: every spoken line must
    start with a voice tag `[<CharacterName>]`, and the `(allbusiness)` markers
    must be removed — those tags do not work in System Colonization content.
-2. A cluster of 50 spoken lines across the OB-K b1-8 and SX-F c12 blocks is an
+2. A cluster of 50 spoken lines across the Test System Beta and Test System Alpha blocks is an
    invented "manifest" running gag that makes no sense in the dossiers' lore.
    The user's ruling: replace those lines with sensible, in-character lines.
 
@@ -47,10 +47,9 @@ trees must not be touched.
   line stays byte-identical apart from the R1/R2 mechanical change (voice-tag
   prefix and marker removal). Tag blocks, line counts, bounds, attribution
   comments and Station Fact blocks are unchanged. Replacements use only voices
-  declared for that system, keep the dossier's tone rules (OBK/VG-W: no naming
-  the experiment as an experiment, no ground, bridge rivalry; SX-F: nobody names
-  the experiment, restaurant forever under construction, no cross-system
-  chatter, no ground where none exists), and use the token vocabulary.
+  declared for that system, keep the dossier's tone rules (Beta/Gamma: no meta references, no ground,
+  local rivalry; Alpha: no meta references, no cross-system chatter, no ground
+  where none exists), and use the token vocabulary.
 - **R5 — Isolation and scope.** Skills work is on branch
   `fix/edcg-voice-leads-no-allbusiness`; context work is on branch
   `fix/system-colonization-content`. No push to EDCoPilot's live file or the

@@ -121,5 +121,5 @@ def test_loader_is_module_relative():
 ## Execution notes for the dispatcher
 
 - Task order is strict: 1 → 2 → 3 → 4 (each builds on the previous).
-- Delegation policy: local Qwen first for coding tasks (3 attempts), pivot to a paid Go model after; review on paid Go models. The local model's inherited cwd now equals the repo root — still instruct absolute paths.
-- The worktree scratch-copy hazard is resolved (session moved); if a subagent's report claims a commit, verify with `git -C F:\Users\Ian\Development\EDCoPilot-customization\edcopilot-customization-skills log`.
+- Delegation policy: the local model first for coding tasks (3 attempts), pivot to a paid Go model after; review on paid Go models. The local model's inherited cwd now equals the repo root — still instruct absolute paths.
+- The worktree scratch-copy hazard is resolved (session moved); if a subagent's report claims a commit, verify with `git -C <skills-repo> log`.

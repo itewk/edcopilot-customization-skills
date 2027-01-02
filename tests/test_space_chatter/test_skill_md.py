@@ -112,7 +112,8 @@ REQUIRED_ASSET_LINKS = [
     "assets/events-rules-example.json",
 ]
 
-IDENTITY_RE = re.compile(r"skyrunner|ii-?42", re.IGNORECASE)
+CMDR_NAME_RE = re.compile(r"\bCMDR\s+([A-Za-z][A-Za-z0-9_]*)")
+PLACEHOLDER_CMDR_NAMES = frozenset({"Example", "Your"})
 
 REFERENCE_LINK_RE = re.compile(r"\]\((references/[a-z-]+\.md)\)")
 ASSET_LINK_RE = re.compile(r"\]\((assets/[a-z-]+\.(?:md|json))\)")
@@ -352,7 +353,7 @@ class TestFrontmatter:
         from edcsc import __version__
 
         data, _ = _body()
-        assert data["metadata"]["version"] == "4.0.0"
+        assert data["metadata"]["version"] == "4.0.1"
         assert data["metadata"]["version"] == __version__
 
 
@@ -865,12 +866,13 @@ class TestCommandList:
 
 
 class TestIdentityNeutrality:
-    """No author identity ships anywhere in the skill folder."""
+    """No real commander name ships anywhere in the skill folder."""
 
     def test_no_identity_strings_anywhere_in_the_skill_folder(self):
         hits = [
-            str(path.relative_to(SKILL_DIR))
+            f"{path.relative_to(SKILL_DIR)}: {match.group(0)}"
             for path, text in _text_files(SKILL_DIR)
-            if IDENTITY_RE.search(text)
+            for match in CMDR_NAME_RE.finditer(text)
+            if match.group(1) not in PLACEHOLDER_CMDR_NAMES
         ]
-        assert hits == [], f"author identity leaked into: {hits}"
+        assert hits == [], f"personal commander name leaked into: {hits}"

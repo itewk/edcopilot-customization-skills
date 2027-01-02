@@ -24,10 +24,10 @@ EARTHLIKE = "FSSEarthlikeWorldDiscovered"
 DOCKED = "EventDocked"
 PROV = {
     "prompted_by": "CMDR Example",
-    "model": "opencode/deepseek-v4.1-flash",
+    "model": "provider/model",
     "thinking_level": "high",
 }
-VERSION = "4.0.0"
+VERSION = "4.0.1"
 
 MASTER_TEXT = (
     "<!-- shipped SpeechExtensions master fixture -->\n"
@@ -56,7 +56,7 @@ def build_live_text():
     user = ["@RandomShipName", "The Unsinkable II"]
     edcg = [
         "<!-- Prompted-By: CMDR X",
-        "<!-- Authored-By: 🤖 OpenCode (lmstudio/qwen/qwen4-35b-a3b#unknown) "
+        "<!-- Authored-By: 🤖 OpenCode (provider/model#unknown) "
         "using edcopilot-system-content@2.0.0",
         "@StationGreeting<~>Sys<~>Sta",
         "[<StationGreeting>] Welcome to <stationname>.",
@@ -69,7 +69,7 @@ def build_live_text():
     ]
     edcsc = [
         "<!-- Prompted-By: CMDR X",
-        "<!-- Authored-By: 🤖 OpenCode (opencode/deepseek-v4.1-flash#high) "
+        "<!-- Authored-By: 🤖 OpenCode (provider/model#high) "
         "using edcopilot-space-station-chatter@2.0.0",
         "@StationChatterDockingRequest",
         "[<stationname>] Station chatter phrase.",
@@ -81,7 +81,7 @@ def build_live_text():
     ]
     edcfc = [
         "<!-- Prompted-By: CMDR X",
-        "<!-- Authored-By: 🤖 OpenCode (opencode/deepseek-v4.1-flash#high) "
+        "<!-- Authored-By: 🤖 OpenCode (provider/model#high) "
         "using edcopilot-fleet-carrier-chatter@3.1.0",
         "@FleetCarrierOwnerWelcome",
         "[<fcCaptain>] Welcome aboard.",

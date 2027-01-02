@@ -39,12 +39,12 @@ Test tone.
 
 | Site | Build type | Body |
 |---|---|---|
-| Primary Improbable Discoveries (ii-42) | `prometheus` Scientific Outpost | `4 d` |
-| Infinite Redshirts (ii-42) | `nemesis` Military Outpost | star |
-| Cold Probabilities (ii-42) | `nona` Civilian Surface Outpost | `3 a` |
-| Refined Industrial Probabilities (ii-42) | `quad_truss` Coriolis Starport | `3 a` |
-| Plundered Probabilities (ii-42) | `dysnomia` Pirate Outpost | `5 d` |
-| Probably Redshirts (ii-42) | `nemesis` Military Outpost | `4 a` |
+| Primary Station (ab-1) | `prometheus` Scientific Outpost | `4 d` |
+| Secondary Station (ab-1) | `nemesis` Military Outpost | star |
+| Tertiary Station (ab-1) | `nona` Civilian Surface Outpost | `3 a` |
+| Quaternary Station (ab-1) | `quad_truss` Coriolis Starport | `3 a` |
+| Quinary Station (ab-1) | `dysnomia` Pirate Outpost | `5 d` |
+| Senary Station (ab-1) | `nemesis` Military Outpost | `4 a` |
 
 ## 5. Corrections log (do not reintroduce these)
 
@@ -52,8 +52,8 @@ Test tone.
 
 ## 7. Coverage
 
-Primary Improbable Discoveries (ii-42) · Infinite Redshirts (ii-42) · Cold Probabilities (ii-42) ·
-Refined Industrial Probabilities (ii-42) · Plundered Probabilities (ii-42) · Probably Redshirts (ii-42)
+Primary Station (ab-1) · Secondary Station (ab-1) · Tertiary Station (ab-1) ·
+Quaternary Station (ab-1) · Quinary Station (ab-1) · Senary Station (ab-1)
 
 ## 8. Writing rules
 
@@ -80,7 +80,7 @@ tokens = ["profanity", "flirt", "innuendo", "alcohol"]
 why = "Test house rule"
 
 [rules.content.fact_image]
-expected = "https://elite-dangerous.skyrunner42.xyz/ii42-logo.jpg"
+expected = "https://example.invalid/test-logo.jpg"
 
 [rules.filters.allbusiness]
 warn_below = 2
@@ -133,7 +133,7 @@ class TestValidateDefinition:
         """Wrong section order should be error."""
         dossier = VALID_DOSSIER.replace(
             "## 3. Tone rules (hard constraints)\n\nTest tone.\n\n## 4. Canon site table",
-            "## 4. Canon site table\n\n### Complete (3)\n\n| Site | Build type | Body |\n|---|---|---|\n| Primary Improbable Discoveries (ii-42) | `prometheus` Scientific Outpost | `4 d` |\n\n## 3. Tone rules (hard constraints)\n\nTest tone."
+            "## 4. Canon site table\n\n### Complete (3)\n\n| Site | Build type | Body |\n|---|---|---|\n| Primary Station (ab-1) | `prometheus` Scientific Outpost | `4 d` |\n\n## 3. Tone rules (hard constraints)\n\nTest tone."
         )
         result = validate_definition(dossier, VALID_RULES, "Test System")
         
@@ -154,7 +154,7 @@ class TestValidateDefinition:
     def test_section_4_no_table_is_error(self):
         """Section 4 without a parseable table should be error."""
         dossier = VALID_DOSSIER.replace(
-            "### Complete (3)\n\n| Site | Build type | Body |\n|---|---|---|\n| Primary Improbable Discoveries (ii-42) | `prometheus` Scientific Outpost | `4 d` |\n| Infinite Redshirts (ii-42) | `nemesis` Military Outpost | star |\n| Cold Probabilities (ii-42) | `nona` Civilian Surface Outpost | `3 a` |\n| Refined Industrial Probabilities (ii-42) | `quad_truss` Coriolis Starport | `3 a` |\n| Plundered Probabilities (ii-42) | `dysnomia` Pirate Outpost | `5 d` |\n| Probably Redshirts (ii-42) | `nemesis` Military Outpost | `4 a` |",
+            "### Complete (3)\n\n| Site | Build type | Body |\n|---|---|---|\n| Primary Station (ab-1) | `prometheus` Scientific Outpost | `4 d` |\n| Secondary Station (ab-1) | `nemesis` Military Outpost | star |\n| Tertiary Station (ab-1) | `nona` Civilian Surface Outpost | `3 a` |\n| Quaternary Station (ab-1) | `quad_truss` Coriolis Starport | `3 a` |\n| Quinary Station (ab-1) | `dysnomia` Pirate Outpost | `5 d` |\n| Senary Station (ab-1) | `nemesis` Military Outpost | `4 a` |",
             "No table here."
         )
         result = validate_definition(dossier, VALID_RULES, "Test System")
@@ -167,7 +167,7 @@ class TestValidateDefinition:
     def test_section_4_malformed_table_is_error(self):
         """Section 4 with malformed table should be error."""
         dossier = VALID_DOSSIER.replace(
-            "### Complete (3)\n\n| Site | Build type | Body |\n|---|---|---|\n| Primary Improbable Discoveries (ii-42) | `prometheus` Scientific Outpost | `4 d` |\n| Infinite Redshirts (ii-42) | `nemesis` Military Outpost | star |\n| Cold Probabilities (ii-42) | `nona` Civilian Surface Outpost | `3 a` |\n| Refined Industrial Probabilities (ii-42) | `quad_truss` Coriolis Starport | `3 a` |\n| Plundered Probabilities (ii-42) | `dysnomia` Pirate Outpost | `5 d` |\n| Probably Redshirts (ii-42) | `nemesis` Military Outpost | `4 a` |",
+            "### Complete (3)\n\n| Site | Build type | Body |\n|---|---|---|\n| Primary Station (ab-1) | `prometheus` Scientific Outpost | `4 d` |\n| Secondary Station (ab-1) | `nemesis` Military Outpost | star |\n| Tertiary Station (ab-1) | `nona` Civilian Surface Outpost | `3 a` |\n| Quaternary Station (ab-1) | `quad_truss` Coriolis Starport | `3 a` |\n| Quinary Station (ab-1) | `dysnomia` Pirate Outpost | `5 d` |\n| Senary Station (ab-1) | `nemesis` Military Outpost | `4 a` |",
             "### Complete (3)\n\n| Site | Build type |\n|---|---|\n| Test Station | `nona` |"
         )
         result = validate_definition(dossier, VALID_RULES, "Test System")
@@ -253,8 +253,8 @@ voices = ["Foreman", "Welder", "Researcher", "LabTech", "GuardSarge", "GuardTroo
     def test_station_in_coverage_not_landable_in_section_4_is_error(self):
         """Station listed in §7 coverage but not landable in §4 should be error."""
         dossier = VALID_DOSSIER.replace(
-            "Primary Improbable Discoveries (ii-42) · Infinite Redshirts (ii-42) · Cold Probabilities (ii-42)",
-            "Primary Improbable Discoveries (ii-42) · Infinite Redshirts (ii-42) · Cold Probabilities (ii-42) · NonLandable Station"
+            "Primary Station (ab-1) · Secondary Station (ab-1) · Tertiary Station (ab-1)",
+            "Primary Station (ab-1) · Secondary Station (ab-1) · Tertiary Station (ab-1) · NonLandable Station"
         )
         result = validate_definition(dossier, VALID_RULES, "Test System")
         
@@ -266,8 +266,8 @@ voices = ["Foreman", "Welder", "Researcher", "LabTech", "GuardSarge", "GuardTroo
     def test_landable_station_in_section_4_missing_from_coverage_is_error(self):
         """Landable station in §4 but missing from §7 coverage should be error."""
         dossier = VALID_DOSSIER.replace(
-            "Primary Improbable Discoveries (ii-42) · Infinite Redshirts (ii-42) · Cold Probabilities (ii-42) ·\nRefined Industrial Probabilities (ii-42) · Plundered Probabilities (ii-42) · Probably Redshirts (ii-42)",
-            "Primary Improbable Discoveries (ii-42) · Infinite Redshirts (ii-42) · Cold Probabilities (ii-42)"
+            "Primary Station (ab-1) · Secondary Station (ab-1) · Tertiary Station (ab-1) ·\nQuaternary Station (ab-1) · Quinary Station (ab-1) · Senary Station (ab-1)",
+            "Primary Station (ab-1) · Secondary Station (ab-1) · Tertiary Station (ab-1)"
         )
         result = validate_definition(dossier, VALID_RULES, "Test System")
         
@@ -285,11 +285,11 @@ voices = ["Foreman", "Welder", "Researcher", "LabTech", "GuardSarge", "GuardTroo
     def test_section_4_hub_station_in_coverage_is_error(self):
         """Hub station in §4 listed in §7 coverage should be error (not landable)."""
         dossier = VALID_DOSSIER.replace(
-            "| Primary Improbable Discoveries (ii-42) | `prometheus` Scientific Outpost | `4 d` |\n| Infinite Redshirts (ii-42) | `nemesis` Military Outpost | star |\n| Cold Probabilities (ii-42) | `nona` Civilian Surface Outpost | `3 a` |\n| Refined Industrial Probabilities (ii-42) | `quad_truss` Coriolis Starport | `3 a` |\n| Plundered Probabilities (ii-42) | `dysnomia` Pirate Outpost | `5 d` |\n| Probably Redshirts (ii-42) | `nemesis` Military Outpost | `4 a` |",
-            "| Primary Improbable Discoveries (ii-42) | `prometheus` Scientific Outpost | `4 d` |\n| Infinite Redshirts (ii-42) | `nemesis` Military Outpost | star |\n| Cold Probabilities (ii-42) | `nona` Civilian Surface Outpost | `3 a` |\n| Refined Industrial Probabilities (ii-42) | `quad_truss` Coriolis Starport | `3 a` |\n| Plundered Probabilities (ii-42) | `dysnomia` Pirate Outpost | `5 d` |\n| Probably Redshirts (ii-42) | `nemesis` Military Outpost | `4 a` |\n| Test Hub Station (ii-42) | `silenus` Refinery Hub | `3 b` |"
+            "| Primary Station (ab-1) | `prometheus` Scientific Outpost | `4 d` |\n| Secondary Station (ab-1) | `nemesis` Military Outpost | star |\n| Tertiary Station (ab-1) | `nona` Civilian Surface Outpost | `3 a` |\n| Quaternary Station (ab-1) | `quad_truss` Coriolis Starport | `3 a` |\n| Quinary Station (ab-1) | `dysnomia` Pirate Outpost | `5 d` |\n| Senary Station (ab-1) | `nemesis` Military Outpost | `4 a` |",
+            "| Primary Station (ab-1) | `prometheus` Scientific Outpost | `4 d` |\n| Secondary Station (ab-1) | `nemesis` Military Outpost | star |\n| Tertiary Station (ab-1) | `nona` Civilian Surface Outpost | `3 a` |\n| Quaternary Station (ab-1) | `quad_truss` Coriolis Starport | `3 a` |\n| Quinary Station (ab-1) | `dysnomia` Pirate Outpost | `5 d` |\n| Senary Station (ab-1) | `nemesis` Military Outpost | `4 a` |\n| Test Hub Station (ab-1) | `silenus` Refinery Hub | `3 b` |"
         ).replace(
-            "Primary Improbable Discoveries (ii-42) · Infinite Redshirts (ii-42) · Cold Probabilities (ii-42) ·\nRefined Industrial Probabilities (ii-42) · Plundered Probabilities (ii-42) · Probably Redshirts (ii-42)",
-            "Primary Improbable Discoveries (ii-42) · Infinite Redshirts (ii-42) · Cold Probabilities (ii-42) ·\nRefined Industrial Probabilities (ii-42) · Plundered Probabilities (ii-42) · Probably Redshirts (ii-42) · Test Hub Station (ii-42)"
+            "Primary Station (ab-1) · Secondary Station (ab-1) · Tertiary Station (ab-1) ·\nQuaternary Station (ab-1) · Quinary Station (ab-1) · Senary Station (ab-1)",
+            "Primary Station (ab-1) · Secondary Station (ab-1) · Tertiary Station (ab-1) ·\nQuaternary Station (ab-1) · Quinary Station (ab-1) · Senary Station (ab-1) · Test Hub Station (ab-1)"
         )
         result = validate_definition(dossier, VALID_RULES, "Test System")
         
@@ -301,11 +301,11 @@ voices = ["Foreman", "Welder", "Researcher", "LabTech", "GuardSarge", "GuardTroo
     def test_section_4_installation_station_in_coverage_is_error(self):
         """Installation station in §4 listed in §7 coverage should be error (not landable)."""
         dossier = VALID_DOSSIER.replace(
-            "| Primary Improbable Discoveries (ii-42) | `prometheus` Scientific Outpost | `4 d` |\n| Infinite Redshirts (ii-42) | `nemesis` Military Outpost | star |\n| Cold Probabilities (ii-42) | `nona` Civilian Surface Outpost | `3 a` |\n| Refined Industrial Probabilities (ii-42) | `quad_truss` Coriolis Starport | `3 a` |\n| Plundered Probabilities (ii-42) | `dysnomia` Pirate Outpost | `5 d` |\n| Probably Redshirts (ii-42) | `nemesis` Military Outpost | `4 a` |",
-            "| Primary Improbable Discoveries (ii-42) | `prometheus` Scientific Outpost | `4 d` |\n| Infinite Redshirts (ii-42) | `nemesis` Military Outpost | star |\n| Cold Probabilities (ii-42) | `nona` Civilian Surface Outpost | `3 a` |\n| Refined Industrial Probabilities (ii-42) | `quad_truss` Coriolis Starport | `3 a` |\n| Plundered Probabilities (ii-42) | `dysnomia` Pirate Outpost | `5 d` |\n| Probably Redshirts (ii-42) | `nemesis` Military Outpost | `4 a` |\n| Test Installation Station (ii-42) | `dionysus` Space Bar Installation | `3 b` |"
+            "| Primary Station (ab-1) | `prometheus` Scientific Outpost | `4 d` |\n| Secondary Station (ab-1) | `nemesis` Military Outpost | star |\n| Tertiary Station (ab-1) | `nona` Civilian Surface Outpost | `3 a` |\n| Quaternary Station (ab-1) | `quad_truss` Coriolis Starport | `3 a` |\n| Quinary Station (ab-1) | `dysnomia` Pirate Outpost | `5 d` |\n| Senary Station (ab-1) | `nemesis` Military Outpost | `4 a` |",
+            "| Primary Station (ab-1) | `prometheus` Scientific Outpost | `4 d` |\n| Secondary Station (ab-1) | `nemesis` Military Outpost | star |\n| Tertiary Station (ab-1) | `nona` Civilian Surface Outpost | `3 a` |\n| Quaternary Station (ab-1) | `quad_truss` Coriolis Starport | `3 a` |\n| Quinary Station (ab-1) | `dysnomia` Pirate Outpost | `5 d` |\n| Senary Station (ab-1) | `nemesis` Military Outpost | `4 a` |\n| Test Installation Station (ab-1) | `dionysus` Space Bar Installation | `3 b` |"
         ).replace(
-            "Primary Improbable Discoveries (ii-42) · Infinite Redshirts (ii-42) · Cold Probabilities (ii-42) ·\nRefined Industrial Probabilities (ii-42) · Plundered Probabilities (ii-42) · Probably Redshirts (ii-42)",
-            "Primary Improbable Discoveries (ii-42) · Infinite Redshirts (ii-42) · Cold Probabilities (ii-42) ·\nRefined Industrial Probabilities (ii-42) · Plundered Probabilities (ii-42) · Probably Redshirts (ii-42) · Test Installation Station (ii-42)"
+            "Primary Station (ab-1) · Secondary Station (ab-1) · Tertiary Station (ab-1) ·\nQuaternary Station (ab-1) · Quinary Station (ab-1) · Senary Station (ab-1)",
+            "Primary Station (ab-1) · Secondary Station (ab-1) · Tertiary Station (ab-1) ·\nQuaternary Station (ab-1) · Quinary Station (ab-1) · Senary Station (ab-1) · Test Installation Station (ab-1)"
         )
         result = validate_definition(dossier, VALID_RULES, "Test System")
         
@@ -316,11 +316,11 @@ voices = ["Foreman", "Welder", "Researcher", "LabTech", "GuardSarge", "GuardTroo
     def test_multiple_sites_in_section_4_parsed_correctly(self):
         """Multiple sites in section 4 should all be parsed."""
         dossier = VALID_DOSSIER.replace(
-            "| Primary Improbable Discoveries (ii-42) | `prometheus` Scientific Outpost | `4 d` |\n| Infinite Redshirts (ii-42) | `nemesis` Military Outpost | star |\n| Cold Probabilities (ii-42) | `nona` Civilian Surface Outpost | `3 a` |\n| Refined Industrial Probabilities (ii-42) | `quad_truss` Coriolis Starport | `3 a` |\n| Plundered Probabilities (ii-42) | `dysnomia` Pirate Outpost | `5 d` |\n| Probably Redshirts (ii-42) | `nemesis` Military Outpost | `4 a` |",
-            "| Primary Improbable Discoveries (ii-42) | `prometheus` Scientific Outpost | `4 d` |\n| Infinite Redshirts (ii-42) | `nemesis` Military Outpost | star |\n| Cold Probabilities (ii-42) | `nona` Civilian Surface Outpost | `3 a` |\n| Refined Industrial Probabilities (ii-42) | `quad_truss` Coriolis Starport | `3 a` |\n| Plundered Probabilities (ii-42) | `dysnomia` Pirate Outpost | `5 d` |\n| Probably Redshirts (ii-42) | `nemesis` Military Outpost | `4 a` |\n| Another Station (ii-42) | `atropos` Civilian Surface Outpost | `3 b` |\n| Third Station (ii-42) | `prometheus` Scientific Outpost | `4 d` |"
+            "| Primary Station (ab-1) | `prometheus` Scientific Outpost | `4 d` |\n| Secondary Station (ab-1) | `nemesis` Military Outpost | star |\n| Tertiary Station (ab-1) | `nona` Civilian Surface Outpost | `3 a` |\n| Quaternary Station (ab-1) | `quad_truss` Coriolis Starport | `3 a` |\n| Quinary Station (ab-1) | `dysnomia` Pirate Outpost | `5 d` |\n| Senary Station (ab-1) | `nemesis` Military Outpost | `4 a` |",
+            "| Primary Station (ab-1) | `prometheus` Scientific Outpost | `4 d` |\n| Secondary Station (ab-1) | `nemesis` Military Outpost | star |\n| Tertiary Station (ab-1) | `nona` Civilian Surface Outpost | `3 a` |\n| Quaternary Station (ab-1) | `quad_truss` Coriolis Starport | `3 a` |\n| Quinary Station (ab-1) | `dysnomia` Pirate Outpost | `5 d` |\n| Senary Station (ab-1) | `nemesis` Military Outpost | `4 a` |\n| Another Station (ab-1) | `atropos` Civilian Surface Outpost | `3 b` |\n| Third Station (ab-1) | `prometheus` Scientific Outpost | `4 d` |"
         ).replace(
-            "Primary Improbable Discoveries (ii-42) · Infinite Redshirts (ii-42) · Cold Probabilities (ii-42) ·\nRefined Industrial Probabilities (ii-42) · Plundered Probabilities (ii-42) · Probably Redshirts (ii-42)",
-            "Primary Improbable Discoveries (ii-42) · Infinite Redshirts (ii-42) · Cold Probabilities (ii-42) ·\nRefined Industrial Probabilities (ii-42) · Plundered Probabilities (ii-42) · Probably Redshirts (ii-42) · Another Station · Third Station"
+            "Primary Station (ab-1) · Secondary Station (ab-1) · Tertiary Station (ab-1) ·\nQuaternary Station (ab-1) · Quinary Station (ab-1) · Senary Station (ab-1)",
+            "Primary Station (ab-1) · Secondary Station (ab-1) · Tertiary Station (ab-1) ·\nQuaternary Station (ab-1) · Quinary Station (ab-1) · Senary Station (ab-1) · Another Station · Third Station"
         )
         result = validate_definition(dossier, VALID_RULES, "Test System")
         
@@ -331,24 +331,24 @@ voices = ["Foreman", "Welder", "Researcher", "LabTech", "GuardSarge", "GuardTroo
     def test_section_4_with_multiple_status_sections(self):
         """Section 4 with Complete, Under construction, Planned subsections."""
         dossier = VALID_DOSSIER.replace(
-            "### Complete (3)\n\n| Site | Build type | Body |\n|---|---|---|\n| Primary Improbable Discoveries (ii-42) | `prometheus` Scientific Outpost | `4 d` |\n| Infinite Redshirts (ii-42) | `nemesis` Military Outpost | star |\n| Cold Probabilities (ii-42) | `nona` Civilian Surface Outpost | `3 a` |\n| Refined Industrial Probabilities (ii-42) | `quad_truss` Coriolis Starport | `3 a` |\n| Plundered Probabilities (ii-42) | `dysnomia` Pirate Outpost | `5 d` |\n| Probably Redshirts (ii-42) | `nemesis` Military Outpost | `4 a` |",
+            "### Complete (3)\n\n| Site | Build type | Body |\n|---|---|---|\n| Primary Station (ab-1) | `prometheus` Scientific Outpost | `4 d` |\n| Secondary Station (ab-1) | `nemesis` Military Outpost | star |\n| Tertiary Station (ab-1) | `nona` Civilian Surface Outpost | `3 a` |\n| Quaternary Station (ab-1) | `quad_truss` Coriolis Starport | `3 a` |\n| Quinary Station (ab-1) | `dysnomia` Pirate Outpost | `5 d` |\n| Senary Station (ab-1) | `nemesis` Military Outpost | `4 a` |",
             """### Complete (1)
 
 | Site | Build type | Body |
 |---|---|---|
-| Test Station (ii-42) | `nona` Civilian Surface Outpost | `3 a` |
+| Test Station (ab-1) | `nona` Civilian Surface Outpost | `3 a` |
 
 ### Under construction (1)
 
 | Site | Build type | Body |
 |---|---|---|
-| Building Station (ii-42) | `quad_truss` Coriolis Starport | `3 a` |
+| Building Station (ab-1) | `quad_truss` Coriolis Starport | `3 a` |
 
 ### Definitely planned (1)
 
 | Site | Build type | Body |
 |---|---|---|
-| Planned Station (ii-42) | `dionysus` Space Bar Installation | `3` |"""
+| Planned Station (ab-1) | `dionysus` Space Bar Installation | `3` |"""
         )
         result = validate_definition(dossier, VALID_RULES, "Test System")
         
@@ -373,7 +373,7 @@ voices = ["Foreman"]
     def test_dossier_section_7_empty_is_error_if_landable_stations_exist(self):
         """Empty §7 coverage when landable stations exist in §4 should be error."""
         dossier = VALID_DOSSIER.replace(
-            "Primary Improbable Discoveries (ii-42) · Infinite Redshirts (ii-42) · Cold Probabilities (ii-42) ·\nRefined Industrial Probabilities (ii-42) · Plundered Probabilities (ii-42) · Probably Redshirts (ii-42)",
+            "Primary Station (ab-1) · Secondary Station (ab-1) · Tertiary Station (ab-1) ·\nQuaternary Station (ab-1) · Quinary Station (ab-1) · Senary Station (ab-1)",
             ""
         )
         result = validate_definition(dossier, VALID_RULES, "Test System")
@@ -402,11 +402,11 @@ voices = ["Foreman"]
     def test_dossier_section_4_site_name_extraction(self):
         """Site names should be correctly extracted from table cells with backticks and markdown."""
         dossier = VALID_DOSSIER.replace(
-            "| Primary Improbable Discoveries (ii-42) | `prometheus` Scientific Outpost | `4 d` |\n| Infinite Redshirts (ii-42) | `nemesis` Military Outpost | star |\n| Cold Probabilities (ii-42) | `nona` Civilian Surface Outpost | `3 a` |\n| Refined Industrial Probabilities (ii-42) | `quad_truss` Coriolis Starport | `3 a` |\n| Plundered Probabilities (ii-42) | `dysnomia` Pirate Outpost | `5 d` |\n| Probably Redshirts (ii-42) | `nemesis` Military Outpost | `4 a` |",
-            "| `Primary Improbable Discoveries (ii-42)` | `prometheus` Scientific Outpost | `4 d` |\n| Infinite*Redshirts* (ii-42) | `nemesis` Military Outpost | star |\n| Cold Probabilities (ii-42) | `nona` Civilian Surface Outpost | `3 a` |\n| Refined Industrial Probabilities (ii-42) | `quad_truss` Coriolis Starport | `3 a` |\n| Plundered Probabilities (ii-42) | `dysnomia` Pirate Outpost | `5 d` |\n| Probably Redshirts (ii-42) | `nemesis` Military Outpost | `4 a` |"
+            "| Primary Station (ab-1) | `prometheus` Scientific Outpost | `4 d` |\n| Secondary Station (ab-1) | `nemesis` Military Outpost | star |\n| Tertiary Station (ab-1) | `nona` Civilian Surface Outpost | `3 a` |\n| Quaternary Station (ab-1) | `quad_truss` Coriolis Starport | `3 a` |\n| Quinary Station (ab-1) | `dysnomia` Pirate Outpost | `5 d` |\n| Senary Station (ab-1) | `nemesis` Military Outpost | `4 a` |",
+            "| `Primary Station (ab-1)` | `prometheus` Scientific Outpost | `4 d` |\n| Secondary*Station* (ab-1) | `nemesis` Military Outpost | star |\n| Tertiary Station (ab-1) | `nona` Civilian Surface Outpost | `3 a` |\n| Quaternary Station (ab-1) | `quad_truss` Coriolis Starport | `3 a` |\n| Quinary Station (ab-1) | `dysnomia` Pirate Outpost | `5 d` |\n| Senary Station (ab-1) | `nemesis` Military Outpost | `4 a` |"
         ).replace(
-            "Primary Improbable Discoveries (ii-42) · Infinite Redshirts (ii-42) · Cold Probabilities (ii-42) ·\nRefined Industrial Probabilities (ii-42) · Plundered Probabilities (ii-42) · Probably Redshirts (ii-42)",
-            "Primary Improbable Discoveries (ii-42) · Infinite*Redshirts* (ii-42) · Cold Probabilities (ii-42) ·\nRefined Industrial Probabilities (ii-42) · Plundered Probabilities (ii-42) · Probably Redshirts (ii-42)"
+            "Primary Station (ab-1) · Secondary Station (ab-1) · Tertiary Station (ab-1) ·\nQuaternary Station (ab-1) · Quinary Station (ab-1) · Senary Station (ab-1)",
+            "Primary Station (ab-1) · Secondary*Station* (ab-1) · Tertiary Station (ab-1) ·\nQuaternary Station (ab-1) · Quinary Station (ab-1) · Senary Station (ab-1)"
         )
         result = validate_definition(dossier, VALID_RULES, "Test System")
         
@@ -419,11 +419,11 @@ voices = ["Foreman"]
     def test_section_4_build_type_extraction(self):
         """Build type should be correctly extracted from backtick-enclosed token."""
         dossier = VALID_DOSSIER.replace(
-            "| Primary Improbable Discoveries (ii-42) | `prometheus` Scientific Outpost | `4 d` |\n| Infinite Redshirts (ii-42) | `nemesis` Military Outpost | star |\n| Cold Probabilities (ii-42) | `nona` Civilian Surface Outpost | `3 a` |\n| Refined Industrial Probabilities (ii-42) | `quad_truss` Coriolis Starport | `3 a` |\n| Plundered Probabilities (ii-42) | `dysnomia` Pirate Outpost | `5 d` |\n| Probably Redshirts (ii-42) | `nemesis` Military Outpost | `4 a` |",
-            "| Primary Improbable Discoveries (ii-42) | `prometheus` Scientific Outpost | `4 d` |\n| Infinite Redshirts (ii-42) | `nemesis` Military Outpost | star |\n| Cold Probabilities (ii-42) | `nona` Civilian Surface Outpost | `3 a` |\n| Refined Industrial Probabilities (ii-42) | `quad_truss` Coriolis Starport | `3 a` |\n| Plundered Probabilities (ii-42) | `dysnomia` Pirate Outpost | `5 d` |\n| Probably Redshirts (ii-42) | `nemesis` Military Outpost | `4 a` |\n| Hub Station (ii-42) | `silenus` Refinery Hub | `3 b` |"
+            "| Primary Station (ab-1) | `prometheus` Scientific Outpost | `4 d` |\n| Secondary Station (ab-1) | `nemesis` Military Outpost | star |\n| Tertiary Station (ab-1) | `nona` Civilian Surface Outpost | `3 a` |\n| Quaternary Station (ab-1) | `quad_truss` Coriolis Starport | `3 a` |\n| Quinary Station (ab-1) | `dysnomia` Pirate Outpost | `5 d` |\n| Senary Station (ab-1) | `nemesis` Military Outpost | `4 a` |",
+            "| Primary Station (ab-1) | `prometheus` Scientific Outpost | `4 d` |\n| Secondary Station (ab-1) | `nemesis` Military Outpost | star |\n| Tertiary Station (ab-1) | `nona` Civilian Surface Outpost | `3 a` |\n| Quaternary Station (ab-1) | `quad_truss` Coriolis Starport | `3 a` |\n| Quinary Station (ab-1) | `dysnomia` Pirate Outpost | `5 d` |\n| Senary Station (ab-1) | `nemesis` Military Outpost | `4 a` |\n| Hub Station (ab-1) | `silenus` Refinery Hub | `3 b` |"
         ).replace(
-            "Primary Improbable Discoveries (ii-42) · Infinite Redshirts (ii-42) · Cold Probabilities (ii-42) ·\nRefined Industrial Probabilities (ii-42) · Plundered Probabilities (ii-42) · Probably Redshirts (ii-42)",
-            "Primary Improbable Discoveries (ii-42) · Infinite Redshirts (ii-42) · Cold Probabilities (ii-42) ·\nRefined Industrial Probabilities (ii-42) · Plundered Probabilities (ii-42) · Probably Redshirts (ii-42)"
+            "Primary Station (ab-1) · Secondary Station (ab-1) · Tertiary Station (ab-1) ·\nQuaternary Station (ab-1) · Quinary Station (ab-1) · Senary Station (ab-1)",
+            "Primary Station (ab-1) · Secondary Station (ab-1) · Tertiary Station (ab-1) ·\nQuaternary Station (ab-1) · Quinary Station (ab-1) · Senary Station (ab-1)"
         )
         result = validate_definition(dossier, VALID_RULES, "Test System")
         

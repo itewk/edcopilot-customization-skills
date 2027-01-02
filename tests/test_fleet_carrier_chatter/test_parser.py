@@ -24,7 +24,7 @@ def _pair(
     prompted_by: str = "CMDR Example",
     model: str = "opencode/flash",
     thinking_level: str = "high",
-    version: str = "4.0.0",
+    version: str = "4.0.1",
 ) -> list[str]:
     return list(
         render_attribution(prompted_by, model, thinking_level, version)
@@ -314,7 +314,7 @@ def test_parse_live_mode_is_quiet_about_foreign_blocks():
             "@RandomShipName",
             "Some ship name content.",
             "",
-            "@SystemGreeting<~>Sol",
+            "@SystemGreeting<~>Test System",
             "Welcome to <stationname>.",
             "",
             "@Associate:Weather=1",

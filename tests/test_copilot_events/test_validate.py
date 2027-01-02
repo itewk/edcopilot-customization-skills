@@ -27,9 +27,9 @@ from edcpe.validate.checks import (
 )
 
 PROMPTED_BY = "CMDR Example"
-MODEL = "opencode/deepseek"
+MODEL = "provider/model"
 THINKING = "high"
-VERSION = "4.0.0"
+VERSION = "4.0.1"
 
 
 def rules_for(
@@ -311,7 +311,7 @@ def test_parser_findings_surface_through_validate():
     invalid = (
         "<!-- Prompted-By: Other\n"
         "<!-- Authored-By: 🤖 OpenCode (model#high) using "
-        "other-skill@4.0.0\n"
+        "other-skill@4.0.1\n"
         f"@{tag}\n"
         "Core one.\n"
     )
@@ -795,7 +795,7 @@ def test_live_mode_tag_conflict_and_foreign_blocks():
     foreign = (
         "<!-- Prompted-By: Other\n"
         "<!-- Authored-By: 🤖 OpenCode (model#high) using "
-        "other-skill@4.0.0\n"
+        "other-skill@4.0.1\n"
         f"@{tag}\n"
         "<Commander>, <Bogus>.\n"
     )
@@ -810,7 +810,7 @@ def test_live_mode_tag_conflict_and_foreign_blocks():
     station = (
         "<!-- Prompted-By: Other\n"
         "<!-- Authored-By: 🤖 OpenCode (model#high) using "
-        "edcopilot-space-station-chatter@4.0.0\n"
+        "edcopilot-space-station-chatter@4.0.1\n"
         f"@{tag}\n"
         "<Commander>, <Bogus>.\n"
     )
@@ -853,17 +853,17 @@ def test_live_mode_ignores_unowned_blocks_and_user_lines():
         "\n"
         "<!-- Prompted-By: Other\n"
         "<!-- Authored-By: 🤖 OpenCode (model#high) using "
-        "edcopilot-space-station-chatter@4.0.0\n"
+        "edcopilot-space-station-chatter@4.0.1\n"
         "@StationChatterDockingRequest\n"
         "<callsign> Station <alsounknown>.\n"
         "\n"
         "<!-- Prompted-By: Other\n"
         "<!-- Authored-By: 🤖 OpenCode (model#high) using "
-        "edcopilot-fleet-carrier-chatter@4.0.0\n"
+        "edcopilot-fleet-carrier-chatter@4.0.1\n"
         "@FleetCarrierOwnerWelcome\n"
         "<Commandar> <notatoken>.\n"
         "\n"
-        "@SomeUserTag<~>Sol\n"
+        "@SomeUserTag<~>Test System\n"
         "UPDATEDB\n"
         "\n"
         f"{prompted}\n"
@@ -921,7 +921,7 @@ def test_live_mode_checks_filter_counts_over_attributed_blocks_only():
     text = (
         "<!-- Prompted-By: Other\n"
         "<!-- Authored-By: 🤖 OpenCode (model#high) using "
-        "other-skill@4.0.0\n"
+        "other-skill@4.0.1\n"
         "@FleetCarrierOwnerWelcome\n"
         "(profanity)Unowned line one.\n"
         "(profanity)Unowned line two.\n"

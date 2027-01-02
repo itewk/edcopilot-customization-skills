@@ -12,8 +12,8 @@
 
 ## Global Constraints
 
-- Worktree: `C:\Users\Ian\.local\share\opencode\worktree\91bc86\edcopilot-space-chatter`, branch `feat/edcopilot-space-chatter`. All paths in this plan are relative to the worktree unless absolute.
-- Test interpreter (the worktree has no venv): `& 'F:\Users\Ian\Development\EDCoPilot-customization\edcopilot-customization-skills\.venv\Scripts\python.exe' -m pytest <args>` — run from the worktree root with PowerShell.
+- Worktree: `<worktree>\edcopilot-space-chatter`, branch `feat/edcopilot-space-chatter`. All paths in this plan are relative to the worktree unless absolute.
+- Test interpreter (the worktree has no venv): `& '<skills-repo>\.venv\Scripts\python.exe' -m pytest <args>` — run from the worktree root with PowerShell.
 - Skill folder `skills/edcopilot-space-chatter/`; `edcsc.__version__ == "1.0.0"`; `SKILL.md` `metadata.version` `"1.0.0"`; license `GPL-3.0`; compatibility exactly `Requires Windows (EDCoPilot), Python 3.14+`.
 - Skill scripts are stdlib-only and never shell out to git or use the network. The agent commits in content repos; scripts do not.
 - Uniform exit codes: 0 success, 1 refused/findings, 2 usage error (argparse writes usage errors to stderr; stdout stays empty on usage errors).
@@ -22,9 +22,9 @@
   `<!-- Prompted-By: <value>` newline `<!-- Authored-By: 🤖 OpenCode (<model>#<thinking_level>) using edcopilot-space-chatter@1.0.0`.
 - `REPLACE` is line 1 iff `rules.replace_shipped` is true; otherwise no `REPLACE` line.
 - Existing skills' behaviour unchanged except the shared `assets/generated-readme.md` template bytes (all three skills byte-identical) and the tests that pin them.
-- No author identity strings (`skyrunner`, `skyrunner42`, `ii42`, case-insensitive) or first-person voice in skill assets/template.
+- No personal commander names or system-specific identifiers (case-insensitive) or first-person voice in skill assets/template.
 - Every commit in the worktree ends with a blank line then exactly:
-  `Co-authored-by: 🤖 OpenCode (opencode/deepseek-v4.1-flash) <noreply@opencode.ai>`
+  `Co-authored-by: 🤖 OpenCode (provider/model) <noreply@opencode.ai>`
 - Existing tests (excluding the README template/identity tests changed in Task 9) must stay green: `python -m pytest -q -m "not integration"` at the end.
 - Do not push to any remote. The controller squashes the worktree branch into one commit on `main` after the human's independent test.
 
@@ -92,7 +92,7 @@
   - `config.py`: `env_value` iterates `env.items()` comparing `.upper()`; all resolvers take `env: Mapping[str, str]`; only `probe_writable` touches the filesystem. `edcopilot_root` reads config with `tomllib.loads(path.read_text(encoding="utf-8"))` inside try/except `(OSError, tomllib.TOMLDecodeError, UnicodeDecodeError)`.
   - `cli.py`: parser with `version` subcommand; `command_version` prints `__version__`; `main` prints help and returns 0 when `args.command is None`.
 - [ ] **Step 4: Run tests to verify they pass:** same command; expect all pass.
-- [ ] **Step 5: Commit:** `git add skills/edcopilot-space-chatter/scripts tests/test_space_chatter && git commit -m "feat: space-chatter skill skeleton — package, paths, version CLI" -m "Co-authored-by: 🤖 OpenCode (opencode/deepseek-v4.1-flash) <noreply@opencode.ai>"`
+- [ ] **Step 5: Commit:** `git add skills/edcopilot-space-chatter/scripts tests/test_space_chatter && git commit -m "feat: space-chatter skill skeleton — package, paths, version CLI" -m "Co-authored-by: 🤖 OpenCode (provider/model) <noreply@opencode.ai>"`
 
 ---
 
@@ -444,7 +444,7 @@ Reference contents (contract asserted by tests):
 - `assets/reviewer-prompt.md`: a fill-in template with placeholders (rules path, generated file path, references paths) instructing the reviewer to read those files, evaluate every conversation against the checklist, output per-finding severity/block/line/issue/fix and end with `Verdict: PASS` or `Verdict: CHANGES REQUIRED`; must mention "makes sense", "canon as reality", and "token".
 
 Structural tests:
-- `test_skill_md.py`: frontmatter fields; name matches folder; description keywords; license/compatibility exact; `metadata.version == edcsc.__version__ == "1.0.0"`; body < 500 lines; headings exact order; every `references/*.md` link exists; linked set == on-disk references set == the six names; documented `edcsc.py` commands are all registered (parse parser choices, including `rules` subcommands) and every registered command except `version` is documented in SKILL.md or references; Process has 10 numbered steps; no identity strings (`skyrunner`, `ii42`) anywhere in the skill folder.
+- `test_skill_md.py`: frontmatter fields; name matches folder; description keywords; license/compatibility exact; `metadata.version == edcsc.__version__ == "1.0.0"`; body < 500 lines; headings exact order; every `references/*.md` link exists; linked set == on-disk references set == the six names; documented `edcsc.py` commands are all registered (parse parser choices, including `rules` subcommands) and every registered command except `version` is documented in SKILL.md or references; Process has 10 numbered steps; no personal commander names or system-specific identifiers anywhere in the skill folder.
 - `test_references.py`: the per-file contract phrases above; every relative markdown link in references resolves; each reference links to at least one other reference; the four interview phase headings in order; checklist phrases in review.md; canon-as-reality and Galnet-out-of-scope phrases in lore-sources/writing-brief.
 - `test_assets.py`: `assets/rules-example.json`, `assets/generated-readme.md`, `assets/reviewer-prompt.md` exist and non-empty; no identity strings in any skill file (walk the skill folder); reviewer prompt contains the required verdict strings and "makes sense"; no first-person voice in rules-example.
 
@@ -477,7 +477,7 @@ New template content requirements (same file in all three skills):
 - family → destination table rows for `NPC-Phrases.txt` (edcph), `System-Colonization.txt` (edcg), `Station-Chatter.txt` (edcsc) → `EDCoPilot.SpaceChatter.Custom.txt`.
 - deploying section: `edcph.py push`, `edcg.py push --system "<name>"`, `edcsc.py push` (whole custom file replace after backup), manual copy instructions, close EDCoPilot before + restart after.
 - what push does not touch: `@RandomShipName` sentence preserved; note space-chatter live file is owned by its skill and replaced whole, hand edits belong in the content repo.
-- Neutral: no identity strings (`ii-?42|skyrunner`), no first-person `\bI\b|\bmy\b|\bI'm\b`.
+- Neutral: no personal commander names or system-specific identifiers, no first-person `\bI\b|\bmy\b|\bI'm\b`.
 
 Tests update in `tests/test_assets/test_generated_readme.py`:
 - add `EDCSC_SCRIPTS` to `sys.path`; import `edcsc.write.writer.refresh_generated_readme as edcsc_refresh`.
@@ -591,7 +591,7 @@ squashed commit on `main` after the human's retest.
    - `test_parser.py`: assert `comment_lines` records comment lines (outside/inside blocks, emoji comments) and comment lines still cause no parser findings; remove attribution-parsing/`Block.attribution` tests; keep other parser tests.
    - `test_manifest.py`: update to_dict/roundtrip expectations for `provenance`; add legacy load (no provenance → None, null → None); corrupt provenance matrix (not dict, missing/blank/non-string fields) → `ManifestError` naming path; save key order includes provenance.
    - `test_validate.py`: replace comment "exempt" expectations: comment lines in generated AND live text produce `comment_forbidden` error per line (line numbers correct; emoji comment is comment_forbidden not ascii); remove attribution_missing tests; clean generated/live fixtures are comment-free and yield no findings; manifest-missing-live warning test uses comment-free text; update any helper that prepends comments (`clean_text`, etc.).
-   - `test_writer.py`: update expected rendered bytes: no `<!--` lines, `REPLACE` immediately followed by `[example]`, one blank line between blocks, single trailing newline; `render_family` signature without provenance; manifest blocks carry resolved provenance (prompted_by fallback config/unknown; CR/LF/blank normalization; `model: "opencode/deepseek-v4.1-flash#high"` accepted and round-trips through `read_content` unchanged); remove provenance forbidden-char rejection tests; keep/add refusal tests (schema, rules, counts, turns, tokens, banned words, duplicates, REPLACE) asserting nothing written; top-up preservation test asserts re-emitted blocks keep their manifest provenance; refusal-after-success byte-identical test updated for new bytes; replacement of "attribution" wording in test names/docstrings.
+   - `test_writer.py`: update expected rendered bytes: no `<!--` lines, `REPLACE` immediately followed by `[example]`, one blank line between blocks, single trailing newline; `render_family` signature without provenance; manifest blocks carry resolved provenance (prompted_by fallback config/unknown; CR/LF/blank normalization; `model: "provider/model#high"` accepted and round-trips through `read_content` unchanged); remove provenance forbidden-char rejection tests; keep/add refusal tests (schema, rules, counts, turns, tokens, banned words, duplicates, REPLACE) asserting nothing written; top-up preservation test asserts re-emitted blocks keep their manifest provenance; refusal-after-success byte-identical test updated for new bytes; replacement of "attribution" wording in test names/docstrings.
    - `test_content.py`: provenance comes from manifest (write → content returns provenance; legacy manifest without provenance → `manifest_synced` true with per-block `provenance: null`); unsynced/missing manifest → theme None and provenance None; update any test seeding comments for provenance.
    - `test_push.py`: comment-free family bytes copied verbatim (existing equality assertions hold once family is comment-free); add a CLI refusal test: a family file edited to contain a comment line → `push` exits 1, stderr contains `comment_forbidden` and the refusal, live file untouched, no backup created; direct `push_family` still copies bytes verbatim (e.g. the arbitrary `b"first family\r\n"` tests stay valid).
    - `test_status.py`: seeded push (comment-free family copied verbatim) → `live: identical to generated`; add: live file containing a comment differs from generated.
@@ -740,7 +740,7 @@ human's retest. Correction work runs as Task 13 (code + tests) and Task 14
    - `test_config.py`: `auto_commit` defaults and false-token matrix (absent/blank/true/1/yes/on → True; false/0/no/off case-insensitive → False; other/unknown → True).
    - `test_push.py`: convert git-free tests to the new signature/messages; add helpers to init a temp runtime git repo (git init, local user.name/email, tracked live file/sibling file, commit) — hermetic tmp_path only. Cover:
      - non-git backup still works for non-empty live; non-git missing/0-byte live creates no backup (`backup_path is None`, no backups dir); unchanged live bytes → `unchanged=True`, `bytes_written=0`, no write/backup, exit-0 CLI message.
-     - git-backed: changed live → live bytes updated, commit created with subject `feat: deploy space chatter custom file`, body contains `Co-authored-by: 🤖 OpenCode (opencode/deepseek-v4.1-flash#max) <noreply@opencode.ai>` (exact co-author passed), `git show --name-only --format= HEAD` equals only the live file, `git status --porcelain` empty, no `backups/` directory, `backup_path is None`, `runtime_repo True`, `commit_hash` matches `git rev-parse --short HEAD`.
+     - git-backed: changed live → live bytes updated, commit created with subject `feat: deploy space chatter custom file`, body contains `Co-authored-by: 🤖 OpenCode (provider/model#max) <noreply@opencode.ai>` (exact co-author passed), `git show --name-only --format= HEAD` equals only the live file, `git status --porcelain` empty, no `backups/` directory, `backup_path is None`, `runtime_repo True`, `commit_hash` matches `git rev-parse --short HEAD`.
      - git-backed missing live and 0-byte tracked live → commits, no backup.
      - git-backed dirty tree (unrelated modified file, untracked file, and separately a modified live file) → `PushError`, live bytes unchanged, HEAD unchanged, no backups dir; error/fix mentions dirty/commit/stash.
      - git-backed missing/blank/newline `co_author` with auto_commit on → `PushError` before write, live bytes unchanged, HEAD unchanged, no backup.

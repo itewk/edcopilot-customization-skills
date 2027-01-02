@@ -4,7 +4,7 @@ Date: 2026-12-23
 Status: draft for review
 Scope: both skills in this repository (`edcopilot-system-content`,
 `edcopilot-canned-phrases`) and a one-time migration of the companion
-context repository `CMDR-Skyrunner42-EDCoPilot-Customization-Context`.
+context repository `<content-repo>`.
 
 ## Intent and why
 
@@ -180,7 +180,7 @@ last-writer-wins is harmless. It tells a newcomer:
 - that the live file may also contain EDCoPilot's header and user-defined
   tokens, which push preserves and which are not part of any family file.
 
-## One-time migration of CMDR-Skyrunner42-EDCoPilot-Customization-Context
+## One-time migration of <content-repo>
 
 Manual, outside the skills, extraction-based:
 

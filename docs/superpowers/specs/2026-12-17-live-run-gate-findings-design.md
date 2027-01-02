@@ -6,7 +6,7 @@
 
 ## Intent and why
 
-The first full gate run (session "Bleia Eohn OB-K b1-8 colonization content",
+The first full gate run (session "Test System Beta colonization content",
 2026-12-16) exercised the whole workflow and surfaced five findings. The run
 reached EDCoPilot and back, so the core loop works; what failed were the
 boundaries: where writes land, how review branches are offered, and what the
@@ -23,7 +23,7 @@ and the OpenCode session database:
   skill derives the custom-files folder inside it, erroring when the folder is
   missing.
 - **B.** The runtime repo stayed on `main` and the content commit
-  (`c68303a edcg: content Bleia Eohn OB-K b1-8`) landed there directly.
+  (`<commit> edcg: content Test System Beta`) landed there directly.
   Downstream of A: `branch start` ran while the resolved root was a non-repo,
   so the runtime repo was never branched (the stray file and 0-byte `.bak` at
   `C:\EDCoPilot` came from `start_branch`'s non-repo backup path). The agent

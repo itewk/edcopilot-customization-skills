@@ -22,16 +22,16 @@ from edcfc.common.attribution import (
 def test_render_attribution_pair_exact():
     prompted, authored = render_attribution(
         "CMDR Example",
-        "opencode/deepseek-v4.1-flash",
+        "provider/model",
         "high",
-        "4.0.0",
+        "4.0.1",
     )
 
     assert prompted == "<!-- Prompted-By: CMDR Example"
     assert authored == (
         "<!-- Authored-By: 🤖 OpenCode "
-        "(opencode/deepseek-v4.1-flash#high) "
-        "using edcopilot-fleet-carrier-chatter@4.0.0"
+        "(provider/model#high) "
+        "using edcopilot-fleet-carrier-chatter@4.0.1"
     )
     assert PROMPTED_BY_PREFIX == "<!-- Prompted-By:"
     assert AUTHORED_BY_PREFIX == "<!-- Authored-By:"
@@ -42,9 +42,9 @@ def test_parse_attribution_round_trip():
     pair = list(
         render_attribution(
             "CMDR Example",
-            "opencode/deepseek-v4.1-flash",
+            "provider/model",
             "high",
-            "4.0.0",
+            "4.0.1",
         )
     )
 
@@ -53,10 +53,10 @@ def test_parse_attribution_round_trip():
     assert state == "valid"
     assert attribution == Attribution(
         prompted_by="CMDR Example",
-        model="opencode/deepseek-v4.1-flash",
+        model="provider/model",
         thinking_level="high",
         skill="edcopilot-fleet-carrier-chatter",
-        version="4.0.0",
+        version="4.0.1",
     )
 
 
@@ -66,7 +66,7 @@ def test_parse_attribution_model_containing_hash():
             "CMDR Example",
             "opencode/flash#high",
             "high",
-            "4.0.0",
+            "4.0.1",
         )
     )
 
@@ -83,7 +83,7 @@ def test_parse_attribution_rejects_malformed_pair():
         "CMDR Example",
         "opencode/flash",
         "high",
-        "4.0.0",
+        "4.0.1",
     )
 
     # Only one line of the pair.

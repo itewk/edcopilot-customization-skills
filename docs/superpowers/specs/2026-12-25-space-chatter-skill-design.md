@@ -181,8 +181,8 @@ builds no Galnet fetching, recency, or article-awareness.
 - Delivery: all work on a separate worktree; final result a single commit on
   the skills repo (including the spec and plan docs), landed on `main` after
   the human's independent test passes.
-- Implementation model: paid DeepSeek V4.1 Flash 1214
-  (`opencode/deepseek-v4.1-flash`, any reasoning level) for all tasks.
+- Implementation model: paid the authoring model
+  (`provider/model`, any reasoning level) for all tasks.
 - The skill's rules must include per-block min/max back-and-forth turns,
   total conversations to generate/maintain, per-theme amount or percent,
   tone/word rules, a preview gate (1–2 samples per major theme before full
@@ -370,7 +370,7 @@ attribution record survives while the content stays copy-pasteable:
       "fingerprint": "<sha256 hex>",
       "provenance": {
         "prompted_by": "CMDR Example",
-        "model": "opencode/deepseek-v4.1-flash#high",
+        "model": "provider/model#high",
         "thinking_level": "high"
       }
     }
@@ -516,14 +516,14 @@ above; config `<content root>/edcopilot-customization-generator.toml`.
       ],
       "provenance": {
         "prompted_by": "CMDR Example",
-        "model": "opencode/deepseek-v4.1-flash",
+        "model": "provider/model",
         "thinking_level": "high"
       }
     }
   ],
   "provenance": {
     "prompted_by": "CMDR Example",
-    "model": "opencode/deepseek-v4.1-flash",
+    "model": "provider/model",
     "thinking_level": "high"
   }
 }
@@ -638,6 +638,6 @@ Assets:
   into a **single commit** on `main` containing the skill, tests, docs
   (spec + plan), README/backlog/CI changes; no pushes to remotes.
 - At the pause point, copy `skills/edcopilot-space-chatter/` into
-  `CMDR-Skyrunner42-EDCoPilot-Customization-Context/.agents/skills/`
+  `<content-repo>/.agents/skills/`
   (gitignored) and tell the human to start an independent agent there and
   invoke the skill for the first test.

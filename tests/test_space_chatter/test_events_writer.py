@@ -34,7 +34,7 @@ VERSION = "2.0.0"
 
 def prov(
     prompted_by="CMDR Example",
-    model="opencode/deepseek-v4.1-flash",
+    model="provider/model",
     thinking_level="high",
 ):
     """A provenance object with the given fields."""
@@ -292,7 +292,7 @@ def test_render_events_family_supplement_and_replace():
         },
     ]
     first_pair = render_attribution(
-        "CMDR Example", "opencode/deepseek-v4.1-flash", "high", VERSION
+        "CMDR Example", "provider/model", "high", VERSION
     )
     second_pair = render_attribution(
         "CMDR Other", "other/model", "low", VERSION
@@ -362,7 +362,7 @@ def test_write_events_content_writes_family_and_validates(tmp_path):
     text = raw.decode("utf-8")
     prompted, authored = render_attribution(
         "CMDR Example",
-        "opencode/deepseek-v4.1-flash",
+        "provider/model",
         "high",
         VERSION,
     )

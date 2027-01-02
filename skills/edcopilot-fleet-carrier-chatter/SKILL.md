@@ -4,7 +4,7 @@ description: "Build and maintain EDCoPilot fleet carrier speech content for Elit
 license: GPL-3.0
 compatibility: Requires Windows (EDCoPilot), Python 3.14+, and git
 metadata:
-  version: "4.0.0"
+  version: "4.0.1"
 ---
 
 # EDCoPilot Fleet Carrier Chatter

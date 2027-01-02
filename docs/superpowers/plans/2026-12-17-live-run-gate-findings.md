@@ -97,7 +97,7 @@ Also extend `tests/test_common/test_config.py` with a logs-derivation test: env 
 
 - [ ] **Step 2: Run the new tests to verify they fail**
 
-Run: `F:\Users\Ian\Development\EDCoPilot-customization\edcopilot-customization-skills\.venv\Scripts\python.exe -m pytest tests\test_common\test_roots.py tests\test_common\test_config.py -q`
+Run: `<skills-repo>\.venv\Scripts\python.exe -m pytest tests\test_common\test_roots.py tests\test_common\test_config.py -q`
 Expected: the new tests FAIL (old semantic: env path used as-is).
 
 - [ ] **Step 3: Implement the derivation in `common/config.py`**
@@ -201,7 +201,7 @@ Full suite green; commit: `feat: name the authors in the provenance marker and s
 
 - [ ] **Step 1: Write the failing tests**
 
-(a) config file with `[commander] name = "CMDR Skyrunner42"` → `load_config(...).commander_name` equals it; absent → None. (b) doctor warns when absent (new line in the doctor output; pin the wording). (c) write_content with a `content_block` carrying `\r\n` produces a CRLF file with no doubled endings (the `\r\r\n` regression test for finding E) — pinned at both the CLI boundary (payload through `_payload()`) and the function boundary.
+(a) config file with `[commander] name = "CMDR Example"` → `load_config(...).commander_name` equals it; absent → None. (b) doctor warns when absent (new line in the doctor output; pin the wording). (c) write_content with a `content_block` carrying `\r\n` produces a CRLF file with no doubled endings (the `\r\r\n` regression test for finding E) — pinned at both the CLI boundary (payload through `_payload()`) and the function boundary.
 
 - [ ] **Step 2: Run to verify failure**, then implement.
 

@@ -450,12 +450,12 @@ class TestCommanderName:
         from edcg.common.config import CONFIG_FILENAME
 
         (tmp_path / CONFIG_FILENAME).write_text(
-            '[commander]\nname = "CMDR Skyrunner42"\n', encoding="utf-8"
+            '[commander]\nname = "CMDR Example"\n', encoding="utf-8"
         )
 
         config = load_config({"EDCG_CONTENT_DEFINITIONS_ROOT": str(tmp_path)})
 
-        assert config.commander_name == "CMDR Skyrunner42"
+        assert config.commander_name == "CMDR Example"
 
     def test_load_config_leaves_the_commander_name_unset_when_absent(
         self, tmp_path

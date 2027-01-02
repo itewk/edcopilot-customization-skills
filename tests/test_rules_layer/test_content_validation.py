@@ -65,16 +65,16 @@ Welcome to <starsystem>, <cmdrname>.
 (allbusiness)All business greeting.
 (allbusiness)All business greeting.
 
-@StationGreeting<~>Test System<~>Test Station (ii-42)
+@StationGreeting<~>Test System<~>Test Station (ab-1)
 UPDATEDB
 (allbusiness)Welcome to <stationname>, <Commander>.
 Welcome, <cmdrname>.
 (allbusiness)Docking services available.
 (allbusiness)Welcome aboard, <Commander>.
 
-@StationFact<~>Test System<~>Test Station (ii-42)
+@StationFact<~>Test System<~>Test Station (ab-1)
 UPDATEDB
-img_url=https://elite-dangerous.skyrunner42.xyz/ii42-logo.jpg
+img_url=https://example.invalid/test-logo.jpg
 Test Station Fact
 This is a fact about the station.
 """
@@ -206,7 +206,7 @@ Welcome Commander.
 
 # Station not landable (hub) - requires dossier
 CONTENT_STATION_HUB = """<!-- provenance: tool=test model=test -->
-@StationGreeting<~>Test System<~>Test Hub (ii-42)
+@StationGreeting<~>Test System<~>Test Hub (ab-1)
 UPDATEDB
 Welcome to the hub.
 """
@@ -234,8 +234,8 @@ Test tone.
 
 | Site | Build type | Body |
 |---|---|---|
-| Test Station (ii-42) | `nona` Civilian Surface Outpost | `3 a` |
-| Test Hub (ii-42) | `silenus` Refinery Hub | `3 b` |
+| Test Station (ab-1) | `nona` Civilian Surface Outpost | `3 a` |
+| Test Hub (ab-1) | `silenus` Refinery Hub | `3 b` |
 
 ## 5. Corrections log (do not reintroduce these)
 
@@ -243,7 +243,7 @@ Test tone.
 
 ## 7. Coverage
 
-Test Station (ii-42) · Test Hub (ii-42)
+Test Station (ab-1) · Test Hub (ab-1)
 
 ## 8. Writing rules
 

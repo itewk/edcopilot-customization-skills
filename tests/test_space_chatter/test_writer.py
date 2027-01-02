@@ -57,7 +57,7 @@ LINES_C = [
 
 def prov(
     prompted_by="CMDR Example",
-    model="opencode/deepseek-v4.1-flash",
+    model="provider/model",
     thinking_level="high",
 ):
     """A provenance object with the given fields."""
@@ -394,8 +394,8 @@ def test_validate_payload_rejects_blank_model_and_thinking_level():
 @pytest.mark.parametrize(
     "model, thinking_level",
     [
-        ("lmstudio/qwen/qwen4-35b-a3b#high", "high"),
-        ("opencode/deepseek-v4.1-flash#xhigh", "xhigh"),
+        ("provider/model#high", "high"),
+        ("provider/model#xhigh", "xhigh"),
         ("org/model (preview)", "hi(gh)"),
         ("org/model(", "hi)gh"),
     ],
@@ -668,7 +668,7 @@ def test_write_content_provenance_round_trips_through_read_content(
             lines=LINES_A,
             provenance=prov(
                 prompted_by="CMDR Example",
-                model="opencode/deepseek-v4.1-flash",
+                model="provider/model",
                 thinking_level="high",
             ),
         )
@@ -682,7 +682,7 @@ def test_write_content_provenance_round_trips_through_read_content(
     assert len(content.blocks) == 1
     assert content.blocks[0].provenance == {
         "prompted_by": "CMDR Example",
-        "model": "opencode/deepseek-v4.1-flash",
+        "model": "provider/model",
         "thinking_level": "high",
     }
     text = family.read_text(encoding="utf-8")
@@ -700,7 +700,7 @@ def test_write_content_hash_model_round_trips_through_read_content(tmp_path):
             lines=LINES_A,
             provenance=prov(
                 prompted_by="CMDR Example",
-                model="opencode/deepseek-v4.1-flash#high",
+                model="provider/model#high",
                 thinking_level="high",
             ),
         )
@@ -712,7 +712,7 @@ def test_write_content_hash_model_round_trips_through_read_content(tmp_path):
     assert content.manifest_synced is True
     assert content.blocks[0].provenance == {
         "prompted_by": "CMDR Example",
-        "model": "opencode/deepseek-v4.1-flash#high",
+        "model": "provider/model#high",
         "thinking_level": "high",
     }
     assert family.read_bytes().decode("utf-8") == render_family(
@@ -730,7 +730,7 @@ def test_write_content_uses_default_prompted_by(tmp_path):
         make_block(
             lines=LINES_A,
             provenance={
-                "model": "opencode/deepseek-v4.1-flash",
+                "model": "provider/model",
                 "thinking_level": "high",
             },
         )
@@ -740,7 +740,7 @@ def test_write_content_uses_default_prompted_by(tmp_path):
     assert manifest is not None
     assert manifest.blocks[0].provenance == {
         "prompted_by": "CMDR Config",
-        "model": "opencode/deepseek-v4.1-flash",
+        "model": "provider/model",
         "thinking_level": "high",
     }
     assert "<!--" not in family.read_text(encoding="utf-8")
@@ -779,7 +779,7 @@ def test_write_content_normalizes_prompted_by_and_provenance_fields(tmp_path):
             lines=LINES_B,
             provenance={
                 "prompted_by": "   ",
-                "model": "opencode/deepseek-v4.1-flash#high",
+                "model": "provider/model#high",
                 "thinking_level": "low",
             },
         ),
@@ -801,7 +801,7 @@ def test_write_content_normalizes_prompted_by_and_provenance_fields(tmp_path):
         },
         {
             "prompted_by": "unknown",
-            "model": "opencode/deepseek-v4.1-flash#high",
+            "model": "provider/model#high",
             "thinking_level": "low",
         },
     ]
@@ -1451,10 +1451,13 @@ def test_generated_readme_asset_documents_all_three_skills():
 
 def test_generated_readme_asset_is_neutral():
     text = README_ASSET.read_text(encoding="utf-8")
-    assert (
-        re.search(r"ii-?42|skyrunner42|skyrunner", text, re.IGNORECASE)
-        is None
-    )
+    cmdr_name_re = re.compile(r"\bCMDR\s+([A-Za-z][A-Za-z0-9_]*)")
+    names = [
+        match.group(0)
+        for match in cmdr_name_re.finditer(text)
+        if match.group(1) not in {"Example", "Your"}
+    ]
+    assert names == [], f"commander name leaked into generated README: {names}"
     assert re.search(r"\bI\b|\bmy\b|\bI'm\b", text) is None
 
 
@@ -1769,7 +1772,7 @@ def test_cli_write_uses_commander_name_as_prompted_by_fallback(
         make_block(
             lines=LINES_A,
             provenance={
-                "model": "opencode/deepseek-v4.1-flash",
+                "model": "provider/model",
                 "thinking_level": "high",
             },
         )
@@ -1782,7 +1785,7 @@ def test_cli_write_uses_commander_name_as_prompted_by_fallback(
     assert manifest is not None
     assert manifest.blocks[0].provenance == {
         "prompted_by": "CMDR Config",
-        "model": "opencode/deepseek-v4.1-flash",
+        "model": "provider/model",
         "thinking_level": "high",
     }
 

@@ -17,7 +17,7 @@ import subprocess
 from edcsc import cli
 
 CO_AUTHOR = (
-    "🤖 OpenCode (opencode/deepseek-v4.1-flash#max) <noreply@opencode.ai>"
+    "🤖 OpenCode (provider/model#max) <noreply@opencode.ai>"
 )
 RUNTIME_COMMIT_SUBJECT = "feat: deploy space chatter custom file"
 
@@ -69,7 +69,7 @@ def write_payload(path, variant: int):
         "blocks": payload_blocks(variant),
         "provenance": {
             "prompted_by": "CMDR Example",
-            "model": "opencode/deepseek-v4.1-flash",
+            "model": "provider/model",
             "thinking_level": "high",
         },
     }
@@ -179,7 +179,7 @@ def test_end_to_end_space_chatter_flow(
     assert content["themes"] == {"routine": 3}
     assert content["manifest_synced"] is True
     assert all(
-        block["provenance"]["model"] == "opencode/deepseek-v4.1-flash"
+        block["provenance"]["model"] == "provider/model"
         for block in content["blocks"]
     )
 

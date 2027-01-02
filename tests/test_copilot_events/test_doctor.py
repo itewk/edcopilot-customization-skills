@@ -26,10 +26,10 @@ LABEL = "Grumpy Sailor"
 TAG = "FSSEarthlikeWorldDiscovered"
 PROV = {
     "prompted_by": "CMDR Example",
-    "model": "opencode/deepseek-v4.1-flash",
+    "model": "provider/model",
     "thinking_level": "high",
 }
-VERSION = "4.0.0"
+VERSION = "4.0.1"
 
 
 def paths(tmp_path):

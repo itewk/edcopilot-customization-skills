@@ -19,14 +19,14 @@ from edcfc.write.writer import (
     write_events_content,
 )
 
-VERSION = "4.0.0"
+VERSION = "4.0.1"
 WELCOME = "FleetCarrierOwnerWelcome"
 RETURN = "FleetCarrierOwnerReturn"
 
 
 def prov(
     prompted_by="CMDR Example",
-    model="opencode/deepseek-v4.1-flash",
+    model="provider/model",
     thinking_level="high",
 ):
     return {

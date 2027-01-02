@@ -13,8 +13,8 @@ from edcg.content.rewrite import get_system_content, rewrite_tag
 from support import run_git as _git
 
 SYSTEM = "Test System"
-TAG = f"@StationChatter<~>{SYSTEM}<~>Test Station (ii-42)"
-FACT_TAG = f"@StationFact<~>{SYSTEM}<~>Test Station (ii-42)"
+TAG = f"@StationChatter<~>{SYSTEM}<~>Test Station (ab-1)"
+FACT_TAG = f"@StationFact<~>{SYSTEM}<~>Test Station (ab-1)"
 
 CONTENT = f"""<!-- provenance: tool=test model=test -->
 {TAG}

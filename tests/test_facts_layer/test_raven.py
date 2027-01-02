@@ -114,11 +114,11 @@ class TestPlaceholderDetection:
 
     def test_is_placeholder_name_real_names_not_placeholders(self):
         """Test that real system/site names are not flagged as placeholders."""
-        assert is_placeholder_name("Jameson Memorial") is False
-        assert is_placeholder_name("Sol") is False
-        assert is_placeholder_name("Bleia Eohn SX-F c12") is False
-        assert is_placeholder_name("Col 285 Sector CC-K a38-2") is False
-        assert is_placeholder_name("Alpha Centauri") is False  # Only one NATO word
+        assert is_placeholder_name("Test Station") is False
+        assert is_placeholder_name("Test System") is False
+        assert is_placeholder_name("Test System Alpha") is False
+        assert is_placeholder_name("Test Sector AA-A a00-0") is False
+        assert is_placeholder_name("Alpha Test") is False  # Only one NATO word
         assert is_placeholder_name("Xray") is False  # Single word
         # Any two NATO words is a placeholder, including reversed order
         assert is_placeholder_name("Hotel Xray") is True
@@ -211,7 +211,7 @@ class TestRavenClient:
         """Test successful get_system call."""
         mock_response = MagicMock()
         mock_response.json.return_value = {
-            "name": "Bleia Eohn SX-F c12",
+            "name": "Test System Alpha",
             "architect": "CMDR TestPilot",
             "revision": 45,
             "bodies": ["Body 1", "Body 2", "Body 3", "Body 4"],
@@ -219,17 +219,17 @@ class TestRavenClient:
         mock_response.raise_for_status = MagicMock()
         mock_httpx_client.request = AsyncMock(return_value=mock_response)
 
-        result = await client.get_system("Bleia Eohn SX-F c12")
+        result = await client.get_system("Test System Alpha")
 
         assert isinstance(result, RavenSystem)
-        assert result.name == "Bleia Eohn SX-F c12"
+        assert result.name == "Test System Alpha"
         assert result.architect == "CMDR TestPilot"
         assert result.revision == 45
         assert result.bodies == ["Body 1", "Body 2", "Body 3", "Body 4"]
         mock_httpx_client.request.assert_called_once()
         # Verify URL encoding of spaces
         call_args = mock_httpx_client.request.call_args
-        assert "Bleia%20Eohn%20SX-F%20c12" in call_args[0][1]
+        assert "Test%20System%20Alpha" in call_args[0][1]
 
     @pytest.mark.asyncio
     async def test_get_system_parses_body_nums(self, client, mock_httpx_client):
@@ -435,25 +435,29 @@ class TestRavenClientIntegration:
 
     @pytest.mark.integration
     @pytest.mark.asyncio
-    async def test_real_api_bleia_eohn(self):
-        """Test real API call for Bleia Eohn SX-F c12 - verify revision 45+ and sites match dossier."""
+    async def test_real_api_system_by_name(self):
+        """Test a real API call for the system named in EDCG_TEST_SYSTEM."""
+        import os
+        system_name = os.environ.get("EDCG_TEST_SYSTEM")
+        if not system_name:
+            pytest.skip("EDCG_TEST_SYSTEM not set")
         # This test requires network and is marked as integration
         # Run with: pytest -m integration
         client = RavenClient("https://ravencolonial100-awcbdvabgze4c5cq.canadacentral-01.azurewebsites.net")
 
         try:
-            system = await client.get_system("Bleia Eohn SX-F c12")
+            system = await client.get_system(system_name)
             # Check for revision field (might be named differently in API)
             revision = getattr(system, 'revision', None)
             if revision is not None:
-                assert revision >= 45, f"Expected revision >= 45, got {revision}"
+                assert isinstance(revision, int) and revision >= 0
             else:
                 # If revision is missing, at least verify we got a valid response
                 assert system.name is not None
                 assert system.architect is not None
                 assert isinstance(system.bodies, list)
 
-            sites = await client.get_sites("Bleia Eohn SX-F c12")
+            sites = await client.get_sites(system_name)
             assert len(sites) > 0, "Should have at least one site"
 
             # Verify sites have expected structure

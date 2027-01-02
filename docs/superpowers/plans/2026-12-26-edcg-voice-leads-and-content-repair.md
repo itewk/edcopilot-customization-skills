@@ -4,17 +4,17 @@
 
 **Goal:** Make every spoken System-Colonization line start with `[<Voice>]`, retire the `(allbusiness)` marker and floor, and replace the 50 nonsensical "manifest" lines, with tool rules and docs in the skills repo and house rules/dossiers/content in the context repo.
 
-**Architecture:** Two isolated git worktrees. Skills worktree `C:/Users/Ian/.local/share/opencode/worktree/91bc86/edcg-voice-leads` (branch `fix/edcg-voice-leads-no-allbusiness`): new `syntax.voice_leads` base rule (warn default), `filters.allbusiness` retired (`severity="off"`), `filters.fallback.require_allbusiness_clean=false`, reference docs and tests. Context worktree `C:/Users/Ian/.local/share/opencode/worktree/91bc86/system-colonization-content` (branch `fix/system-colonization-content`): house rules, dossiers, README, then mechanical content repair via `edcg.py rewrite-tag`, then manifest replacements via `edcg.py rewrite-tag`, committed per system.
+**Architecture:** Two isolated git worktrees. Skills worktree `<worktree>/edcg-voice-leads` (branch `fix/edcg-voice-leads-no-allbusiness`): new `syntax.voice_leads` base rule (warn default), `filters.allbusiness` retired (`severity="off"`), `filters.fallback.require_allbusiness_clean=false`, reference docs and tests. Context worktree `<worktree>/system-colonization-content` (branch `fix/system-colonization-content`): house rules, dossiers, README, then mechanical content repair via `edcg.py rewrite-tag`, then manifest replacements via `edcg.py rewrite-tag`, committed per system.
 
-**Tech Stack:** Python 3.14 (`.venv` at `F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/python.exe`), pytest, TOML, `edcg.py` CLI.
+**Tech Stack:** Python 3.14 (`.venv` at `<skills-repo>/.venv/Scripts/python.exe`), pytest, TOML, `edcg.py` CLI.
 
 **Spec:** `docs/superpowers/specs/2026-12-26-voice-led-lines-and-content-repair-design.md` (skills worktree)
 
 ## Global Constraints
 
 - Every commit ends with exactly one trailer, in the final paragraph separated by one blank line:
-  `Co-authored-by: 🤖 OpenCode (lmstudio/qwen/qwen4-35b-a3b #xhigh, #minimal, #low, #medium, #high) <noreply@opencode.ai>`
-- Never touch the main working trees `F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills` or `.../CMDR-Skyrunner42-EDCoPilot-Customization-Context`.
+  `Co-authored-by: 🤖 OpenCode (provider/model #xhigh, #minimal, #low, #medium, #high) <noreply@opencode.ai>`
+- Never touch the main working trees `<skills-repo>` or `.../<content-repo>`.
 - No push to EDCoPilot's live file or the runtime repo. No skills-lock re-pin.
 - Content file stays UTF-8, CRLF, no BOM; 564 lines; same 24 tag blocks and same phrase counts per block (`baseline-blocks.json`).
 - No `(allbusiness)` anywhere in content; no `manifest` (case-insensitive) anywhere in content; every spoken line matches `^\[<[^>\s]+>\]`; voice must be in that system's `system.voices` and dossier §8.
@@ -140,9 +140,9 @@
 
 ### Task 4: Context house rules, dossiers, README
 
-**Worktree:** `C:/Users/Ian/.local/share/opencode/worktree/91bc86/system-colonization-content` (branch `fix/system-colonization-content`; `edcopilot-customization-generator.toml` already copied untracked/gitignored). Use the new skills script: `$edcg = "<skills-wt>/skills/edcopilot-system-content/scripts/edcg.py"` run with the shared venv python.
+**Worktree:** `<worktree>/system-colonization-content` (branch `fix/system-colonization-content`; `edcopilot-customization-generator.toml` already copied untracked/gitignored). Use the new skills script: `$edcg = "<skills-wt>/skills/edcopilot-system-content/scripts/edcg.py"` run with the shared venv python.
 
-**Files:** `context/systems/all.rules.toml`, `context/systems/bleia-eohn-ob-k-b1-8.md`, `context/systems/bleia-eohn-vg-w-a1-4.md`, `context/systems/bleia-eohn-sx-f-c12.md`, `README.md`.
+**Files:** `context/systems/all.rules.toml`, `context/systems/test-system-beta.md`, `context/systems/test-system-gamma.md`, `context/systems/test-system-alpha.md`, `README.md`.
 
 - [ ] **Step 1: Edit `all.rules.toml`**:
   - `[rules.filters.banned] tokens = ["profanity", "flirt", "innuendo", "alcohol", "allbusiness"]`; update the section comment and `why` to say `(allbusiness)` is banned (user decision 2026-12-26: the marker is read aloud in System-Colonization content and was removed everywhere).
@@ -156,14 +156,14 @@
     ```
   - Update the top-of-file comment "No profanity, flirt, innuendo or alcohol..." to include `(allbusiness)`.
 - [ ] **Step 2: Edit the three dossiers** (keep the nine spine section titles/order; small in-place edits):
-  - §5 Corrections log: add rows for `(allbusiness)` markers removed and banned (all three); add a manifest-running-gag row in OBK and SX-F ("the 'manifest' running gag | replaced | user decision 2026-12-26: lines were nonsensical, not in this dossier's lore; do not reintroduce"). VGW has no manifest lines.
-  - §7 Coverage: remove the stale "The greeting carries no character voice" wording in OBK/VGW and the "(allbusiness)" house-policy sentences; state every spoken line carries a voice tag and `(allbusiness)` is banned by house policy.
+  - §5 Corrections log: add rows for `(allbusiness)` markers removed and banned (all three); add a manifest-running-gag row in Beta and Alpha ("the 'manifest' running gag | replaced | user decision 2026-12-26: lines were nonsensical, not in this dossier's lore; do not reintroduce"). Gamma has no manifest lines.
+  - §7 Coverage: remove the stale "The greeting carries no character voice" wording in Beta/Gamma and the "(allbusiness)" house-policy sentences; state every spoken line carries a voice tag and `(allbusiness)` is banned by house policy.
   - §8 Voices/Format reminder: add "Every spoken line starts with its voice tag, and no line carries an `(allbusiness)` marker." Replace "manifests" in the formal/official list with "docking records" in all three dossiers.
 - [ ] **Step 3: Edit `README.md`** table row for `all.rules.toml`: `House rules for every system: banned filters (including allbusiness), fact-image policy, voice-tag enforcement`.
 - [ ] **Step 4: Validate definitions** with the new skill scripts (from context worktree root), one system at a time, e.g.:
-  `'{"system_name":"Bleia Eohn OB-K b1-8"}' | & $py <skills-wt>\skills\edcopilot-system-content\scripts\edcg.py validate-definition --dossier-file context/systems/bleia-eohn-ob-k-b1-8.md --rules-file context/systems/bleia-eohn-ob-k-b1-8.rules.toml --all-rules-file context/systems/all.rules.toml`
-  Repeat for VGW and SX-F; all must print `"passed": true`. Fix any errors.
-- [ ] **Step 5: Save definitions** with `save-definition` per system (`--dossier-file`, `--rules-file`, stdin `{"system_name": "...", "commit_co_author": "🤖 OpenCode (lmstudio/qwen/qwen4-35b-a3b #xhigh, #minimal, #low, #medium, #high) <noreply@opencode.ai>"}`); this makes three `edcg: update <system> - ...` commits. Then commit `context/systems/all.rules.toml` + `README.md` with `git commit -m "docs(context): ban allbusiness markers and raise voice-lead rule"` + trailer. Verify `git status --short` clean and `git log --oneline -6`.
+  `'{"system_name":"Test System Beta"}' | & $py <skills-wt>\skills\edcopilot-system-content\scripts\edcg.py validate-definition --dossier-file context/systems/test-system-beta.md --rules-file context/systems/test-system-beta.rules.toml --all-rules-file context/systems/all.rules.toml`
+  Repeat for Gamma and Alpha; all must print `"passed": true`. Fix any errors.
+- [ ] **Step 5: Save definitions** with `save-definition` per system (`--dossier-file`, `--rules-file`, stdin `{"system_name": "...", "commit_co_author": "🤖 OpenCode (provider/model #xhigh, #minimal, #low, #medium, #high) <noreply@opencode.ai>"}`); this makes three `edcg: update <system> - ...` commits. Then commit `context/systems/all.rules.toml` + `README.md` with `git commit -m "docs(context): ban allbusiness markers and raise voice-lead rule"` + trailer. Verify `git status --short` clean and `git log --oneline -6`.
 - [ ] **Step 6: Stop if validation fails** and report NEEDS_CONTEXT/BLOCKED rather than editing the skill.
 
 ### Task 5: Mechanical content repair (voice tags + remove allbusiness)
@@ -173,38 +173,38 @@
 - `apply_rewrite.py <skills-wt> <context-wt> <replacements.json>` runs `edcg.py rewrite-tag` per tag.
 - `verify_content.py <skills-wt> <context-wt>` — structural checks + whole-file validation.
 
-- [ ] **Step 1:** Split `mechanical-replacements.json` by system (OBK tags, VGW tags, SX-F tags); for each system in order:
+- [ ] **Step 1:** Split `mechanical-replacements.json` by system (Beta tags, Gamma tags, Alpha tags); for each system in order:
   - Run `apply_rewrite.py` on that system's replacements from the context worktree. Every tag must report `replaced` equal to its map size, no failure.
-  - Commit the family file as `edcg: content <system>` using `write-content` with an empty `content_block` and the trailer value, e.g. `'{"system_name":"Bleia Eohn OB-K b1-8","commit_co_author":"🤖 OpenCode (lmstudio/qwen/qwen4-35b-a3b #xhigh, #minimal, #low, #medium, #high) <noreply@opencode.ai>"}' | & $py <skills-wt>\...\edcg.py write-content`. Then `git checkout -- generated/README.md` if `git status --short` shows it modified (the 2.0.1 asset is older than the space-chatter README; must not be clobbered). Verify commit hash with `git log -1 --oneline`.
+  - Commit the family file as `edcg: content <system>` using `write-content` with an empty `content_block` and the trailer value, e.g. `'{"system_name":"Test System Beta","commit_co_author":"🤖 OpenCode (provider/model #xhigh, #minimal, #low, #medium, #high) <noreply@opencode.ai>"}' | & $py <skills-wt>\...\edcg.py write-content`. Then `git checkout -- generated/README.md` if `git status --short` shows it modified (the 2.0.1 asset is older than the space-chatter README; must not be clobbered). Verify commit hash with `git log -1 --oneline`.
 - [ ] **Step 2:** Run `verify_content.py <skills-wt> <context-wt> --allow-manifest` — expect `OK`, structural checks clean and 0 validation errors; the 50 manifest `INFO` lines are expected until Tasks 6-8. Confirm `git diff HEAD~1 --stat` shows only `System-Colonization.txt` (plus no README change in commit).
 - [ ] **Step 3:** Self-review: `git log --oneline -4`; ensure 3 content commits, clean tree.
 
-### Task 6: Manifest replacements — OBK b1-8 (6 lines)
+### Task 6: Manifest replacements — Beta b1-8 (6 lines)
 
 **Files:** `generated/EdCoPilot.SpeechExtensions.Custom/System-Colonization.txt` (via `rewrite-tag`), context worktree.
 
-**Inputs:** `manifest-obk.json` (6 entries: 2 tags, fields `tag`, `old_raw`, `after_mechanical`). Author replacements for `after_mechanical` lines (the file now holds those after Task 5).
+**Inputs:** `manifest-beta.json` (6 entries: 2 tags, fields `tag`, `old_raw`, `after_mechanical`). Author replacements for `after_mechanical` lines (the file now holds those after Task 5).
 
-- [ ] **Step 1:** Write `obk-replacements.json` `{tag: {after_mechanical: replacement}}` for all 6 entries. Rules for every replacement line:
-  - one line per entry, no added/removed lines; starts with `[<Voice>]`; all voices in `Engineer, Mechanic, Supervisor, Patrol, SysAuto, VGW`; multi-character format `[<A>]text[<B>]text`; no filters of any kind; no literal `Commander` (use `<Commander>`, `<cmdrname>`, `<myshipname>`); no `manifest`; no new running motif; grounded in OBK dossier lore (first step / bridge systems, SX-F redirect, geysers, wrench/wonder, VG-W rivalry; no ground, no naming the experiment as an experiment, no banned subjects). Keep each line's voice set consistent with OBK voices and tone (routine first, wonder second, work gets the last word). Exact duplicate old lines may share a replacement.
-  - Example shape (do not copy): `[<Supervisor>]Inventory's counted and the seals are tight. [<Mechanic>]All but one crate. [<Supervisor>]All but one. [<Mechanic>]It's always all but one.` is acceptable only if it is not a renamed manifest joke — prefer a genuine wrench/geyser/bridge exchange.
-- [ ] **Step 2:** Apply with `apply_rewrite.py <skills-wt> <context-wt> obk-replacements.json`; expect 6 replaced, no failures. Commit `edcg: content Bleia Eohn OB-K b1-8` via `write-content` empty block; restore `generated/README.md` if touched.
-- [ ] **Step 3:** Verify: `git diff HEAD~1 -- generated/.../System-Colonization.txt` shows exactly 6 changed spoken lines in OBK tags (no other lines); run `verify_content.py` and confirm no manifest remains in OBK blocks (manifest errors should drop from 50 to 44).
+- [ ] **Step 1:** Write `beta-replacements.json` `{tag: {after_mechanical: replacement}}` for all 6 entries. Rules for every replacement line:
+  - one line per entry, no added/removed lines; starts with `[<Voice>]`; all voices in `Engineer, Mechanic, Supervisor, Patrol, SysAuto, Gamma`; multi-character format `[<A>]text[<B>]text`; no filters of any kind; no literal `Commander` (use `<Commander>`, `<cmdrname>`, `<myshipname>`); no `manifest`; no new running motif; grounded in Beta dossier lore (established plot threads and tone; no ground, no meta references, no banned subjects). Keep each line's voice set consistent with Beta voices and tone (routine first, wonder second, work gets the last word). Exact duplicate old lines may share a replacement.
+  - Example shape (do not copy): `[<Supervisor>]Inventory's counted and the seals are tight. [<Mechanic>]All but one crate. [<Supervisor>]All but one. [<Mechanic>]It's always all but one.` is acceptable only if it is not a renamed manifest joke — prefer a genuine in-character exchange.
+- [ ] **Step 2:** Apply with `apply_rewrite.py <skills-wt> <context-wt> beta-replacements.json`; expect 6 replaced, no failures. Commit `edcg: content Test System Beta` via `write-content` empty block; restore `generated/README.md` if touched.
+- [ ] **Step 3:** Verify: `git diff HEAD~1 -- generated/.../System-Colonization.txt` shows exactly 6 changed spoken lines in Beta tags (no other lines); run `verify_content.py` and confirm no manifest remains in Beta blocks (manifest errors should drop from 50 to 44).
 
-### Task 7: Manifest replacements — SX-F SystemBroadcast (20 lines)
+### Task 7: Manifest replacements — Alpha SystemBroadcast (20 lines)
 
-**Inputs:** `manifest-sxf-broadcast.json` (20 entries, single tag `@SystemBroadcast<~>Bleia Eohn SX-F c12`).
+**Inputs:** `manifest-alpha-broadcast.json` (20 entries, single tag `@SystemBroadcast<~>Test System Alpha`).
 
-- [ ] **Step 1:** Write `sxf-broadcast-replacements.json` mapping `after_mechanical` → replacement for all 20 entries. Rules: same constraints as Task 6; voices from `Sarge, Rookie, Captain, Bosun, Dockmaster, Foreman, Clerk, Warden, Surveyor, Scientist, Tech, Farmer, Farmhand, SysAuto`; SX-F tone rules: nobody names the experiment as an experiment; restaurant forever under construction; standoff comedy; no cross-system chatter; no ground where none exists; no banned filters; no invented recurring motif (do not replace "manifest" with another paperwork/registration tic; use existing dossier threads: standoff, farms vs farms, restaurant, view rivalry, cannibalisation hypothesis, bridge easter eggs). Multi-voice conversations allowed and encouraged where the old line was one; keep it one line.
-- [ ] **Step 2:** Apply with `apply_rewrite.py`; expect 20 replaced, no failures. Commit `edcg: content Bleia Eohn SX-F c12` via `write-content` empty block; restore generated/README.md if touched.
+- [ ] **Step 1:** Write `alpha-broadcast-replacements.json` mapping `after_mechanical` → replacement for all 20 entries. Rules: same constraints as Task 6; voices from `Sarge, Rookie, Captain, Bosun, Dockmaster, Foreman, Clerk, Warden, Surveyor, Scientist, Tech, Farmer, Farmhand, SysAuto`; Alpha tone rules: use the dossier's established tone and lore threads; no cross-system chatter; no ground where none exists; no banned filters; no invented recurring motif (do not replace "manifest" with another paperwork/registration tic; use existing dossier threads). Multi-voice conversations allowed and encouraged where the old line was one; keep it one line.
+- [ ] **Step 2:** Apply with `apply_rewrite.py`; expect 20 replaced, no failures. Commit `edcg: content Test System Alpha` via `write-content` empty block; restore generated/README.md if touched.
 - [ ] **Step 3:** Verify diff shows exactly 20 changed lines in the broadcast tag; `verify_content.py` manifest errors drop to 24; no validation errors.
 
-### Task 8: Manifest replacements — SX-F station blocks (24 lines)
+### Task 8: Manifest replacements — Alpha station blocks (24 lines)
 
-**Inputs:** `manifest-sxf-stations.json` (24 entries: Refined Industrial StationGreeting 4 + StationChatter 17, Cold Probabilities StationChatter 2, Infinite Redshirts StationChatter 1).
+**Inputs:** `manifest-alpha-stations.json` (24 entries: Quaternary Station StationGreeting 4 + StationChatter 17, Tertiary Station StationChatter 2, Secondary Station StationChatter 1).
 
-- [ ] **Step 1:** Write `sxf-stations-replacements.json` for all 24 entries (same constraints as Task 7; match each station's voices/dossier: Refined Industrial = Dockmaster/Foreman/Clerk/SysAuto + system voices; Cold = Warden/Surveyor/SysAuto; Infinite Redshirts = Sarge/Rookie/Captain/Bosun/SysAuto; keep line's tag-appropriate tone; station greetings must still welcome `Commander` appropriately). For Refined Industrial StationGreeting lines, the old lines include manifest references at the end; rewrite the whole line, not just the word.
-- [ ] **Step 2:** Apply with `apply_rewrite.py`; expect 24 replaced, no failures. Commit `edcg: content Bleia Eohn SX-F c12` via `write-content` empty block; restore generated/README.md if touched.
+- [ ] **Step 1:** Write `alpha-stations-replacements.json` for all 24 entries (same constraints as Task 7; match each station's voices/dossier: Quaternary = Dockmaster/Foreman/Clerk/SysAuto + system voices; Tertiary = Warden/Surveyor/SysAuto; Secondary Station = Sarge/Rookie/Captain/Bosun/SysAuto; keep line's tag-appropriate tone; station greetings must still welcome `Commander` appropriately). For Quaternary Station StationGreeting lines, the old lines include manifest references at the end; rewrite the whole line, not just the word.
+- [ ] **Step 2:** Apply with `apply_rewrite.py`; expect 24 replaced, no failures. Commit `edcg: content Test System Alpha` via `write-content` empty block; restore generated/README.md if touched.
 - [ ] **Step 3:** Verify:
   - `verify_content.py <skills-wt> <context-wt>` exits 0 with 0 errors, 0 `manifest` hits, 564 lines, 24 blocks and baseline counts.
   - `git log --oneline main..HEAD` in context worktree shows the intended commits (3 update + 1 house docs + 3 mechanical + 3 manifest) and `git status --short` is clean (generated/README.md untouched vs main).

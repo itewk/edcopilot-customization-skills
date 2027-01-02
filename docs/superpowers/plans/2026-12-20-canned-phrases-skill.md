@@ -163,11 +163,11 @@ def test_iter_npc_texts_falls_back_to_message(...): ...         # no Message_Loc
 def test_iter_npc_texts_skips_non_npc_channels(...): ...        # Channel wing/starsystem/player/local excluded
 def test_iter_npc_texts_skips_malformed_lines(...): ...          # bad JSON ignored, no crash
 def test_iter_npc_texts_empty_dir(...): ...                      # no journal files → empty iterator
-def test_classify_flags_digit_runs(...): ...                     # "Entered Channel: HIP 25183" → templated
+def test_classify_flags_digit_runs(...): ...                     # "Entered Channel: HIP 00002" → templated
 def test_classify_flags_comma_numbers(...): ...                   # "389,000 Cr" → templated
 def test_classify_fixed_for_plain_text(...): ...                  # "Docking request granted." → fixed
 def test_single_expansion_templated_family(...): ...               # Review Focus #7: one expansion → still templated shape, reported
-def test_shape_collapses_digit_runs(...): ...                      # "HIP 25183"/"HIP 93456" → same shape "HIP #"; "LP 932-12" → distinct shape "LP #-#"
+def test_shape_collapses_digit_runs(...): ...                      # "HIP 00002"/"HIP 00003" → same shape "HIP #"; "LP 000-04" → distinct shape "LP #-#"
 def test_templated_families_groups_by_shape(...): ...              # counts + samples
 def test_distinct_texts_counts(...): ...
 def test_find_journal_files_sorted(...): ...

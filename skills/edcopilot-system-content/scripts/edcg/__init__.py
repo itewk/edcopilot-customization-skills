@@ -10,4 +10,4 @@ closed comment format, not the version, and
 builds still parse.
 """
 
-__version__ = "4.0.0"
+__version__ = "4.0.1"

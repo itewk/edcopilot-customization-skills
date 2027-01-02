@@ -23,7 +23,7 @@ The hermetic test suite runs without network access or real EDCoPilot folders, u
 
   The parenthesised value names the tool's contributing model(s), using the
   provider/model id actually in use for the session (e.g.
-  `Co-authored-by: 🤖 OpenCode (opencode-go/deepseek-v4.1-flash) <noreply@opencode.ai>`).
+  `Co-authored-by: 🤖 OpenCode (provider/model) <noreply@opencode.ai>`).
   There is no separate `Models:` trailer — model and role attribution live
   inside that value. Never add the trailer twice if the message already
   carries one.

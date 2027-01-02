@@ -20,7 +20,7 @@ from edcfc.validate.checks import validate_events_content
 PROMPTED_BY = "CMDR Example"
 MODEL = "opencode/flash"
 THINKING = "high"
-VERSION = "4.0.0"
+VERSION = "4.0.1"
 
 
 def base_rules(**overrides):
@@ -817,7 +817,7 @@ def test_live_mode_validates_only_attributed_owned_blocks():
         "<!-- Prompted-By: Other\n"
         "<!-- Authored-By: 🤖 OpenCode (model#high) using "
         "edcopilot-system-content@3.1.0\n"
-        "@SystemGreeting<~>Sol\n"
+        "@SystemGreeting<~>Test System\n"
         "System <otherunknown>.\n"
         "\n"
         "<!-- user plain content\n"

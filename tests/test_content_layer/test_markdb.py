@@ -19,16 +19,16 @@ SAMPLE_CUSTOM_CONTENT = """@SystemGreeting<~>Test System
 Welcome to Test System, <Commander>!
 [<Foreman>](allbusiness) Welcome to Test System, <Commander>!
 
-@StationGreeting<~>Test System<~>Primary Station (ii-42)
+@StationGreeting<~>Test System<~>Primary Station (ab-1)
 Docking complete at Primary Station.
 [<Welder>](allbusiness) Docking complete at Primary Station.
 
-@StationFact<~>Test System<~>Primary Station (ii-42)
+@StationFact<~>Test System<~>Primary Station (ab-1)
 img_url=https://example.com/logo.png
 Primary Station
 This station was built by Raven Colonial.
 
-@StationChatter<~>Test System<~>Primary Station (ii-42)
+@StationChatter<~>Test System<~>Primary Station (ab-1)
 [<Foreman>] Just another day at Primary Station.
 [<Welder>](allbusiness) Still welding, still building.
 """
@@ -38,17 +38,17 @@ UPDATEDB
 Welcome to Test System, <Commander>!
 [<Foreman>](allbusiness) Welcome to Test System, <Commander>!
 
-@StationGreeting<~>Test System<~>Primary Station (ii-42)
+@StationGreeting<~>Test System<~>Primary Station (ab-1)
 UPDATEDB
 Docking complete at Primary Station.
 [<Welder>](allbusiness) Docking complete at Primary Station.
 
-@StationFact<~>Test System<~>Primary Station (ii-42)
+@StationFact<~>Test System<~>Primary Station (ab-1)
 img_url=https://example.com/logo.png
 Primary Station
 This station was built by Raven Colonial.
 
-@StationChatter<~>Test System<~>Primary Station (ii-42)
+@StationChatter<~>Test System<~>Primary Station (ab-1)
 [<Foreman>] Just another day at Primary Station.
 [<Welder>](allbusiness) Still welding, still building.
 """
@@ -142,7 +142,7 @@ class TestMarkdbAddTool:
         """Test that markdb_add can add markers to multiple tags at once."""
         tags_to_mark = [
             "@SystemGreeting<~>Test System",
-            "@StationGreeting<~>Test System<~>Primary Station (ii-42)",
+            "@StationGreeting<~>Test System<~>Primary Station (ab-1)",
         ]
 
         result = markdb_add(tags=tags_to_mark)
@@ -203,7 +203,7 @@ class TestMarkdbAddTool:
         result = markdb_add(
             tags=[
                 "@SystemGreeting<~>Test System",
-                "@StationGreeting<~>Test System<~>Primary Station (ii-42)",
+                "@StationGreeting<~>Test System<~>Primary Station (ab-1)",
             ],
         )
 
@@ -216,7 +216,7 @@ class TestMarkdbAddTool:
         assert subject == "edcg: markdb add 2 tags"
         body = _git(mock_config, "log", "-1", "--format=%B")
         assert "@SystemGreeting<~>Test System" in body
-        assert "@StationGreeting<~>Test System<~>Primary Station (ii-42)" in body
+        assert "@StationGreeting<~>Test System<~>Primary Station (ab-1)" in body
 
     def test_markdb_add_appends_co_author_trailer(self, mock_config):
         """The single marker commit carries the trailer."""
@@ -224,7 +224,7 @@ class TestMarkdbAddTool:
         result = markdb_add(
             tags=[
                 "@SystemGreeting<~>Test System",
-                "@StationGreeting<~>Test System<~>Primary Station (ii-42)",
+                "@StationGreeting<~>Test System<~>Primary Station (ab-1)",
             ],
             commit_co_author=co_author,
         )
@@ -285,9 +285,9 @@ class TestMarkdbAddTool:
         assert "Still welding, still building." in content
 
         # Other tags should not have markers added
-        assert "UPDATEDB" not in content.split("@StationGreeting<~>Test System<~>Primary Station (ii-42)")[1].split("@")[0]
-        assert "UPDATEDB" not in content.split("@StationFact<~>Test System<~>Primary Station (ii-42)")[1].split("@")[0]
-        assert "UPDATEDB" not in content.split("@StationChatter<~>Test System<~>Primary Station (ii-42)")[1].split("@")[0]
+        assert "UPDATEDB" not in content.split("@StationGreeting<~>Test System<~>Primary Station (ab-1)")[1].split("@")[0]
+        assert "UPDATEDB" not in content.split("@StationFact<~>Test System<~>Primary Station (ab-1)")[1].split("@")[0]
+        assert "UPDATEDB" not in content.split("@StationChatter<~>Test System<~>Primary Station (ab-1)")[1].split("@")[0]
 
 
 # ============================================================
@@ -326,7 +326,7 @@ class TestMarkdbRemoveTool:
         """Test that markdb_remove can remove markers from multiple tags."""
         tags_to_unmark = [
             "@SystemGreeting<~>Test System",
-            "@StationGreeting<~>Test System<~>Primary Station (ii-42)",
+            "@StationGreeting<~>Test System<~>Primary Station (ab-1)",
         ]
 
         result = markdb_remove(tags=tags_to_unmark)
@@ -380,7 +380,7 @@ class TestMarkdbRemoveTool:
         result = markdb_remove(
             tags=[
                 "@SystemGreeting<~>Test System",
-                "@StationGreeting<~>Test System<~>Primary Station (ii-42)",
+                "@StationGreeting<~>Test System<~>Primary Station (ab-1)",
             ],
         )
 
@@ -399,7 +399,7 @@ class TestMarkdbRemoveTool:
         """The single marker removal commit carries the trailer."""
         co_author = "🤖 Test Harness (Model One, Model Two) <noreply@example.com>"
         result = markdb_remove(
-            tags=["@SystemGreeting<~>Test System", "@StationGreeting<~>Test System<~>Primary Station (ii-42)"],
+            tags=["@SystemGreeting<~>Test System", "@StationGreeting<~>Test System<~>Primary Station (ab-1)"],
             commit_co_author=co_author,
         )
 
@@ -424,7 +424,7 @@ class TestMarkdbRoundTrip:
         custom_file = mock_config / "EDCoPilot.SpeechExtensions.Custom.txt"
         original_content = custom_file.read_text(encoding="utf-8")
 
-        tags = ["@SystemGreeting<~>Test System", "@StationGreeting<~>Test System<~>Primary Station (ii-42)"]
+        tags = ["@SystemGreeting<~>Test System", "@StationGreeting<~>Test System<~>Primary Station (ab-1)"]
 
         # Add markers
         markdb_add(tags=tags)
@@ -447,7 +447,7 @@ class TestMarkdbRoundTrip:
         custom_file = mock_config_with_markers / "EDCoPilot.SpeechExtensions.Custom.txt"
         original_content = custom_file.read_text(encoding="utf-8")
 
-        tags = ["@SystemGreeting<~>Test System", "@StationGreeting<~>Test System<~>Primary Station (ii-42)"]
+        tags = ["@SystemGreeting<~>Test System", "@StationGreeting<~>Test System<~>Primary Station (ab-1)"]
 
         # Remove markers
         markdb_remove(tags=tags)

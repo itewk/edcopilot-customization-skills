@@ -22,9 +22,9 @@
 - `visitor_plots` false: plot tag scopes may match only owner-side tags; empty plot `tags` = all owner-side tags; a pattern matching any visitor tag is a `rules targets` finding.
 - No author identity strings; SKILL.md body < 500 lines, ten-section spine, existing contract phrases preserved; no suggested plots/themes/tone examples.
 - Tests hermetic (`tmp_path`, no network, no real EDCoPilot folders); run with:
-  `"F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/python.exe" -m pytest <args> -q -m "not integration"`.
-  `skills-ref` is `F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/skills-ref.exe`.
-- Every commit ends with `Co-authored-by: 🤖 OpenCode (opencode/deepseek-v4.1-flash) <noreply@opencode.ai>` (preceded by one blank line).
+  `"<skills-repo>/.venv/Scripts/python.exe" -m pytest <args> -q -m "not integration"`.
+  `skills-ref` is `<skills-repo>/.venv/Scripts/skills-ref.exe`.
+- Every commit ends with `Co-authored-by: 🤖 OpenCode (provider/model) <noreply@opencode.ai>` (preceded by one blank line).
 - Sibling skills (edcg, edcph, edcsc) and the shared `generated/README.md` template are unchanged.
 - Do NOT modify the human's context repo content (including `context/fleet-carrier-events/edcopilot-fleet-carrier-chatter.rules.json`); after verification refresh only the `.agents/skills/edcopilot-fleet-carrier-chatter/` copy.
 
@@ -184,8 +184,8 @@ Steps:
   - `test_old_rules_file_gets_new_defaults_and_targets_reflect_modes` (load old 10-key file through CLI `status`/`rules show` or `load_rules`; own-FC Additional target 0 with default Exclusive; switching mode flips).
   - `test_end_to_end_owner_visitor_lanes` — fresh root; `rules set target_total 5`, owner overrides for `FleetCarrierOwner*`/`SocialSpaceChatter*OwnFC*`; set `visitor_tone`; default visitor_plots false; write a valid set using owner and visitor lines (visitor lines use `[<fcOwnerCaptain>]`/`<stationname>` and no officer tokens; plots owner-side only); validate; try rules with visitor-scoped plot while visitor_plots false -> `rules targets` exit 1; set true -> clean; write block for unselected ownFC tag -> refused (target 0); switch mode -> succeeds.
 - [ ] Run full hermetic suite:
-  `"F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/python.exe" -m pytest tests/ -q -m "not integration"` -> all pass;
-  `"F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/skills-ref.exe" validate skills/edcopilot-fleet-carrier-chatter` -> exit 0; smoke `edcfc.py version` -> 3.0.0.
+  `"<skills-repo>/.venv/Scripts/python.exe" -m pytest tests/ -q -m "not integration"` -> all pass;
+  `"<skills-repo>/.venv/Scripts/skills-ref.exe" validate skills/edcopilot-fleet-carrier-chatter` -> exit 0; smoke `edcfc.py version` -> 3.0.0.
 - [ ] Commit `test: cover owner/visitor lanes and own-FC mode behavior`.
 
 ---
@@ -194,5 +194,5 @@ Steps:
 
 Steps:
 - [ ] Dispatch a fresh-context task reviewer over the full refactor diff (`a2fcb85..HEAD` includes Task 13–14 too? use the last accepted head as base per ledger); fix Critical/Important findings and re-review.
-- [ ] Refresh UAT copy: remove and copy tracked files from `skills/edcopilot-fleet-carrier-chatter/` to `F:\Users\Ian\Development\EDCoPilot-customization\CMDR-Skyrunner42-EDCoPilot-Customization-Context\.agents\skills\edcopilot-fleet-carrier-chatter\`, verify byte-identical (0 hash mismatches), do not touch `context/fleet-carrier-events/` or other tracked context files.
+- [ ] Refresh UAT copy: remove and copy tracked files from `skills/edcopilot-fleet-carrier-chatter/` to `<content-repo>\.agents\skills\edcopilot-fleet-carrier-chatter\`, verify byte-identical (0 hash mismatches), do not touch `context/fleet-carrier-events/` or other tracked context files.
 - [ ] Report the branch state, test/skills-ref evidence, and migration note for the existing UAT rules file (it must be updated for owner-side plots / exclusive modes / visitor tone through the skill).

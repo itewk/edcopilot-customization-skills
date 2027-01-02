@@ -10,7 +10,7 @@ from edcg.repo.logs import (
 
 FAILURE = (
     "#*:00:07:46   INFO - skipping UPDATEDB for tag "
-    "StationGreetingBleia Eohn SX-F c12Primary Improbable Discoveries (ii-42) "
+    "StationGreetingTest System AlphaPrimary Station (ab-1) "
     "as station cannot be validated. Check spelling and case and retry."
 )
 NO_CHANGE = (

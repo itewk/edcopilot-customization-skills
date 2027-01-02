@@ -33,7 +33,7 @@ def valid_payload():
             "generator": "test-generator",
             "version": "1.0.0",
             "prompted_by": "test-commander",
-            "model": "lmstudio/qwen/qwen4-35b-a3b",
+            "model": "provider/model",
             "thinking_level": "medium",
             "timestamp": "2026-12-21T12:00:00Z",
         },
@@ -276,7 +276,7 @@ def test_write_provenance_comment_per_block(tmp_path):
         {"tag": "Block1", "associate_keys": [], "lines": ["line1"]},
         {"tag": "Block2", "associate_keys": ["key1"], "lines": ["line2"]},
     ]
-    payload["provenance"]["model"] = "lmstudio/qwen/qwen4-35b-a3b"
+    payload["provenance"]["model"] = "provider/model"
     payload["provenance"]["thinking_level"] = "medium"
     payload["provenance"]["prompted_by"] = "commander ünïcode"
 
@@ -288,8 +288,8 @@ def test_write_provenance_comment_per_block(tmp_path):
     # exactly two comment lines per managed block, in order
     expected_pair = [
         "<!-- Prompted-By: commander ünïcode",
-        "<!-- Authored-By: 🤖 OpenCode (lmstudio/qwen/qwen4-35b-a3b#medium)"
-        " using edcopilot-canned-phrases@4.0.0",
+        "<!-- Authored-By: 🤖 OpenCode (provider/model#medium)"
+        " using edcopilot-canned-phrases@4.0.1",
     ]
     assert len(comment_lines) == 4, "two attribution lines per managed block"
     assert comment_lines == expected_pair * 2
@@ -302,7 +302,7 @@ def test_write_provenance_comment_per_block(tmp_path):
         assert lines[idx - 1] == expected_pair[1]
     # values preserved verbatim: non-ASCII prompted-by, structured model id
     assert "commander ünïcode" in text
-    assert "lmstudio/qwen/qwen4-35b-a3b#medium" in text
+    assert "provider/model#medium" in text
     # comments are not phrase lines: the parser still sees the blocks
     from edcph.validate.checks import parse_custom_file
 
@@ -365,7 +365,7 @@ def test_write_consumes_old_two_line_pair_above_managed_run(tmp_path):
         encoding="utf-8",
     )
     payload = valid_payload()
-    payload["provenance"]["prompted_by"] = "CMDR Skyrunner42"
+    payload["provenance"]["prompted_by"] = "CMDR Example"
     payload["provenance"]["model"] = "muse-spark-1.3-contributor"
     payload["provenance"]["thinking_level"] = "medium"
 
@@ -376,10 +376,10 @@ def test_write_consumes_old_two_line_pair_above_managed_run(tmp_path):
     assert text1.count("<!-- Authored-By:") == 1
     assert "OLD COMMANDER" not in text1, "the old pair is consumed, not orphaned"
     assert "(old-model)" not in text1
-    assert "<!-- Prompted-By: CMDR Skyrunner42" in text1
+    assert "<!-- Prompted-By: CMDR Example" in text1
     assert (
         "<!-- Authored-By: 🤖 OpenCode (muse-spark-1.3-contributor#medium)"
-        " using edcopilot-canned-phrases@4.0.0"
+        " using edcopilot-canned-phrases@4.0.1"
     ) in text1
     # no orphans and no growth on a second write
     write_family(payload, family)

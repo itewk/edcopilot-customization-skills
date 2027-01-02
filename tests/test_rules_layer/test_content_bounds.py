@@ -9,7 +9,7 @@ from edcg.rules.validation import RULE_DATA_DIR, validate_content
 
 BASE_RULES = RULE_DATA_DIR / "base.toml"
 SYSTEM = "Test System"
-STATION = "Test Station (ii-42)"
+STATION = "Test Station (ab-1)"
 
 
 def _tag(kind: str, n: int, station: str | None = None) -> str:
@@ -124,10 +124,10 @@ def test_station_override_applies_only_to_that_station(tmp_path):
     """A per-station override raises chatter only for the named station."""
     systems = _system_rules(
         tmp_path,
-        '[content.bounds.stations."Busy Port (ii-42)"]\nStationChatter = [10, 20]',
+        '[content.bounds.stations."Busy Port (ab-1)"]\nStationChatter = [10, 20]',
     )
     content = _document(
-        _tag("StationChatter", 6, station="Busy Port (ii-42)"),
+        _tag("StationChatter", 6, station="Busy Port (ab-1)"),
         _tag("StationChatter", 6, station=STATION),
     )
 
@@ -142,7 +142,7 @@ def test_unknown_station_override_warns(tmp_path):
     """A station name that is not in the content is a warning, not silence."""
     systems = _system_rules(
         tmp_path,
-        '[content.bounds.stations."Ghost Station (ii-42)"]\nStationChatter = [10, 20]',
+        '[content.bounds.stations."Ghost Station (ab-1)"]\nStationChatter = [10, 20]',
     )
 
     findings = _bounds(_document(_tag("StationChatter", 6)), systems)

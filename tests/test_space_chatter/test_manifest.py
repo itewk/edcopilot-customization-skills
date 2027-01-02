@@ -90,7 +90,7 @@ def test_manifest_to_dict_key_order_and_defaults():
 def test_manifest_to_dict_provenance_key_order_is_canonical():
     provenance = {
         "thinking_level": "high",
-        "model": "opencode/deepseek-v4.1-flash#high",
+        "model": "provider/model#high",
         "prompted_by": "CMDR Example",
     }
     manifest = Manifest(
@@ -107,7 +107,7 @@ def test_manifest_to_dict_provenance_key_order_is_canonical():
 
     assert data["blocks"][0]["provenance"] == {
         "prompted_by": "CMDR Example",
-        "model": "opencode/deepseek-v4.1-flash#high",
+        "model": "provider/model#high",
         "thinking_level": "high",
     }
     assert list(data["blocks"][0]["provenance"]) == [
@@ -139,7 +139,7 @@ def test_manifest_to_dict_carries_explicit_version():
 
 PROVENANCE = {
     "prompted_by": "CMDR Example",
-    "model": "opencode/deepseek-v4.1-flash#high",
+    "model": "provider/model#high",
     "thinking_level": "high",
 }
 
@@ -204,7 +204,7 @@ def test_saved_bytes_key_order_lf_no_bom_trailing_newline(tmp_path):
         f'      "fingerprint": "{EXPECTED_FINGERPRINT}",\n'
         '      "provenance": {\n'
         '        "prompted_by": "CMDR Example",\n'
-        '        "model": "opencode/deepseek-v4.1-flash#high",\n'
+        '        "model": "provider/model#high",\n'
         '        "thinking_level": "high"\n'
         "      }\n"
         "    },\n"
@@ -377,7 +377,7 @@ def test_load_ignores_unknown_keys_inside_provenance(tmp_path):
                         "fingerprint": "a" * 64,
                         "provenance": {
                             "prompted_by": "CMDR Example",
-                            "model": "opencode/deepseek-v4.1-flash#high",
+                            "model": "provider/model#high",
                             "thinking_level": "high",
                             "note": "ignored",
                         },

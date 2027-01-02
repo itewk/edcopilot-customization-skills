@@ -33,10 +33,10 @@ WELCOME = "FleetCarrierOwnerWelcome"
 CLEAN_LINE = "[<fccaptain>] Welcome to <stationname>."
 PROV = {
     "prompted_by": "CMDR Example",
-    "model": "opencode/deepseek-v4.1-flash",
+    "model": "provider/model",
     "thinking_level": "high",
 }
-VERSION = "4.0.0"
+VERSION = "4.0.1"
 
 
 # ---------------------------------------------------------------------------
@@ -553,7 +553,7 @@ def test_push_co_author_propagates_to_runtime_commit(
     ) == ""
 
     co_author = (
-        "🤖 OpenCode (opencode/deepseek-v4.1-flash) <noreply@opencode.ai>"
+        "🤖 OpenCode (provider/model) <noreply@opencode.ai>"
     )
     assert cli.main(["push", "--co-author", co_author]) == 0
     captured = capsys.readouterr()

@@ -188,7 +188,7 @@ class TestFrontmatter:
         from edcph import __version__
 
         data, _ = _body()
-        assert data["metadata"]["version"] == "4.0.0"
+        assert data["metadata"]["version"] == "4.0.1"
         assert data["metadata"]["version"] == __version__
 
 
@@ -233,3 +233,25 @@ class TestCommandList:
         assert documented, "the body names no edcph.py commands"
         invented = documented - _registered_commands()
         assert not invented, f"the body invents commands: {sorted(invented)}"
+
+
+CMDR_NAME_RE = re.compile(r"\bCMDR\s+([A-Za-z][A-Za-z0-9_]*)")
+PLACEHOLDER_CMDR_NAMES = frozenset({"Example", "Your"})
+
+
+class TestIdentityNeutrality:
+    """Examples use neutral commander placeholders, never a real name."""
+
+    def test_no_personal_commander_names_ship_in_the_skill(self):
+        hits = []
+        for path in SKILL_DIR.rglob("*"):
+            if not path.is_file() or "__pycache__" in path.parts:
+                continue
+            try:
+                text = path.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                continue
+            for match in CMDR_NAME_RE.finditer(text):
+                if match.group(1) not in PLACEHOLDER_CMDR_NAMES:
+                    hits.append(f"{path.relative_to(SKILL_DIR)}: {match.group(0)}")
+        assert hits == [], f"personal commander name leaked into: {hits}"

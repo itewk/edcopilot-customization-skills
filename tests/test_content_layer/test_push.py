@@ -23,9 +23,9 @@ SAMPLE_CONTENT_BLOCK = """@SystemGreeting<~>Test System
 [<Foreman>] Welcome to Test System, <Commander>!
 [<Foreman>](allbusiness) Welcome to Test System, <Commander>!
 
-@StationGreeting<~>Test System<~>Primary Improbable Discoveries (ii-42)
-[<Welder>] Docking complete at Primary Improbable Discoveries.
-[<Welder>](allbusiness) Docking complete at Primary Improbable Discoveries.
+@StationGreeting<~>Test System<~>Primary Station (ab-1)
+[<Welder>] Docking complete at Primary Station.
+[<Welder>](allbusiness) Docking complete at Primary Station.
 """
 
 
@@ -86,7 +86,7 @@ class TestPushSystem:
         # Verify the live file was updated
         live_content = result.file_path.read_text(encoding="utf-8")
         assert "@SystemGreeting<~>Test System" in live_content
-        assert "@StationGreeting<~>Test System<~>Primary Improbable Discoveries (ii-42)" in live_content
+        assert "@StationGreeting<~>Test System<~>Primary Station (ab-1)" in live_content
         assert "Welcome to Test System" in live_content
         assert "Docking complete" in live_content
         

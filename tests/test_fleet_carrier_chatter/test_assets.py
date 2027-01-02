@@ -21,7 +21,8 @@ SKILL_DIR = (
 )
 ASSETS = SKILL_DIR / "assets"
 
-IDENTITY_RE = re.compile(r"skyrunner|ii-?42", re.IGNORECASE)
+CMDR_NAME_RE = re.compile(r"\bCMDR\s+([A-Za-z][A-Za-z0-9_]*)")
+PLACEHOLDER_CMDR_NAMES = frozenset({"Example", "Your"})
 FIRST_PERSON_RE = re.compile(r"\bI\b|\bmy\b|\bI'm\b")
 
 REQUIRED_ASSETS = [
@@ -51,13 +52,14 @@ def test_required_assets_exist_and_are_non_empty():
 
 
 def test_no_identity_strings_ship_in_the_skill():
-    """No author identity may appear anywhere in the skill folder."""
+    """No real commander name may appear anywhere in the skill folder."""
     hits = [
-        str(path.relative_to(SKILL_DIR))
+        f"{path.relative_to(SKILL_DIR)}: {match.group(0)}"
         for path, text in _text_files(SKILL_DIR)
-        if IDENTITY_RE.search(text)
+        for match in CMDR_NAME_RE.finditer(text)
+        if match.group(1) not in PLACEHOLDER_CMDR_NAMES
     ]
-    assert hits == [], f"author identity leaked into: {hits}"
+    assert hits == [], f"personal commander name leaked into: {hits}"
 
 
 def test_rules_example_is_not_first_person():

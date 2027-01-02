@@ -154,8 +154,8 @@ guard it.
 - **Delivery:** spec + plan, worktree, subagent-driven work, README/backlog/CI
   and shared template updates, install into the context repo for the human's
   fresh-context test, then one commit on `main` (no remote push).
-- **Models:** DeepSeek V4.1 Flash 1214 (`opencode/deepseek-v4.1-flash`) for
-  development; `opencode/claude-sonnet-5-6` only for review dispatches.
+- **Models:** the authoring model (`provider/model`) for
+  development; `provider/reviewer-model` only for review dispatches.
 
 ## Decided by the builder (stated, correctable)
 
@@ -465,14 +465,14 @@ commands stay unchanged; `doctor` checks both families.
       ],
       "provenance": {
         "prompted_by": "CMDR Example",
-        "model": "opencode/deepseek-v4.1-flash",
+        "model": "provider/model",
         "thinking_level": "high"
       }
     }
   ],
   "provenance": {
     "prompted_by": "CMDR Example",
-    "model": "opencode/deepseek-v4.1-flash",
+    "model": "provider/model",
     "thinking_level": "high"
   }
 }
@@ -632,7 +632,7 @@ tags absent from live to be present.
 - **Preview gate:** no full generation until the human approves samples;
   take feedback and re-show.
 - **Independent review loop:** fresh-context reviewer (in this session
-  `opencode/claude-sonnet-5-6`; never the authoring session) using
+  `provider/reviewer-model`; never the authoring session) using
   `assets/events-reviewer-prompt.md`, inputs: events rules,
   `Station-Events.txt`, `references/events-format.md`,
   `references/events-writing-brief.md`, `references/lore-sources.md`.
@@ -772,5 +772,5 @@ text in this document, this section wins.
 - After the human's fresh-context test passes, squash the worktree branch
   into one commit on `main` (no remote push).
 - At the pause point, copy the renamed skill into
-  `F:\Users\Ian\Development\EDCoPilot-customization\CMDR-Skyrunner42-EDCoPilot-Customization-Context\.agents\skills\edcopilot-space-station-chatter\`
+  `<content-repo>\.agents\skills\edcopilot-space-station-chatter\`
   and remove the old `edcopilot-space-chatter` copy there.

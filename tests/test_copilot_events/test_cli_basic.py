@@ -13,9 +13,9 @@ from edcpe import cli
 def test_version_prints_3_2_0(clean_env, capsys):
     assert cli.main(["version"]) == 0
     captured = capsys.readouterr()
-    assert captured.out == "4.0.0\n"
+    assert captured.out == "4.0.1\n"
     assert captured.err == ""
-    assert edcpe.__version__ == "4.0.0"
+    assert edcpe.__version__ == "4.0.1"
 
 
 def test_no_command_prints_help_and_exits_0(clean_env, capsys):

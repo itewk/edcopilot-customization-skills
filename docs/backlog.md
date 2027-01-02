@@ -85,7 +85,7 @@ alpha.4 = the live-run gate findings batch, 2026-12-17).
 
 ### Live-run gate findings (2026-12-17) — shipped
 
-The first full gate run (session "Bleia Eohn OB-K b1-8 colonization content",
+The first full gate run (session "Test System Beta colonization content",
 2026-12-16) exercised the whole workflow and surfaced five findings at the
 boundaries: where writes land, how review branches are offered, and what the
 provenance marker says. The fixes that answer them are shipped on this branch:
@@ -114,7 +114,7 @@ in the design spec, not here, until the human answers.
 
 **(gate)** The fresh-session rerun is the remaining item before `v1.0.0`. The
 failed run was not salvaged and the content repository was reverted to
-`219b17f`, so the live-run gate is a complete `docs/live-run-checklist.md` pass
+`<commit>`, so the live-run gate is a complete `docs/live-run-checklist.md` pass
 on a freshly bootstrapped repository, exercising `init --co-author`, the file
 flags and the aggregated error message end to end.
 

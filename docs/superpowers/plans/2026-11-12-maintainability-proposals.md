@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-12
 **Status:** PROPOSAL — awaiting human accept/reject decisions; not authorized work
-**Review method:** Independent maintainability review with fresh context. Read every module under `skills/edcopilot-system-content/scripts/edcg/` (`common/`, `facts/`, `rules/`, `content/`, `repo/`, `cli.py`) and the whole `tests/` tree; measured duplication and dead code by cross-referencing imports and call sites with `Select-String`, ran `python -m ruff check` for lint-level evidence, and ran the suite at HEAD for a baseline: **759 passed, 10 deselected, 4 warnings in 148s**. **Model used:** DeepSeek V4.1 Flash (OpenCode Go). No code was modified; this document is the only change.
+**Review method:** Independent maintainability review with fresh context. Read every module under `skills/edcopilot-system-content/scripts/edcg/` (`common/`, `facts/`, `rules/`, `content/`, `repo/`, `cli.py`) and the whole `tests/` tree; measured duplication and dead code by cross-referencing imports and call sites with `Select-String`, ran `python -m ruff check` for lint-level evidence, and ran the suite at HEAD for a baseline: **759 passed, 10 deselected, 4 warnings in 148s**. **Model used:** the authoring model. No code was modified; this document is the only change.
 **Scope:** duplication, over-complexity, inconsistent patterns, test-suite simplification, coupling that hurts change. No new features and no standards conformance (a separate reviewer covers those). The accepted decisions in `docs/backlog.md:113-129` are treated as fixed constraints, not as proposals.
 
 ## Global Constraints

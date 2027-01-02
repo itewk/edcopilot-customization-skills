@@ -30,7 +30,7 @@ def save_definition(
         rules_toml: The system rules TOML content.
         commit_co_author: Optional trailer value naming the harness and model(s)
             that produced the dossier, e.g.
-            "🤖 OpenCode (DeepSeek V4.1 Flash Free) <noreply@opencode.ai>".
+            "🤖 OpenCode (provider/model) <noreply@opencode.ai>".
             The function prefixes it with "Co-authored-by: ".
 
     Returns:

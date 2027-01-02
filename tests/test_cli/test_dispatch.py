@@ -52,7 +52,7 @@ Test tone.
 
 | Site | Build type | Body |
 |---|---|---|
-| Test Station (ii-42) | `nona` Civilian Surface Outpost | `3 a` |
+| Test Station (ab-1) | `nona` Civilian Surface Outpost | `3 a` |
 
 ## 5. Corrections log (do not reintroduce these)
 
@@ -62,7 +62,7 @@ Test tone.
 
 ### Stations covered
 
-Test Station (ii-42)
+Test Station (ab-1)
 
 ## 8. Writing rules
 
@@ -89,7 +89,7 @@ voices = ["Foreman"]
 [content.bounds]
 SystemGreeting = [4, 5]
 
-[content.bounds.stations."Test Station (ii-42)"]
+[content.bounds.stations."Test Station (ab-1)"]
 StationGreeting = [5, 9]
 """
 
@@ -182,10 +182,10 @@ def test_unknown_command_is_a_usage_error():
 def test_version_prints_the_release_version(capsys):
     assert cli.main(["version"]) == 0
     assert capsys.readouterr().out.strip() == __version__
-    assert __version__ == "4.0.0"
+    assert __version__ == "4.0.1"
     # The provenance string written into the custom file carries the same
     # release version.
-    assert VERSION == "4.0.0"
+    assert VERSION == "4.0.1"
 
 
 def test_validate_definition_prints_json_and_fails_on_errors(capsys):
@@ -291,9 +291,9 @@ def test_writing_brief_data_emits_tag_bounds_and_voice_data(
     assert data["tag_lines"]["all"] == [
         "@SystemGreeting<~>Test System",
         "@SystemBroadcast<~>Test System",
-        "@StationGreeting<~>Test System<~>Test Station (ii-42)",
-        "@StationChatter<~>Test System<~>Test Station (ii-42)",
-        "@StationFact<~>Test System<~>Test Station (ii-42)",
+        "@StationGreeting<~>Test System<~>Test Station (ab-1)",
+        "@StationChatter<~>Test System<~>Test Station (ab-1)",
+        "@StationFact<~>Test System<~>Test Station (ab-1)",
     ]
     assert data["tag_lines"]["total"] == 5
     assert data["bounds"]["default"]["SystemGreeting"] == [3, 6]
@@ -317,7 +317,7 @@ def test_writing_brief_data_resolves_station_bounds_overrides(
     # Unrelated kinds keep their base bounds.
     assert data["bounds"]["default"]["StationGreeting"] == [4, 8]
     # The per-station override applies under the exact station name.
-    assert data["bounds"]["stations"]["Test Station (ii-42)"]["StationGreeting"] == [
+    assert data["bounds"]["stations"]["Test Station (ab-1)"]["StationGreeting"] == [
         5,
         9,
     ]
@@ -338,7 +338,7 @@ def test_writing_brief_data_fails_cleanly_for_an_unknown_system(
 def test_update_scan_emits_per_system_deltas(monkeypatch, tmp_path, capsys):
     dossier = DOSSIER.replace(
         "### Complete (1)\n\n| Site | Build type | Body |\n|---|---|---|\n"
-        "| Test Station (ii-42) | `nona` Civilian Surface Outpost | `3 a` |\n",
+        "| Test Station (ab-1) | `nona` Civilian Surface Outpost | `3 a` |\n",
         "",
     )
     _write_system(tmp_path, dossier=dossier)
@@ -552,7 +552,7 @@ def test_write_content_accepts_thinking_level(monkeypatch, tmp_path, capsys):
         {
             "system_name": "Test System",
             "content_block": "@SystemGreeting<~>Test System\nHello.\n",
-            "model": "lmstudio/qwen/qwen4-35b-a3b",
+            "model": "provider/model",
             "thinking_level": "medium",
         }
     )
@@ -560,7 +560,7 @@ def test_write_content_accepts_thinking_level(monkeypatch, tmp_path, capsys):
     generated = system_colonization_path(tmp_path).read_text(encoding="utf-8")
     assert (
         "<!-- Authored-By: 🤖 OpenCode "
-        "(lmstudio/qwen/qwen4-35b-a3b#medium) "
+        "(provider/model#medium) "
         f"using edcopilot-system-content@{VERSION}"
     ) in generated
     assert "system=" not in generated

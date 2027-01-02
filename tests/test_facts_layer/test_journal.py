@@ -37,35 +37,35 @@ class TestJournalDataStructures:
     def test_journal_station_creation(self):
         """Test JournalStation dataclass creation."""
         station = JournalStation(
-            name="Jameson Memorial",
-            system="Shinrarta Dezhra",
+            name="Test Station",
+            system="Test System Delta",
             timestamp=datetime(2024, 1, 15, 10, 30, 0, tzinfo=timezone.utc),
             market_id=128049152,
         )
-        assert station.name == "Jameson Memorial"
-        assert station.system == "Shinrarta Dezhra"
+        assert station.name == "Test Station"
+        assert station.system == "Test System Delta"
         assert station.timestamp == datetime(2024, 1, 15, 10, 30, 0, tzinfo=timezone.utc)
         assert station.market_id == 128049152
 
     def test_journal_visit_creation(self):
         """Test JournalVisit dataclass creation."""
         visit = JournalVisit(
-            system="Sol",
+            system="Test System",
             timestamp=datetime(2024, 1, 15, 10, 30, 0, tzinfo=timezone.utc),
             coordinates=(-23.125, 41.375, -1.875),
         )
-        assert visit.system == "Sol"
+        assert visit.system == "Test System"
         assert visit.timestamp == datetime(2024, 1, 15, 10, 30, 0, tzinfo=timezone.utc)
         assert visit.coordinates == (-23.125, 41.375, -1.875)
 
     def test_journal_visit_without_coordinates(self):
         """Test JournalVisit can be created without coordinates."""
         visit = JournalVisit(
-            system="Col 285 Sector CC-K a38-2",
+            system="Test Sector AA-A a00-0",
             timestamp=datetime(2024, 1, 15, 10, 30, 0, tzinfo=timezone.utc),
             coordinates=None,
         )
-        assert visit.system == "Col 285 Sector CC-K a38-2"
+        assert visit.system == "Test Sector AA-A a00-0"
         assert visit.coordinates is None
 
     def test_journal_data_creation(self):
@@ -253,16 +253,16 @@ class TestParseJournal:
             entries = [{
                 "timestamp": "2024-01-15T10:30:00Z",
                 "event": "Docked",
-                "StationName": "Jameson Memorial",
-                "StarSystem": "Shinrarta Dezhra",
+                "StationName": "Test Station",
+                "StarSystem": "Test System Delta",
                 "MarketID": 128049152,
             }]
             self.create_journal_file(tmp_path, entries)
             result = parse_journal(tmp_path)
             assert len(result.docked_stations) == 1
             station = result.docked_stations[0]
-            assert station.name == "Jameson Memorial"
-            assert station.system == "Shinrarta Dezhra"
+            assert station.name == "Test Station"
+            assert station.system == "Test System Delta"
             assert station.market_id == 128049152
             assert station.timestamp == datetime(2024, 1, 15, 10, 30, 0, tzinfo=timezone.utc)
 
@@ -273,14 +273,14 @@ class TestParseJournal:
             entries = [{
                 "timestamp": "2024-01-15T10:30:00Z",
                 "event": "FSDJump",
-                "StarSystem": "Sol",
+                "StarSystem": "Test System",
                 "StarPos": [-23.125, 41.375, -1.875],
             }]
             self.create_journal_file(tmp_path, entries)
             result = parse_journal(tmp_path)
             assert len(result.visited_systems) == 1
             visit = result.visited_systems[0]
-            assert visit.system == "Sol"
+            assert visit.system == "Test System"
             assert visit.coordinates == (-23.125, 41.375, -1.875)
             assert visit.timestamp == datetime(2024, 1, 15, 10, 30, 0, tzinfo=timezone.utc)
 
@@ -291,14 +291,14 @@ class TestParseJournal:
             entries = [{
                 "timestamp": "2024-01-15T10:30:00Z",
                 "event": "Location",
-                "StarSystem": "Col 285 Sector CC-K a38-2",
+                "StarSystem": "Test Sector AA-A a00-0",
                 "StarPos": [100.0, 200.0, -50.0],
             }]
             self.create_journal_file(tmp_path, entries)
             result = parse_journal(tmp_path)
             assert len(result.visited_systems) == 1
             visit = result.visited_systems[0]
-            assert visit.system == "Col 285 Sector CC-K a38-2"
+            assert visit.system == "Test Sector AA-A a00-0"
             assert visit.coordinates == (100.0, 200.0, -50.0)
             assert visit.timestamp == datetime(2024, 1, 15, 10, 30, 0, tzinfo=timezone.utc)
 

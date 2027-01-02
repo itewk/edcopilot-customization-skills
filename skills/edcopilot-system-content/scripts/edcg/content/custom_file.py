@@ -35,7 +35,7 @@ _ASSET = Path(__file__).resolve().parents[3] / "assets" / "generated-readme.md"
 
 #: The skill release version, rendered in the Authored-By line as
 #: ``using edcopilot-system-content@<version>``.
-VERSION = "4.0.0"
+VERSION = "4.0.1"
 
 
 @dataclass(frozen=True)
@@ -166,7 +166,7 @@ def write_content(
             Authored-By line after the model's ``#``; absent reads ``unknown``).
         commit_co_author: Optional trailer value naming the harness and model(s)
             that produced the content, e.g.
-            "🤖 OpenCode (DeepSeek V4.1 Flash Free) <noreply@opencode.ai>".
+            "🤖 OpenCode (provider/model) <noreply@opencode.ai>".
             The function prefixes it with "Co-authored-by: ".
 
     Returns:

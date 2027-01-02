@@ -39,7 +39,7 @@ LINES_B = [
 
 def prov(
     prompted_by="CMDR Example",
-    model="opencode/deepseek-v4.1-flash",
+    model="provider/model",
     thinking_level="high",
 ):
     return {
@@ -181,7 +181,7 @@ def test_read_content_roundtrip(tmp_path):
     assert result.blocks[1].lines == LINES_B
     assert result.blocks[0].provenance == {
         "prompted_by": "CMDR Example",
-        "model": "opencode/deepseek-v4.1-flash",
+        "model": "provider/model",
         "thinking_level": "high",
     }
     assert result.blocks[1].provenance == {
@@ -217,7 +217,7 @@ def test_content_cli_roundtrip_json(
     assert data["blocks"][1]["lines"] == LINES_B
     assert data["blocks"][0]["provenance"] == {
         "prompted_by": "CMDR Example",
-        "model": "opencode/deepseek-v4.1-flash",
+        "model": "provider/model",
         "thinking_level": "high",
     }
     assert list(data["blocks"][0].keys()) == ["theme", "lines", "provenance"]
@@ -379,7 +379,7 @@ def test_read_content_provenance_comes_from_manifest_not_family(tmp_path):
     assert result.manifest_synced is True
     assert result.blocks[0].provenance == {
         "prompted_by": "CMDR Example",
-        "model": "opencode/deepseek-v4.1-flash",
+        "model": "provider/model",
         "thinking_level": "high",
     }
 
@@ -485,7 +485,7 @@ def test_read_content_tolerates_bom(tmp_path):
     assert result.blocks[0].lines == LINES_A
     assert (
         result.blocks[0].provenance["model"]
-        == "opencode/deepseek-v4.1-flash"
+        == "provider/model"
     )
 
 

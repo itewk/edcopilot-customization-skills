@@ -4,7 +4,7 @@ Date: 2026-12-24
 Status: approved by the human partner (chat, 2026-12-24)
 Scope: both skills in this repository (`edcopilot-canned-phrases`,
 `edcopilot-system-content`), a one-time migration of the companion context
-repository `CMDR-Skyrunner42-EDCoPilot-Customization-Context` and of the live
+repository `<content-repo>` and of the live
 runtime file, and a squash of the skills-repo history into one 2.0.0 release
 commit.
 
@@ -29,7 +29,7 @@ generated-output work landed:
    agent inconsistently:
    - edcph renders whatever free-text `authored_by` string the agent put in
      the payload (currently
-     `lmstudio/qwen/qwen4-35b-a3b #medium (Qwen4 35B A3B, deepimpl tier)`).
+     `provider/model #medium (a model id, deepimpl tier)`).
    - edcg renders a hardcoded single-line template
      `authored-by=🤖 {model} using edcopilot-system-content@{version}`.
 
@@ -37,9 +37,9 @@ generated-output work landed:
 
 ## Decisions already made (by the human partner)
 
-1. **Model string is the full provider/model id:** `lmstudio/qwen/qwen4-35b-a3b`
-   (with the `qwen/` namespace), matching the `Co-authored-by:` commit-trailer
-   convention — not the shortened `lmstudio/qwen4-35b-a3b`.
+1. **Model string is the full provider/model id:** `provider/model`
+   (with its provider and model namespace), matching the `Co-authored-by:`
+   commit-trailer convention; not a shortened model name.
 
 2. **System-Colonization.txt switches to the two-line pair shape** — the same
    `<!-- Prompted-By:` / `<!-- Authored-By:` shape NPC-Phrases.txt already
@@ -54,8 +54,8 @@ generated-output work landed:
 4. **The Authored-By value is one convention for both skills:**
 
    ```
-   <!-- Prompted-By: CMDR Skyrunner42
-   <!-- Authored-By: 🤖 OpenCode (lmstudio/qwen/qwen4-35b-a3b#<LEVEL>) using <skill>@<version>
+   <!-- Prompted-By: CMDR Example
+   <!-- Authored-By: 🤖 OpenCode (provider/model#<LEVEL>) using <skill>@<version>
    ```
 
    where `<LEVEL>` is the **thinking level of whatever generated that block**
@@ -87,15 +87,15 @@ generated-output work landed:
 Both generated family files carry, directly above each managed block:
 
 ```
-<!-- Prompted-By: CMDR Skyrunner42
-<!-- Authored-By: 🤖 OpenCode (lmstudio/qwen/qwen4-35b-a3b#<LEVEL>) using <skill>@<version>
+<!-- Prompted-By: CMDR Example
+<!-- Authored-By: 🤖 OpenCode (provider/model#<LEVEL>) using <skill>@<version>
 ```
 
 - Line 1 (`Prompted-By`) is the commander name (unchanged from today's
   edcph shape).
 - Line 2 (`Authored-By`) value: `🤖 OpenCode (<model>#<level>) using
   <skill>@<version>`.
-  - `<model>` = `lmstudio/qwen/qwen4-35b-a3b` (full id, decision 1).
+  - `<model>` = `provider/model` (full id, decision 1).
   - `<level>` = the generating tier's thinking level, supplied by the
     generating agent (decision 4). It is **not** a fixed constant.
   - `<skill>` = the skill's own name; `<version>` = its version.
@@ -137,7 +137,7 @@ This is acceptable and is **already the live behaviour** for the user's
 content (the extracted family file's markers carry no `system=`). The
 containment match is case-insensitive substring of the system name within the
 tag line; the user's tags embed the system name (e.g.
-`@StationChatter<~>Bleia Eohn OB-K b1-8<~>…`), so per-system selection still
+`@StationChatter<~>Test System Beta<~>…`), so per-system selection still
 resolves. The implementer must keep the containment path correct and must not
 rely on `system=` for edcg any more.
 
@@ -245,12 +245,12 @@ file; single-commit 2.0.0 history.
 the `generated/` layout; any new push to origin.
 
 **Note on `Prompted-By` (settled 2026-12-24):** the value **is** normalised
-to `CMDR Skyrunner42` in *both* files. NPC-Phrases.txt already carries
-`CMDR Skyrunner42`; System-Colonization.txt currently carries `SKYRUNNER42`
-(edcg renders it from `config.commander_name`). The two skills' *code* keeps
+to `CMDR Example` in *both* files. NPC-Phrases.txt already carries
+`CMDR Example`; System-Colonization.txt currently carries an older uppercase
+spelling (edcg renders it from `config.commander_name`). The two skills' *code* keeps
 rendering whatever value it is given — the normalisation is an **input/config
 change**, not a code change: the context repo's `commander_name` config (and
-the edcph payload's `prompted_by`) must read `CMDR Skyrunner42`. The
+the edcph payload's `prompted_by`) must read `CMDR Example`. The
 migration sets this. This removes the cross-file inconsistency the builder
 check flagged.
 

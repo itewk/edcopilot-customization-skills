@@ -183,7 +183,7 @@ def _edcph_payload() -> dict:
             "generator": "test",
             "version": "1.0.0",
             "prompted_by": "test",
-            "model": "lmstudio/qwen/qwen4-35b-a3b",
+            "model": "provider/model",
             "thinking_level": "medium",
             "timestamp": "2026-12-23T00:00:00Z",
         },
@@ -293,7 +293,7 @@ def test_readme_is_idempotent_across_skills(tmp_path, monkeypatch):
                         "lines": ["Control, this is <callsign>."],
                         "provenance": {
                             "prompted_by": "test",
-                            "model": "lmstudio/qwen/qwen4-35b-a3b",
+                            "model": "provider/model",
                             "thinking_level": "medium",
                         },
                     }
@@ -373,7 +373,7 @@ def test_readme_is_idempotent_across_skills(tmp_path, monkeypatch):
                 ],
                 "provenance": {
                     "prompted_by": "test",
-                    "model": "lmstudio/qwen/qwen4-35b-a3b",
+                    "model": "provider/model",
                     "thinking_level": "medium",
                 },
             }
@@ -468,7 +468,7 @@ def test_readme_is_idempotent_across_skills(tmp_path, monkeypatch):
                 ],
                 "provenance": {
                     "prompted_by": "test",
-                    "model": "lmstudio/qwen/qwen4-35b-a3b",
+                    "model": "provider/model",
                     "thinking_level": "medium",
                 },
             }
@@ -584,7 +584,7 @@ def test_edcg_init_commits_the_readme(tmp_path, monkeypatch):
 
 
 def test_readme_template_asset_has_no_identity_strings():
-    """The template must be neutral (no author identity, no first-person voice)."""
+    """The template must be neutral (no real commander names, no first-person voice)."""
     import re
     root = Path(__file__).resolve().parents[2] / "skills"
     assets = [
@@ -594,13 +594,16 @@ def test_readme_template_asset_has_no_identity_strings():
         root / "edcopilot-fleet-carrier-chatter" / "assets" / "generated-readme.md",
         root / "edcopilot-copilot-events" / "assets" / "generated-readme.md",
     ]
-    identity_re = re.compile(r"ii-?42|skyrunner42|skyrunner", re.IGNORECASE)
+    cmdr_name_re = re.compile(r"\bCMDR\s+([A-Za-z][A-Za-z0-9_]*)")
     first_person_re = re.compile(r"\bI\b|\bmy\b|\bI'm\b")
     for asset in assets:
         text = asset.read_text(encoding="utf-8")
-        assert identity_re.search(text) is None, (
-            f"author identity leaked into {asset}"
-        )
+        names = [
+            match.group(0)
+            for match in cmdr_name_re.finditer(text)
+            if match.group(1) not in {"Example", "Your"}
+        ]
+        assert names == [], f"commander name leaked into {asset}: {names}"
         assert first_person_re.search(text) is None, (
             f"first-person voice in {asset}"
         )

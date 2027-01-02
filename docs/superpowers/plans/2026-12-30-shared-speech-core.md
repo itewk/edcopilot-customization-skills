@@ -13,9 +13,9 @@
 ## Global Constraints
 
 - **Interpreter:** the worktree has no `.venv`; run everything with
-  `F:\Users\Ian\Development\EDCoPilot-customization\edcopilot-customization-skills\.venv\Scripts\python.exe`
+  `<skills-repo>\.venv\Scripts\python.exe`
   (`python` on PATH is the Windows Store stub). All paths below are relative to
-  the worktree root `C:\Users\Ian\.local\share\opencode\worktree\91bc86\shared-speech-core`.
+  the worktree root `<worktree>\shared-speech-core`.
 - **Existing tests are the compatibility oracle:** do NOT modify any existing test file. All 2,931 hermetic tests in `tests/` (`pytest -q -m "not integration"`) must pass after every task.
 - **Behaviour is byte-identical:** preserve every error message, finding code/order/message, exit code, CLI text, commit subject, backup name, newline/BOM rule, and output byte.
 - **`edcshared` is stdlib-only:** no third-party imports, no network, no imports of any `edc*` skill package. Canonical and stamped copies are byte-identical.
@@ -25,7 +25,7 @@
 - **No sibling-skill strings in `edcpe/write/writer.py`:** `tests/test_copilot_events/test_writer.py::test_write_content_has_no_sibling_skill_strings` asserts the file contains neither `edcfc` nor `fleet-carrier` (case-insensitive). Keep it a thin adapter with no sibling names in comments/docstrings.
 - **`RELEASE_VERSION` stays `3.2.0`;** no version bumps; `skills-ref validate` still passes; `SKILL.md` bodies stay <500 lines.
 - **Commits:** conventional subject; final paragraph separated by one blank line is exactly
-  `Co-authored-by: 🤖 OpenCode (opencode/deepseek-v4.1-flash) <noreply@opencode.ai>`.
+  `Co-authored-by: 🤖 OpenCode (provider/model) <noreply@opencode.ai>`.
 - **After every shared-package edit:** run `python tools/stamp_shared.py` to re-stamp all four skills before committing.
 
 ## Review Focus
@@ -91,12 +91,12 @@ from edcshared.attribution import Attribution, marker_field, parse_attribution, 
 SKILL = "edcopilot-test-skill"
 
 def test_render_and_parse_round_trip():
-    prompted, authored = render_attribution("CMDR Jane", "deepseek-v4.1-flash", "high", "3.2.0", skill=SKILL)
+    prompted, authored = render_attribution("CMDR Jane", "provider/model", "high", "3.2.0", skill=SKILL)
     assert prompted == "<!-- Prompted-By: CMDR Jane"
-    assert authored == f"<!-- Authored-By: 🤖 OpenCode (deepseek-v4.1-flash#high) using {SKILL}@3.2.0"
+    assert authored == f"<!-- Authored-By: 🤖 OpenCode (provider/model#high) using {SKILL}@3.2.0"
     state, parsed = parse_attribution([prompted, authored], skill=SKILL)
     assert state == "valid"
-    assert parsed == Attribution("CMDR Jane", "deepseek-v4.1-flash", "high", SKILL, "3.2.0")
+    assert parsed == Attribution("CMDR Jane", "provider/model", "high", SKILL, "3.2.0")
 
 def test_parse_wrong_skill_is_invalid_and_absent_is_none():
     prompted, authored = render_attribution("C", "m", "high", "3.2.0", skill="other-skill")

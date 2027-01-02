@@ -126,8 +126,8 @@ def test_iter_npc_texts_excludes_only_channel_join_notifications(tmp_path):
         tmp_path,
         [
             npc_line(
-                "$COMMS_entered:#name=HIP 97950;",
-                localised="Entered Channel: HIP 97950",
+                "$COMMS_entered:#name=HIP 00001;",
+                localised="Entered Channel: HIP 00001",
             ),
             npc_line("$STATION_docking_granted", localised="Docking request granted."),
             npc_line("$DockingChatter_Cordial", localised="Welcome back, Commander."),
@@ -144,7 +144,7 @@ def test_iter_npc_texts_excludes_only_channel_join_notifications(tmp_path):
 
 
 def test_classify_flags_digit_runs():
-    assert classify("Entered Channel: HIP 25183") == "templated"
+    assert classify("Entered Channel: HIP 00002") == "templated"
     assert classify("Approaching station 5") == "templated"
 
 
@@ -161,13 +161,13 @@ def test_classify_fixed_for_plain_text():
 
 def test_single_expansion_templated_family():
     """Review Focus #7: one expansion is still a templated family."""
-    families = templated_families(["Entering HIP 25183 system"])
+    families = templated_families(["Entering HIP 00002 system"])
     assert families == [
         {
             "shape": "Entering HIP # system",
             "occurrences": 1,
             "expansions": 1,
-            "samples": ["Entering HIP 25183 system"],
+            "samples": ["Entering HIP 00002 system"],
         }
     ]
     # Fixed texts never form a family.
@@ -175,37 +175,37 @@ def test_single_expansion_templated_family():
 
 
 def test_shape_collapses_digit_runs():
-    assert shape("HIP 25183") == "HIP #"
-    assert shape("HIP 93456") == "HIP #"
-    assert shape("HIP 25183") == shape("HIP 93456")
-    assert shape("LP 932-12") == "LP #-#"
-    assert shape("LP 932-12") != shape("HIP 25183")
+    assert shape("HIP 00002") == "HIP #"
+    assert shape("HIP 00003") == "HIP #"
+    assert shape("HIP 00002") == shape("HIP 00003")
+    assert shape("LP 000-04") == "LP #-#"
+    assert shape("LP 000-04") != shape("HIP 00002")
     # Whitespace runs collapse to a single space.
     assert shape("HIP  25183") == "HIP #"
 
 
 def test_templated_families_groups_by_shape():
     texts = [
-        "Entered Channel: HIP 25183",
-        "Entered Channel: HIP 25183",  # repeat: occurrences > expansions
-        "Entered Channel: HIP 93456",
-        "Entered Channel: LP 932-12",
+        "Entered Channel: HIP 00002",
+        "Entered Channel: HIP 00002",  # repeat: occurrences > expansions
+        "Entered Channel: HIP 00003",
+        "Entered Channel: LP 000-04",
         "Docking request granted.",  # fixed: excluded
     ]
     families = templated_families(texts)
     assert families == [
         {
-            # "HIP 25183" twice + "HIP 93456" once: 3 occurrences, 2 distinct.
+            # "HIP 00002" twice + "HIP 00003" once: 3 occurrences, 2 distinct.
             "shape": "Entered Channel: HIP #",
             "occurrences": 3,
             "expansions": 2,
-            "samples": ["Entered Channel: HIP 25183", "Entered Channel: HIP 93456"],
+            "samples": ["Entered Channel: HIP 00002", "Entered Channel: HIP 00003"],
         },
         {
             "shape": "Entered Channel: LP #-#",
             "occurrences": 1,
             "expansions": 1,
-            "samples": ["Entered Channel: LP 932-12"],
+            "samples": ["Entered Channel: LP 000-04"],
         },
     ]
 

@@ -25,7 +25,7 @@ from edcfc.write.writer import (
     write_events_content,
 )
 
-VERSION = "4.0.0"
+VERSION = "4.0.1"
 TAG = "FleetCarrierOwnerWelcome"
 RETURN_TAG = "FleetCarrierOwnerReturn"
 
@@ -40,7 +40,7 @@ README_ASSET = (
 
 def prov(
     prompted_by="CMDR Example",
-    model="opencode/deepseek-v4.1-flash",
+    model="provider/model",
     thinking_level="high",
 ):
     """A provenance object with the given fields."""
@@ -393,7 +393,7 @@ def test_render_events_family_supplement_and_replace():
         },
     ]
     first_pair = render_attribution(
-        "CMDR Example", "opencode/deepseek-v4.1-flash", "high", VERSION
+        "CMDR Example", "provider/model", "high", VERSION
     )
     second_pair = render_attribution(
         "CMDR Other", "other/model", "low", VERSION
@@ -463,13 +463,13 @@ def test_write_events_content_writes_family_and_validates(tmp_path):
     text = raw.decode("utf-8")
     prompted, authored = render_attribution(
         "CMDR Example",
-        "opencode/deepseek-v4.1-flash",
+        "provider/model",
         "high",
         VERSION,
     )
     assert text.startswith(prompted + os.linesep + authored + os.linesep)
     assert authored in text
-    assert "using edcopilot-fleet-carrier-chatter@4.0.0" in text
+    assert "using edcopilot-fleet-carrier-chatter@4.0.1" in text
     lines = text.splitlines()
     assert lines.index(f"@{TAG}") < lines.index(
         "[<fccaptain>] Welcome to <stationname>."

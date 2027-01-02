@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-12  
 **Status:** PROPOSAL — awaiting human accept/reject decisions; not authorized work  
-**Review method:** Reviewed the skill-creator methodology, the Agent Skills specification, best practices, and description-optimization guidance; read `CONTRIBUTING.md`, the accepted-decisions section of `docs/backlog.md`, the founding design spec, the skill spine, its references, and its assets. **Model used:** GPT-6 Luna (review). No implementation or skill execution evals were performed.
+**Review method:** Reviewed the skill-creator methodology, the Agent Skills specification, best practices, and description-optimization guidance; read `CONTRIBUTING.md`, the accepted-decisions section of `docs/backlog.md`, the founding design spec, the skill spine, its references, and its assets. **Model used:** an independent review model. No implementation or skill execution evals were performed.
 
 ## Global Constraints
 

@@ -1009,7 +1009,7 @@ config reads as absent.
 ## Delivery
 
 - Worktree branch `feat/edcopilot-copilot-events` at
-  `C:\Users\Ian\.local\share\opencode\worktree\91bc86\edcopilot-copilot-events`;
+  `<worktree>\edcopilot-copilot-events`;
   commits allowed there; spec and plan committed there.
 - Implement with TDD and staged review; run the full hermetic suite and
   `skills-ref validate`; run the skill dry-run.

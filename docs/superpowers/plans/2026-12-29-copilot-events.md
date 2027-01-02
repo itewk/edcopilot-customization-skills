@@ -22,11 +22,11 @@
 - Profile slug regex `^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$` (1-48 lowercase letters, digits and hyphens, no leading or trailing hyphen). Profile resolution: `--profile` flag > `EDCPE_PROFILE` > `active.txt` > the sole profile when exactly one exists; otherwise refuse with `error:`/`fix:`.
 - Output UTF-8 without BOM, dominant newline preserved; reads `utf-8-sig`; content lines printable ASCII 0x20-0x7E; attribution comment lines may carry 🤖; writes atomic (temp sibling + `os.replace`); rules JSON LF UTF-8 no BOM in schema order, indent 2.
 - Rules schema key order: `label`, `personality`, `tone`, `themes`, `filters`, `target_total`, `target_overrides`, `replace_shipped`, `banned_words`, `lore_sources`, `canon_as_reality`, `language`; default `target_total` 5; `filter` entries `{name, count, percent}`; `theme` entries `{name, description, lore, count, percent}`; `target_overrides` entries `{pattern, count}` (leading `@` stripped).
-- No author identity strings (`skyrunner`, `ii-42`, case-insensitive) anywhere in the skill folder. SKILL.md body < 500 lines, eleven-section spine, every reference/asset linked, every relative link resolves.
+- No personal commander names or system-specific identifiers (case-insensitive) anywhere in the skill folder. SKILL.md body < 500 lines, eleven-section spine, every reference/asset linked, every relative link resolves.
 - Tests hermetic (no network, no real EDCoPilot folders, `tmp_path` only). Run tests with the repo venv interpreter:
-  `"F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/python.exe" -m pytest <args> -q -m "not integration"`.
-  `skills-ref` is `F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/skills-ref.exe`.
-- Every commit ends with the trailer `Co-authored-by: 🤖 OpenCode (opencode/deepseek-v4.1-flash) <noreply@opencode.ai>` (blank line before it; never add twice).
+  `"<skills-repo>/.venv/Scripts/python.exe" -m pytest <args> -q -m "not integration"`.
+  `skills-ref` is `<skills-repo>/.venv/Scripts/skills-ref.exe`.
+- Every commit ends with the trailer `Co-authored-by: 🤖 OpenCode (provider/model) <noreply@opencode.ai>` (blank line before it; never add twice).
 - Sibling skills (edcg, edcph, edcsc, edcfc) behaviour unchanged; the only shared edits are the identical `assets/generated-readme.md` template, version strings and shared tests/docs.
 
 ## Review Focus
@@ -79,7 +79,7 @@
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
-Run: `"F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/python.exe" -m pytest tests/test_copilot_events/ -q -m "not integration"`
+Run: `"<skills-repo>/.venv/Scripts/python.exe" -m pytest tests/test_copilot_events/ -q -m "not integration"`
 Expected: FAIL (`ModuleNotFoundError: edcpe` / missing attributes).
 
 - [ ] **Step 3: Implement the modules**
@@ -88,7 +88,7 @@ Create the package files and `config.py`, `attribution.py`, `profiles.py` as spe
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
-Run: `"F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/python.exe" -m pytest tests/test_copilot_events/ -q -m "not integration"`
+Run: `"<skills-repo>/.venv/Scripts/python.exe" -m pytest tests/test_copilot_events/ -q -m "not integration"`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -1684,7 +1684,7 @@ git commit -m "feat(edcpe): add family CLI commands, status, doctor and end-to-e
 - `assets/rules-example.json`: the exact default rules document (12 keys in schema order, `target_total: 5`, empty lists, `replace_shipped: false`, `canon_as_reality: true`, `language: "English"`), no first-person voice, no example creative content.
 - `assets/reviewer-prompt.md`: fill-in template with placeholders `<profile-slug>`, `<rules-file>`, `<rules-show-output>`, `<rules-targets-output>`, `<filter-report-output>`, `<generated-file>`, `<format-reference>`, `<writing-brief-reference>`, `<lore-sources-reference>`, `<audit-reference>`; finding fields `Severity`, `Tag`, `Line`, `Issue`, `Fix`; severities `Critical`/`Important`/`Minor`; `Verdict: PASS` / `Verdict: CHANGES REQUIRED`; checks: every tag block, plain lines (no voice tags), personality, event fit, special shapes, token fitness, delivery tokens, filters (leading chain, the 21, plan/quotas, mix spread), near-duplicates, theme balance, canon as reality, tone, banned words, probability, ASCII.
 - Tests:
-  - `test_skill_md.py`: frontmatter fields, name == folder, activation keywords, license, compatibility, metadata.version == `3.2.0`, body < 500 lines, eleven sections in order, every linked reference/asset exists, Process names the 11 steps and every listed command is registered in `build_parser`, documented flags accepted, no `skyrunner`/`ii-42` strings.
+  - `test_skill_md.py`: frontmatter fields, name == folder, activation keywords, license, compatibility, metadata.version == `3.2.0`, body < 500 lines, eleven sections in order, every linked reference/asset exists, Process names the 11 steps and every listed command is registered in `build_parser`, documented flags accepted, no personal commander names or system-specific identifiers.
   - `test_references.py`: one class per reference pinning the content points above (including every validation code, env var, command, filter name, filter-report row labels, audit exclusions, interview phase headings, writing-brief special shapes and bad-example markers), every relative markdown link resolves.
   - `test_assets.py`: assets exist/non-empty, no identity strings anywhere in the skill folder, rules-example is the exact defaults document and `load_rules`+`rules_problems` clean, reviewer prompt placeholders/fields/severities/verdicts/checks, and generated-readme matches the current shared template bytes (the shared five-skills template update and its new-row assertions belong to Task 11).
 
@@ -1704,7 +1704,7 @@ Follow the sibling docs' style: each reference is the single home for its subjec
 - [ ] **Step 4: Run the tests and `skills-ref validate`**
 
 Run: `... -m pytest tests/test_copilot_events/ -q -m "not integration"`
-Run: `"F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/skills-ref.exe" validate skills/edcopilot-copilot-events`
+Run: `"<skills-repo>/.venv/Scripts/skills-ref.exe" validate skills/edcopilot-copilot-events`
 Expected: all PASS; skills-ref clean.
 
 - [ ] **Step 5: Commit**
@@ -1750,7 +1750,7 @@ Apply the edits above.
 
 Run: `... -m pytest tests/test_version_alignment.py tests/test_assets/test_generated_readme.py -q -m "not integration"`
 Run: `... -m pytest tests/ -q -m "not integration"`
-Run: for each skill dir: `"F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/skills-ref.exe" validate <dir>`
+Run: for each skill dir: `"<skills-repo>/.venv/Scripts/skills-ref.exe" validate <dir>`
 Expected: all PASS; skills-ref clean; existing sibling tests (edcg/edcph/edcsc/edcfc) still pass.
 
 - [ ] **Step 5: Commit**
@@ -1764,7 +1764,7 @@ git commit -m "chore(release): add edcopilot-copilot-events and align the bundle
 
 **Files:**
 - Read: the whole skill folder; no repository files changed unless fixes are needed (then committed in the skill folder).
-- Workspace: a temporary directory under `C:\Users\Ian\AppData\Local\Temp\opencode\` (outside the repository).
+- Workspace: a temporary directory under `<temp>\` (outside the repository).
 
 **Steps:**
 - [ ] **Step 1: Build an isolated dry-run root and fake EDCoPilot root**
@@ -1797,7 +1797,7 @@ git commit -m "fix(edcpe): fold skill dry-run findings back into the skill"
 **Steps:**
 - [ ] **Step 1: Generate the whole-branch review package**
 
-Use the fleet-carrier baseline commit `14986ae` as the merge base: write `git log --oneline 14986ae..HEAD`, `git diff --stat 14986ae..HEAD` and `git diff -U10 14986ae..HEAD` to a unique file under the plan workspace, then dispatch the final whole-branch reviewer (fresh context, deepseek v4.1 flash only) with the spec, the review package, and the deferred-minor/parked ledger lines.
+Use the fleet-carrier baseline commit `14986ae` as the merge base: write `git log --oneline 14986ae..HEAD`, `git diff --stat 14986ae..HEAD` and `git diff -U10 14986ae..HEAD` to a unique file under the plan workspace, then dispatch the final whole-branch reviewer (fresh context, the reviewer model only) with the spec, the review package, and the deferred-minor/parked ledger lines.
 
 - [ ] **Step 2: Fix any whole-branch findings**
 

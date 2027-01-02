@@ -776,7 +776,7 @@ class TestWorkflow:
         text = _read(WORKFLOW)
         for command in COMMANDS:
             assert command in text, f"workflow.md misses command {command!r}"
-        assert "4.0.0" in text
+        assert "4.0.1" in text
         assert "0 success, 1 refused/findings, 2 usage error" in _flat(text)
         assert "`version`" in text
 
@@ -1476,4 +1476,10 @@ class TestCrossDocumentContract:
 
     def test_no_identity_strings_anywhere_in_the_docs(self):
         text = self._all_docs()
-        assert re.search(r"skyrunner|ii-?42", text, re.IGNORECASE) is None
+        cmdr_name_re = re.compile(r"\bCMDR\s+([A-Za-z][A-Za-z0-9_]*)")
+        names = [
+            match.group(0)
+            for match in cmdr_name_re.finditer(text)
+            if match.group(1) not in {"Example", "Your"}
+        ]
+        assert names == []

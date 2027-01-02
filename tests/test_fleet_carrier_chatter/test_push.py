@@ -25,12 +25,12 @@ from edcfc.write.writer import (
 )
 from support import run_git
 
-VERSION = "4.0.0"
+VERSION = "4.0.1"
 OLD_VERSION = "1.0.0"
-NEW_PROV = ("CMDR Example", "opencode/deepseek-v4.1-flash", "high")
+NEW_PROV = ("CMDR Example", "provider/model", "high")
 OLD_PROV = ("CMDR Old", "opencode/old-model", "low")
 CO_AUTHOR = (
-    "🤖 OpenCode (opencode/deepseek-v4.1-flash#high) <noreply@opencode.ai>"
+    "🤖 OpenCode (provider/model#high) <noreply@opencode.ai>"
 )
 LIVE_NAME = "EDCoPilot.SpeechExtensions.Custom.txt"
 BACKUP_RE = re.compile(
@@ -47,14 +47,14 @@ USER_TOKEN = [
 ]
 EDCG_BLOCK = [
     "<!-- Prompted-By: CMDR X",
-    "<!-- Authored-By: 🤖 OpenCode (lmstudio/qwen/qwen4-35b-a3b#unknown) "
+    "<!-- Authored-By: 🤖 OpenCode (provider/model#unknown) "
     "using edcopilot-system-content@2.0.0",
     "@StationGreeting<~>Sys<~>Sta",
     "[<StationGreeting>] Welcome to <stationname>.",
 ]
 EDCSC_BLOCK = [
     "<!-- Prompted-By: CMDR X",
-    "<!-- Authored-By: 🤖 OpenCode (opencode/deepseek-v4.1-flash#high) "
+    "<!-- Authored-By: 🤖 OpenCode (provider/model#high) "
     "using edcopilot-space-station-chatter@2.0.0",
     "@StationChatterDockingRequest",
     "[<StationGreeting>] Station chatter phrase.",

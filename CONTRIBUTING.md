@@ -25,7 +25,9 @@ python -m pytest -q -m "not integration"
 - Use `tmp_path` fixture for temporary directories.
 - Use the fixtures provided in `tests/fixtures/`.
 - Integration tests require the test-only `INARA_API_KEY` environment variable
-  (not `EDCG_INARA_API_KEY`); they skip when it is not set.
+  (not `EDCG_INARA_API_KEY`); they skip when it is not set. The facts-layer
+  network tests also use `EDCG_TEST_SYSTEM` (and `EDCG_TEST_STATION` for the
+  Inara station lookup) and skip when those are not set.
 - Unit tests must stay offline and must not read or write the developer's real
   content roots.
 python -m pytest -q -m "not integration"
@@ -140,7 +142,7 @@ The rules a new skill must follow:
   provider/model id actually in use for the session, for example:
 
   ```
-  Co-authored-by: 🤖 OpenCode (opencode-go/deepseek-v4.1-flash) <noreply@opencode.ai>
+  Co-authored-by: 🤖 OpenCode (provider/model) <noreply@opencode.ai>
   ```
 
   There is no separate `Models:` trailer — model and role attribution live

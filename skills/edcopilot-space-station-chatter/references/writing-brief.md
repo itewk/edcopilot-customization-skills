@@ -139,8 +139,8 @@ does not sound like traffic control; every speaker's purpose is unclear.
 Two more failures worth catching:
 
 - **Token fitness:** `[<ship2>] I flew my <myshipname> ship to the
-  <stationname> station yesterday.` — substitutes to "my *Vulture* ship to the
-  *Abraham Lincoln* station", doubled nouns; write `<myshipname>` and
+  <stationname> station yesterday.` — substitutes to "my *Test Ship* ship to the
+  *Test Station* station", doubled nouns; write `<myshipname>` and
   `<stationname>` without the noun after them.
 - **Canon as reality:** `[<ship3>] This game spawns so many players at this
   station.` — `game` and `players` are canon meta-terms, and the line breaks

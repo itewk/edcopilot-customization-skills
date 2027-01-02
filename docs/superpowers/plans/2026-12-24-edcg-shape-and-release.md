@@ -32,10 +32,10 @@ edcg validation / rewrite"; "Migration"; "Release / history").
   `.venv\Scripts\python.exe -m pytest -q -m "not integration"`.
 - edcg marker produced by `write_content` becomes exactly, per block:
   ```
-  <!-- Prompted-By: CMDR Skyrunner42
+  <!-- Prompted-By: CMDR Example
   <!-- Authored-By: 🤖 OpenCode (<model>#<level>) using edcopilot-system-content@2.0.0
   ```
-  `<model>` = `lmstudio/qwen/qwen4-35b-a3b`; `<level>` dynamic (agent-supplied).
+  `<model>` = `provider/model`; `<level>` dynamic (agent-supplied).
 - The `system=` field is **dropped** from edcg's rendered marker. Push selection
   must therefore rely on tag-name containment
   (`name_lower in stripped.lower()`, `push.py` ~206-211) — already the live
@@ -233,7 +233,7 @@ Not TDD — a scripted, backed-up rewrite of the user's real files. Perform it
 **after** Tasks 1-5 are committed and the suite is green.
 
 **Targets:**
-- `F:\Users\Ian\Development\EDCoPilot-customization\CMDR-Skyrunner42-EDCoPilot-Customization-Context\generated\EdCoPilot.SpeechExtensions.Custom\NPC-Phrases.txt`
+- `<content-repo>\generated\EdCoPilot.SpeechExtensions.Custom\NPC-Phrases.txt`
 - `…\generated\EdCoPilot.SpeechExtensions.Custom\System-Colonization.txt`
 - `C:\EDCoPilot\User custom files\EDCoPilot.SpeechExtensions.Custom.txt` (live)
 
@@ -247,7 +247,7 @@ Not TDD — a scripted, backed-up rewrite of the user's real files. Perform it
 
 - [ ] **Step 3: Transform System-Colonization.txt** — replace each single-line
   `<!-- provenance: … -->` with the two-line pair; Authored-By carries the
-  convention; drop `system=`; normalise Prompted-By to `CMDR Skyrunner42`.
+  convention; drop `system=`; normalise Prompted-By to `CMDR Example`.
 
 - [ ] **Step 4: Transform the live file** via the skills' own push path where
   possible (so the change is exercised end-to-end); otherwise a documented one-time
@@ -255,7 +255,7 @@ Not TDD — a scripted, backed-up rewrite of the user's real files. Perform it
   (the builder-check doubling concern) and that unmanaged content is untouched.
 
 - [ ] **Step 5: Normalise `commander_name`** in the context repo config to
-  `CMDR Skyrunner42` so edcg renders the right Prompted-By going forward.
+  `CMDR Example` so edcg renders the right Prompted-By going forward.
 
 - [ ] **Step 6: Verify round-trip** — run the skills' write/push against the
   migrated files and confirm byte-stability (no growth, correct shapes). Record

@@ -704,7 +704,7 @@ def test_render_filter_report_planned_plus_unplanned_mix():
 def test_parsed_attributed_family_feeds_the_report():
     attribution = "\n".join(
         render_attribution(
-            "CMDR Example", "opencode/deepseek", "high", "4.0.0"
+            "CMDR Example", "provider/model", "high", "4.0.1"
         )
     )
     text = (

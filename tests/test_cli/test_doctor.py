@@ -358,7 +358,7 @@ def test_doctor_does_not_warn_when_the_commander_name_is_configured(
     """A configured [commander] name silences the WARN line."""
     runtime = _healthy_edcopilot_root(tmp_path)
     (tmp_path / cli.CONFIG_FILENAME).write_text(
-        '[commander]\nname = "CMDR Skyrunner42"\n', encoding="utf-8"
+        '[commander]\nname = "CMDR Example"\n', encoding="utf-8"
     )
     monkeypatch.setenv("EDCG_EDCOPILOT_ROOT", str(runtime))
 

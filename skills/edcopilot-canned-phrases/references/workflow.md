@@ -125,13 +125,13 @@ payload's managed blocks into the generated family file
   see [`format.md`](format.md) for the block shape. There is no `replace`
   field: the `@Associate` mechanism already performs the replacement. Set
   `provenance.prompted_by` to the commander name to attribute to (e.g.
-  "CMDR Skyrunner42"), and carry the structured attribution fields
+  "CMDR Example"), and carry the structured attribution fields
   `provenance.model` (the full `provider/model` id of the model that
-  generated the content, e.g. "lmstudio/qwen/qwen4-35b-a3b") and
+  generated the content, e.g. "provider/model") and
   `provenance.thinking_level` (that model's reasoning effort, e.g.
   "medium"); the writer renders them as the Authored-By comment
   `<!-- Authored-By: 🤖 OpenCode (<model>#<thinking_level>) using
-  edcopilot-canned-phrases@4.0.0`.
+  edcopilot-canned-phrases@4.0.1`.
 - **Surgical replacement**: every non-managed line is preserved verbatim —
   header comments, system-content tags, blank lines. Managed blocks are
   replaced in place, position preserved; new managed blocks are appended.

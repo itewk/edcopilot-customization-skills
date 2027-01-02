@@ -124,7 +124,7 @@ shape; a deterministic validator plus an independent reviewer guard it.
   `fcBlackMarket`, `fcPioneerSupplies`) are supported for authoring too; all
   13 are global allowed tokens and voices.
 - **UAT:** the finished skill is copied into
-  `F:\Users\Ian\Development\EDCoPilot-customization\CMDR-Skyrunner42-EDCoPilot-Customization-Context\.agents\skills\edcopilot-fleet-carrier-chatter\`
+  `<content-repo>\.agents\skills\edcopilot-fleet-carrier-chatter\`
   as an **uncommitted working-tree change**; the context repository's rules,
   generated files and `skills-lock.json` are left untouched, and nothing is
   committed there.
@@ -821,12 +821,12 @@ config reads as absent.
 ## Delivery
 
 - Worktree branch `feat/edcopilot-fleet-carrier-chatter` (already created at
-  `C:\Users\Ian\.local\share\opencode\worktree\91bc86\edcopilot-fleet-carrier-chatter`);
+  `<worktree>\edcopilot-fleet-carrier-chatter`);
   commits allowed; spec and plan committed there.
 - Implement with TDD and staged review; run the full hermetic suite and
   `skills-ref validate`; run the skill dry-run.
 - At the UAT pause: copy the finished skill folder into
-  `F:\Users\Ian\Development\EDCoPilot-customization\CMDR-Skyrunner42-EDCoPilot-Customization-Context\.agents\skills\edcopilot-fleet-carrier-chatter\`
+  `<content-repo>\.agents\skills\edcopilot-fleet-carrier-chatter\`
   as an uncommitted working-tree change (leave context rules/generated/
   `skills-lock.json` untouched; commit nothing there), and hand over with a
   short summary and a suggested fresh-context UAT prompt.

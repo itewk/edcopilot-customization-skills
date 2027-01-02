@@ -12,7 +12,7 @@ from edcg.rules.validation import (
     rewrite_tag_lines,
 )
 
-TAG = "@StationChatter<~>Test System<~>Test Station (ii-42)"
+TAG = "@StationChatter<~>Test System<~>Test Station (ab-1)"
 OTHER = "@SystemGreeting<~>Test System"
 
 FILE = [
@@ -173,6 +173,6 @@ def test_tag_roundtrip_byte_exact(tmp_path, monkeypatch):
 
     with pytest.raises(ValueError, match="tag not found"):
         rewrite_tag_lines(
-            _lines(), "@StationChatter<~>test system<~>Test Station (ii-42)",
+            _lines(), "@StationChatter<~>test system<~>Test Station (ab-1)",
             remove=["(allbusiness)New line one."],
         )

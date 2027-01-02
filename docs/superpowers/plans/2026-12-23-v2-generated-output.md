@@ -456,7 +456,7 @@ git commit -m "feat: release 2.0.0 — generated-output separation"
 
 ---
 
-### Task 8: One-time migration of CMDR-Skyrunner42-EDCoPilot-Customization-Context (manual, extraction-based)
+### Task 8: One-time migration of <content-repo> (manual, extraction-based)
 
 **Not part of the skills.** Run after the 2.0.0 commit exists. Extraction, never regeneration.
 

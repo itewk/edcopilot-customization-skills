@@ -31,10 +31,10 @@ live-file blank doubling).
 - edcph stays stdlib-only; it never shells to git.
 - The rendered Authored-By line is exactly:
   `<!-- Authored-By: 🤖 OpenCode (<model>#<level>) using edcopilot-canned-phrases@2.0.0`
-  where `<model>` = `lmstudio/qwen/qwen4-35b-a3b` (full id) and `<level>` is
+  where `<model>` = `provider/model` (full id) and `<level>` is
   the generating tier's thinking level (dynamic, supplied by the agent).
 - The Prompted-By line is unchanged in shape: `<!-- Prompted-By: <value>`; the
-  value normalises to `CMDR Skyrunner42` (an input/config concern, handled in
+  value normalises to `CMDR Example` (an input/config concern, handled in
   the migration plan, not here).
 - Backward compatibility is for **consumption**: existing two-line pairs and
   legacy `<!-- provenance: … -->` lines are still consumed. This plan changes
@@ -47,7 +47,7 @@ in the owning task below.
 
 1. **Free-text attribution leaks through.** If the payload still carries
    `authored_by` and the writer renders it, the old inconsistent value
-   (`lmstudio/qwen/qwen4-35b-a3b #medium (…)`) survives. Pinned by Task 1's
+   (`provider/model #medium (…)`) survives. Pinned by Task 1's
    schema tests.
 2. **Blank lines double in the live file on push.** The builder check verified
    `_parse_family_file` attaches region blanks to the rendering while `_rebuild`
@@ -96,12 +96,12 @@ In `tests/test_canned_phrases/test_write.py`, update the attribution tests to th
 new contract and add schema tests. Concretely:
 
 - The shared `valid_payload()` fixture's `provenance` must carry `model` and
-  `thinking_level` (e.g. `"model": "lmstudio/qwen/qwen4-35b-a3b"`,
+  `thinking_level` (e.g. `"model": "provider/model"`,
   `"thinking_level": "medium"`) instead of / in addition to `authored_by`.
 - `test_write_provenance_comment_per_block` (line ~262): set
   `payload["provenance"]["model"]` / `["thinking_level"]`, then assert the
   rendered Authored-By line is exactly
-  `<!-- Authored-By: 🤖 OpenCode (lmstudio/qwen/qwen4-35b-a3b#medium) using edcopilot-canned-phrases@2.0.0`.
+  `<!-- Authored-By: 🤖 OpenCode (provider/model#medium) using edcopilot-canned-phrases@2.0.0`.
 - Add `test_write_requires_model_and_thinking_level`: a payload whose
   `provenance` omits `model` or `thinking_level` is refused by `validate_payload`
   / `write_family` with an aggregated `error:`/`fix:` (mirror the existing
@@ -151,7 +151,7 @@ git commit -m "feat(edcph): render Authored-By from structured model+thinking_le
 ```
 
 (Commit trailer per repo convention: end the message with
-`Co-authored-by: 🤖 OpenCode (lmstudio/qwen/qwen4-35b-a3b #<tier>) <noreply@opencode.ai>`
+`Co-authored-by: 🤖 OpenCode (provider/model #<tier>) <noreply@opencode.ai>`
 — the implementer uses its own tier's level.)
 
 ---

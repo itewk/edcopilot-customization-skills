@@ -19,13 +19,13 @@ class TestInaraDataStructures:
     def test_inara_station_creation(self):
         """Test InaraStation dataclass creation."""
         station = InaraStation(
-            name="Jameson Memorial",
+            name="Test Station",
             type="Orbis",
             services=["Market", "Shipyard", "Outfitting", "Rearm", "Refuel"],
             economy="Extraction",
             updated=datetime(2024, 1, 15, 12, 30, 0),
         )
-        assert station.name == "Jameson Memorial"
+        assert station.name == "Test Station"
         assert station.type == "Orbis"
         assert station.services == ["Market", "Shipyard", "Outfitting", "Rearm", "Refuel"]
         assert station.economy == "Extraction"
@@ -48,7 +48,7 @@ class TestInaraDataStructures:
     def test_inara_system_creation(self):
         """Test InaraSystem dataclass creation."""
         system = InaraSystem(
-            name="Sol",
+            name="Test System",
             coordinates=[0.0, 0.0, 0.0],
             population=1000000000,
             government="Democracy",
@@ -58,7 +58,7 @@ class TestInaraDataStructures:
             primary_economy="High Tech",
             updated=datetime(2024, 1, 15, 12, 30, 0),
         )
-        assert system.name == "Sol"
+        assert system.name == "Test System"
         assert system.coordinates == [0.0, 0.0, 0.0]
         assert system.population == 1000000000
         assert system.government == "Democracy"
@@ -100,7 +100,7 @@ class TestInaraClient:
                 {
                     "eventStatus": 200,
                     "eventData": {
-                        "stationName": "Jameson Memorial",
+                        "stationName": "Test Station",
                         "stationType": "Orbis",
                         "stationServices": ["Market", "Shipyard", "Outfitting", "Rearm", "Refuel"],
                         "stationEconomy": "Extraction",
@@ -112,10 +112,10 @@ class TestInaraClient:
         mock_response.raise_for_status = MagicMock()
         mock_httpx_client.request = AsyncMock(return_value=mock_response)
 
-        result = await client.get_station("Shinrarta Dezhra", "Jameson Memorial")
+        result = await client.get_station("Test System Delta", "Test Station")
 
         assert isinstance(result, InaraStation)
-        assert result.name == "Jameson Memorial"
+        assert result.name == "Test Station"
         assert result.type == "Orbis"
         assert result.services == ["Market", "Shipyard", "Outfitting", "Rearm", "Refuel"]
         assert result.economy == "Extraction"
@@ -125,7 +125,7 @@ class TestInaraClient:
     @pytest.mark.asyncio
     async def test_get_station_missing_key(self, client_no_key):
         """Test get_station returns None when no API key configured."""
-        result = await client_no_key.get_station("Sol", "Test Station")
+        result = await client_no_key.get_station("Test System", "Test Station")
         assert result is None
 
     @pytest.mark.asyncio
@@ -159,7 +159,7 @@ class TestInaraClient:
         )
 
         with pytest.raises(InaraAPIError) as exc_info:
-            await client.get_station("Sol", "Test Station")
+            await client.get_station("Test System", "Test Station")
 
         assert "429" in str(exc_info.value) or "rate limit" in str(exc_info.value).lower()
 
@@ -169,7 +169,7 @@ class TestInaraClient:
         mock_httpx_client.request = AsyncMock(side_effect=httpx.RequestError("Connection failed"))
 
         with pytest.raises(InaraAPIError) as exc_info:
-            await client.get_station("Sol", "Test Station")
+            await client.get_station("Test System", "Test Station")
 
         assert "Connection failed" in str(exc_info.value) or "network" in str(exc_info.value).lower()
 
@@ -179,7 +179,7 @@ class TestInaraClient:
         mock_httpx_client.request = AsyncMock(side_effect=httpx.TimeoutException("Request timed out"))
 
         with pytest.raises(InaraAPIError) as exc_info:
-            await client.get_station("Sol", "Test Station")
+            await client.get_station("Test System", "Test Station")
 
         assert "timed out" in str(exc_info.value).lower() or "timeout" in str(exc_info.value).lower()
 
@@ -193,7 +193,7 @@ class TestInaraClient:
                 {
                     "eventStatus": 200,
                     "eventData": {
-                        "starSystemName": "Sol",
+                        "starSystemName": "Test System",
                         "starSystemCoordinates": [0.0, 0.0, 0.0],
                         "starSystemPopulation": 1000000000,
                         "starSystemGovernment": "Democracy",
@@ -209,10 +209,10 @@ class TestInaraClient:
         mock_response.raise_for_status = MagicMock()
         mock_httpx_client.request = AsyncMock(return_value=mock_response)
 
-        result = await client.search_system("Sol")
+        result = await client.search_system("Test System")
 
         assert isinstance(result, InaraSystem)
-        assert result.name == "Sol"
+        assert result.name == "Test System"
         assert result.coordinates == [0.0, 0.0, 0.0]
         assert result.population == 1000000000
         assert result.government == "Democracy"
@@ -225,7 +225,7 @@ class TestInaraClient:
     @pytest.mark.asyncio
     async def test_search_system_missing_key(self, client_no_key):
         """Test search_system returns None when no API key configured."""
-        result = await client_no_key.search_system("Sol")
+        result = await client_no_key.search_system("Test System")
         assert result is None
 
     @pytest.mark.asyncio
@@ -295,13 +295,17 @@ class TestInaraClientIntegration:
         api_key = os.environ.get("INARA_API_KEY")
         if not api_key:
             pytest.skip("INARA_API_KEY not set")
+        system_name = os.environ.get("EDCG_TEST_SYSTEM")
+        station_name = os.environ.get("EDCG_TEST_STATION")
+        if not system_name or not station_name:
+            pytest.skip("EDCG_TEST_SYSTEM and EDCG_TEST_STATION not set")
 
         client = InaraClient(api_key)
 
         try:
-            station = await client.get_station("Shinrarta Dezhra", "Jameson Memorial")
+            station = await client.get_station(system_name, station_name)
             if station:
-                assert station.name == "Jameson Memorial"
+                assert station.name == station_name
                 assert station.type is not None
                 assert isinstance(station.services, list)
                 assert station.economy is not None
@@ -317,13 +321,16 @@ class TestInaraClientIntegration:
         api_key = os.environ.get("INARA_API_KEY")
         if not api_key:
             pytest.skip("INARA_API_KEY not set")
+        system_name = os.environ.get("EDCG_TEST_SYSTEM")
+        if not system_name:
+            pytest.skip("EDCG_TEST_SYSTEM not set")
 
         client = InaraClient(api_key)
 
         try:
-            system = await client.search_system("Sol")
+            system = await client.search_system(system_name)
             if system:
-                assert system.name == "Sol"
+                assert system.name == system_name
                 assert system.coordinates is not None
                 assert isinstance(system.coordinates, list)
                 assert len(system.coordinates) == 3

@@ -946,7 +946,7 @@ def test_write_then_validate_loop_is_clean(clean_env, monkeypatch, capsys):
         ],
         "provenance": {
             "generator": "test", "version": "1.0.0", "prompted_by": "x",
-            "model": "lmstudio/qwen/qwen4-35b-a3b", "thinking_level": "medium",
+            "model": "provider/model", "thinking_level": "medium",
             "timestamp": "2026-12-21T00:00:00Z",
         },
     }

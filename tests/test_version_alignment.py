@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS_DIR = ROOT / "skills"
-RELEASE_VERSION = "4.0.0"
+RELEASE_VERSION = "4.0.1"
 
 SKILL_NAMES = (
     "edcopilot-canned-phrases",

@@ -193,10 +193,10 @@ def test_scan_cli_reports_templated_families(clean_env, monkeypatch, capsys):
     write_journal(
         journal,
         [
-            npc_line("Entered Channel: HIP 25183"),
-            npc_line("Entered Channel: HIP 25183"),  # repeat: occurrences > expansions
-            npc_line("Entered Channel: HIP 93456"),
-            npc_line("Entered Channel: LP 932-12"),
+            npc_line("Entered Channel: HIP 00002"),
+            npc_line("Entered Channel: HIP 00002"),  # repeat: occurrences > expansions
+            npc_line("Entered Channel: HIP 00003"),
+            npc_line("Entered Channel: LP 000-04"),
             npc_line("Docking request granted."),  # fixed: the only new_fixed entry
         ],
     )
@@ -208,13 +208,13 @@ def test_scan_cli_reports_templated_families(clean_env, monkeypatch, capsys):
             "shape": "Entered Channel: HIP #",
             "occurrences": 3,
             "expansions": 2,
-            "samples": ["Entered Channel: HIP 25183", "Entered Channel: HIP 93456"],
+            "samples": ["Entered Channel: HIP 00002", "Entered Channel: HIP 00003"],
         },
         {
             "shape": "Entered Channel: LP #-#",
             "occurrences": 1,
             "expansions": 1,
-            "samples": ["Entered Channel: LP 932-12"],
+            "samples": ["Entered Channel: LP 000-04"],
         },
     ]
     assert report["new_fixed_phrases"] == ["Docking request granted."]
@@ -235,7 +235,7 @@ def test_scan_cli_counts_channels(clean_env, monkeypatch, capsys):
     write_journal(
         journal,
         [
-            npc_line("Entered Channel: HIP 25183"),  # npc, templated
+            npc_line("Entered Channel: HIP 00002"),  # npc, templated
             npc_line("wing text", channel="wing"),
             npc_line("starsystem text", channel="starsystem"),
             npc_line("player text", channel="player"),
@@ -272,8 +272,8 @@ def test_scan_cli_coverage_numbers(clean_env, monkeypatch, capsys):
             npc_line("Welcome back, Commander"),  # fixed, uncovered
             npc_line("Docking request granted."),  # fixed, covered
             npc_line("Docking request granted."),  # repeat: counted once
-            npc_line("Entered Channel: HIP 25183"),  # templated: not scanned
-            npc_line("Entered Channel: HIP 93456"),  # templated: not scanned
+            npc_line("Entered Channel: HIP 00002"),  # templated: not scanned
+            npc_line("Entered Channel: HIP 00003"),  # templated: not scanned
             npc_line("wing text", channel="wing"),  # other channel: not npc
         ],
     )

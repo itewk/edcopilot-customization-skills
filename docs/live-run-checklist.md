@@ -295,7 +295,7 @@ below at the runtime root only when it is a repository.
 ## F. Why this checklist exists — the 2026-11-15 live run
 
 The first real agent-driven use of the skill failed at dossier authoring (the
-recorded OB-K b1-8 experiment session; the analysis is in
+recorded Test System Beta trial session; the analysis is in
 `docs/superpowers/specs/2026-11-15-live-run-ux-fixes-design.md`). The lore
 interview was good. The process was not:
 
@@ -309,7 +309,7 @@ interview was good. The process was not:
    layer and came back as a Python traceback, so each turn was spent inferring
    a field name from a stack trace instead of reading it in a document.
 4. **The retry loop ended the session.** Four turns of guess-and-crash and the
-   human stopped the run. The content repository was reverted to `219b17f` and
+   human stopped the run. The content repository was reverted to `<commit>` and
    the partial definition was not salvaged.
 
 What now exists to break that chain:

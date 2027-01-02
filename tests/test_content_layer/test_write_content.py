@@ -79,13 +79,13 @@ SAMPLE_CONTENT_BLOCK = """@SystemGreeting<~>Test System
 [<Foreman>] Welcome to Test System, <Commander>!
 [<Foreman>](allbusiness) Welcome to Test System, <Commander>!
 
-@StationGreeting<~>Test System<~>Primary Improbable Discoveries (ii-42)
-[<Welder>] Docking complete at Primary Improbable Discoveries.
-[<Welder>](allbusiness) Docking complete at Primary Improbable Discoveries.
+@StationGreeting<~>Test System<~>Primary Station (ab-1)
+[<Welder>] Docking complete at Primary Station.
+[<Welder>](allbusiness) Docking complete at Primary Station.
 
-@StationFact<~>Test System<~>Primary Improbable Discoveries (ii-42)
+@StationFact<~>Test System<~>Primary Station (ab-1)
 img_url=https://example.com/logo.png
-Primary Improbable Discoveries
+Primary Station
 This station was built by Raven Colonial.
 """
 
@@ -162,8 +162,8 @@ class TestWriteContentTool:
 
         # New content should be present
         assert "@SystemGreeting<~>Test System" in content
-        assert "@StationGreeting<~>Test System<~>Primary Improbable Discoveries (ii-42)" in content
-        assert "@StationFact<~>Test System<~>Primary Improbable Discoveries (ii-42)" in content
+        assert "@StationGreeting<~>Test System<~>Primary Station (ab-1)" in content
+        assert "@StationFact<~>Test System<~>Primary Station (ab-1)" in content
         assert "Welcome to Test System" in content
         assert "Docking complete" in content
         assert "This station was built by Raven Colonial" in content
@@ -600,7 +600,7 @@ class TestWriteContentTool:
 
     def test_provenance_marker_names_the_authors(self, mock_config, monkeypatch):
         """The two-line pair names who prompted and who authored, in the pinned shape."""
-        _set_commander_name(monkeypatch, "CMDR Skyrunner42")
+        _set_commander_name(monkeypatch, "CMDR Example")
 
         write_content(
             system_name="Test System",
@@ -613,7 +613,7 @@ class TestWriteContentTool:
         content = custom_file.read_text(encoding="utf-8")
         prompted_by, authored_by = _last_marker_pair(content)
 
-        assert prompted_by == "<!-- Prompted-By: CMDR Skyrunner42"
+        assert prompted_by == "<!-- Prompted-By: CMDR Example"
         assert authored_by == (
             f"<!-- Authored-By: 🤖 OpenCode (test-model#medium) "
             f"using edcopilot-system-content@{VERSION}"

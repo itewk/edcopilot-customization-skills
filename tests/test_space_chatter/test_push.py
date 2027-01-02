@@ -40,11 +40,11 @@ LINES_B = [
 ]
 PROVENANCE = {
     "prompted_by": "CMDR Example",
-    "model": "opencode/deepseek-v4.1-flash",
+    "model": "provider/model",
     "thinking_level": "high",
 }
 CO_AUTHOR = (
-    "🤖 OpenCode (opencode/deepseek-v4.1-flash#max) <noreply@opencode.ai>"
+    "🤖 OpenCode (provider/model#max) <noreply@opencode.ai>"
 )
 BACKUP_RE = re.compile(
     r"backups[\\/]EDCoPilot\.SpaceChatter\.Custom\.\d{8}T\d{6}\.txt$"

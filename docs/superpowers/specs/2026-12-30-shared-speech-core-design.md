@@ -25,7 +25,7 @@ each skill folder, with a hash-based drift test.
 
 The human partner's direction (2026-12-30): perform this work in a worktree,
 follow the superpowers development process to the point of merge readiness, use
-`opencode/deepseek-v4.1-flash` for all subagents, require no further assistance,
+`provider/model` for all subagents, require no further assistance,
 and above all **maintain functionality while reducing code duplication**. The
 human opted out of further questions; decisions below are the coordinator's
 calls under that direction and are recorded as such.

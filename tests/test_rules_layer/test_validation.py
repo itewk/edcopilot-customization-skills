@@ -99,16 +99,16 @@ Welcome to <starsystem>, <cmdrname>.
 (allbusiness)All business greeting.
 (allbusiness)All business greeting.
 
-@StationGreeting<~>Test System<~>Test Station (ii-42)
+@StationGreeting<~>Test System<~>Test Station (ab-1)
 UPDATEDB
 (allbusiness)Welcome to <stationname>, <Commander>.
 Welcome, <cmdrname>.
 (allbusiness)Docking services available.
 (allbusiness)Welcome aboard, <Commander>.
 
-@StationFact<~>Test System<~>Test Station (ii-42)
+@StationFact<~>Test System<~>Test Station (ab-1)
 UPDATEDB
-img_url=https://elite-dangerous.skyrunner42.xyz/ii42-logo.jpg
+img_url=https://example.invalid/test-logo.jpg
 Test Station Fact
 This is a fact about the station.
 """
@@ -207,7 +207,7 @@ img_url=https://example.com/logo.jpg
 """
 
 CONTENT_STATION_NOT_LANDABLE = """<!-- provenance: tool=test model=test -->
-@StationGreeting<~>Test System<~>Test Station (ii-42)
+@StationGreeting<~>Test System<~>Test Station (ab-1)
 UPDATEDB
 Welcome to the hub.
 """
@@ -245,7 +245,7 @@ Test tone.
 
 | Site | Build type | Body |
 |---|---|---|
-| Test Station (ii-42) | `nona` Civilian Surface Outpost | `3 a` |
+| Test Station (ab-1) | `nona` Civilian Surface Outpost | `3 a` |
 
 ## 5. Corrections log (do not reintroduce these)
 
@@ -1120,7 +1120,7 @@ class TestContentFactImage:
         content = """<!-- provenance: tool=test model=test -->
 @StationFact<~>Test System<~>Test Station
 UPDATEDB
-img_url=https://elite-dangerous.skyrunner42.xyz/ii42-logo.jpg
+img_url=https://example.invalid/test-logo.jpg
 Correct image.
 """
         content_file = tmp_path / "content.txt"
@@ -1252,7 +1252,7 @@ class TestContentStationLandable:
         dossier_path.write_text(TEST_DOSSIER, encoding="utf-8")
         
         content = """<!-- provenance: tool=test model=test -->
-@StationGreeting<~>Test System<~>Test Station (ii-42)
+@StationGreeting<~>Test System<~>Test Station (ab-1)
 UPDATEDB
 Welcome to the station.
 """
@@ -1274,7 +1274,7 @@ Welcome to the station.
         dossier_path.write_text(TEST_DOSSIER, encoding="utf-8")
         
         content = """<!-- provenance: tool=test model=test -->
-@StationGreeting<~>Test System<~>Unknown Station (ii-42)
+@StationGreeting<~>Test System<~>Unknown Station (ab-1)
 UPDATEDB
 Welcome to unknown station.
 """
@@ -1885,11 +1885,11 @@ Authored line.
         the second is the authored occurrence.
         """
         return [
-            "@StationChatter<~>Test System<~>Test Station (ii-42)",
+            "@StationChatter<~>Test System<~>Test Station (ab-1)",
             "(allbusiness)Header line.",
             "<!-- Prompted-By: CMDR Test",
             "<!-- Authored-By: 🤖 TestModel",
-            "@StationChatter<~>Test System<~>Test Station (ii-42)",
+            "@StationChatter<~>Test System<~>Test Station (ab-1)",
             "UPDATEDB",
             "(allbusiness)Authored line.",
         ]
@@ -1902,7 +1902,7 @@ Authored line.
         line, and a line that exists only above it (EDCoPilot's own header) is
         refused, never rewritten.
         """
-        TAG = "@StationChatter<~>Test System<~>Test Station (ii-42)"
+        TAG = "@StationChatter<~>Test System<~>Test Station (ab-1)"
 
         # Removal of an authored line works.
         result, counts = rewrite_tag_lines(
@@ -1930,25 +1930,25 @@ Authored line.
         run on to the next blank line, swallowing the next block's lines.
         """
         lines = [
-            "@StationChatter<~>Test System<~>Test Station (ii-42)",
+            "@StationChatter<~>Test System<~>Test Station (ab-1)",
             "(allbusiness)First line.",
             "<!-- Prompted-By: CMDR Test",
             "<!-- Authored-By: 🤖 TestModel",
             "(allbusiness)Next block's line.",
             "",
-            "@StationChatter<~>Test System<~>Test Station (ii-42)",
+            "@StationChatter<~>Test System<~>Test Station (ab-1)",
         ]
         # The body ends at the first pair line, not at the next blank line.
         assert _tag_block_range(lines, 0) == (1, 2)
 
         # The legacy closed marker ends the body the same way.
         legacy_lines = [
-            "@StationChatter<~>Test System<~>Test Station (ii-42)",
+            "@StationChatter<~>Test System<~>Test Station (ab-1)",
             "(allbusiness)First line.",
             "<!-- provenance: tool=test model=test -->",
             "(allbusiness)Next block's line.",
             "",
-            "@StationChatter<~>Test System<~>Test Station (ii-42)",
+            "@StationChatter<~>Test System<~>Test Station (ab-1)",
         ]
         assert _tag_block_range(legacy_lines, 0) == (1, 2)
 

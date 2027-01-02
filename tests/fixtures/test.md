@@ -20,7 +20,7 @@ Test tone.
 
 | Site | Build type | Body |
 |---|---|---|
-| Test Station (ii-42) | `nona` Civilian Surface Outpost | `3 a` |
+| Test Station (ab-1) | `nona` Civilian Surface Outpost | `3 a` |
 
 ## 5. Corrections log (do not reintroduce these)
 

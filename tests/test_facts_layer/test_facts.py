@@ -560,7 +560,7 @@ class TestGatherFacts:
         raven_sites = [
             RavenSite(
                 id=1,
-                name="Cold Probabilities (ii-42)",
+                name="Tertiary Station (ab-1)",
                 status="complete",
                 build_type="ananke",
                 body_num=0,
@@ -577,13 +577,13 @@ class TestGatherFacts:
             journal_data = JournalData(
                 docked_stations=[
                     JournalStation(
-                        name="Cold Probabilities (ii-42)",
+                        name="Tertiary Station (ab-1)",
                         system="Test System",
                         timestamp=old_t,
                         market_id=111,
                     ),
                     JournalStation(
-                        name="Cold Probabilities (ii-42)",
+                        name="Tertiary Station (ab-1)",
                         system="Test System",
                         timestamp=new_t,
                         market_id=222,
@@ -1351,9 +1351,9 @@ class TestEdgeCases:
 
 def test_names_match_compares_exact_station_names():
     """Parenthetical parts are part of the station name, not a removable suffix."""
-    assert _names_match("Station (II-42)", "station (ii-42)")
+    assert _names_match("Station (AB-1)", "station (ab-1)")
     assert not _names_match("Station (Old)", "Station (New)")
-    assert not _names_match("Cold Probabilities (ii42)", "Cold Probabilities (ii-42)")
+    assert not _names_match("Tertiary Station (ab1)", "Tertiary Station (ab-1)")
 
 
 if __name__ == "__main__":

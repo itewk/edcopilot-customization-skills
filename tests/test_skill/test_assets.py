@@ -17,7 +17,8 @@ SKILL_DIR = (
     / "edcopilot-system-content"
 )
 
-IDENTITY_RE = re.compile(r"ii-?42|skyrunner42|skyrunner", re.IGNORECASE)
+CMDR_NAME_RE = re.compile(r"\bCMDR\s+([A-Za-z][A-Za-z0-9_]*)")
+PLACEHOLDER_CMDR_NAMES = frozenset({"Example", "Your"})
 FIRST_PERSON_RE = re.compile(r"\bI\b|\bmy\b|\bI'm\b")
 
 
@@ -34,13 +35,14 @@ def _text_files(root: Path):
 
 
 def test_no_author_identity_strings_ship_in_the_skill():
-    """The author's identity must not ship in any skill file, assets included."""
+    """No real commander names may ship in any skill file, assets included."""
     hits = [
-        str(path.relative_to(SKILL_DIR))
+        f"{path.relative_to(SKILL_DIR)}: {match.group(0)}"
         for path, text in _text_files(SKILL_DIR)
-        if IDENTITY_RE.search(text)
+        for match in CMDR_NAME_RE.finditer(text)
+        if match.group(1) not in PLACEHOLDER_CMDR_NAMES
     ]
-    assert hits == [], f"author identity leaked into: {hits}"
+    assert hits == [], f"personal commander name leaked into: {hits}"
 
 
 def test_house_rules_example_is_not_first_person():

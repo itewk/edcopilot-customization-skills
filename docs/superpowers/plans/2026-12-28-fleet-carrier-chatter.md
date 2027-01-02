@@ -19,11 +19,11 @@
 - Paths: rules `context/fleet-carrier-events/edcopilot-fleet-carrier-chatter.rules.json`; family `generated/EdCoPilot.SpeechExtensions.Custom/Fleet-Carrier-Events.txt`; live `<EDCoPilot root>/User custom files/EDCoPilot.SpeechExtensions.Custom.txt`; master (read-only) `<EDCoPilot root>/working/EDCoPilot.SpeechExtensions.txt`; non-git backups `<state_dir>/backups/EDCoPilot.SpeechExtensions.Custom.<YYYYMMDDTHHMMSS>.txt`.
 - Output UTF-8 without BOM, dominant newline preserved; reads `utf-8-sig`; content lines printable ASCII 0x20-0x7E; attribution comment lines may carry 🤖; writes atomic (temp sibling + `os.replace`); rules JSON LF UTF-8 no BOM in schema order, indent 2.
 - 43 owned tags, all voice-led; tokens/voices/filters/officer globals/REPLACE rules exactly as the spec and Task 1's pinned registry data.
-- No author identity strings (`skyrunner`, `ii-42`, case-insensitive) anywhere in the skill folder. SKILL.md body < 500 lines, every reference/asset linked, every relative link resolves.
+- No personal commander names or system-specific identifiers (case-insensitive) anywhere in the skill folder. SKILL.md body < 500 lines, every reference/asset linked, every relative link resolves.
 - Tests hermetic (no network, no real EDCoPilot folders, `tmp_path` only). Run tests with the repo venv interpreter:
-  `"F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/python.exe" -m pytest <args> -q -m "not integration"`.
-  `skills-ref` is `F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/skills-ref.exe`.
-- Every commit ends with the trailer `Co-authored-by: 🤖 OpenCode (opencode/deepseek-v4.1-flash) <noreply@opencode.ai>` (blank line before it; never add twice).
+  `"<skills-repo>/.venv/Scripts/python.exe" -m pytest <args> -q -m "not integration"`.
+  `skills-ref` is `<skills-repo>/.venv/Scripts/skills-ref.exe`.
+- Every commit ends with the trailer `Co-authored-by: 🤖 OpenCode (provider/model) <noreply@opencode.ai>` (blank line before it; never add twice).
 - Sibling skills (edcg, edcph, edcsc) behaviour unchanged; the only shared edits are the identical `assets/generated-readme.md` template and shared tests/docs.
 
 ## Review Focus
@@ -350,7 +350,7 @@ SNAPSHOT_VOICES = {
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `"F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/python.exe" -m pytest tests/test_fleet_carrier_chatter -q -m "not integration"`
+Run: `"<skills-repo>/.venv/Scripts/python.exe" -m pytest tests/test_fleet_carrier_chatter -q -m "not integration"`
 Expected: FAIL (`ImportError` / missing skill scripts).
 
 - [ ] **Step 3: Implement the skeleton, `config.py`, `tags.py` and the temporary shared README asset**
@@ -445,7 +445,7 @@ Pinned parser behaviour (mirror `edcsc/validate/events_checks.py` parser adapted
 - [ ] **Step 1: Write the failing tests**
 
 `test_attribution.py`:
-- `test_render_attribution_pair_exact` — `render_attribution("CMDR Example", "opencode/deepseek-v4.1-flash", "high", "3.0.0") == ("<!-- Prompted-By: CMDR Example", "<!-- Authored-By: 🤖 OpenCode (opencode/deepseek-v4.1-flash#high) using edcopilot-fleet-carrier-chatter@3.0.0")`.
+- `test_render_attribution_pair_exact` — `render_attribution("CMDR Example", "provider/model", "high", "3.0.0") == ("<!-- Prompted-By: CMDR Example", "<!-- Authored-By: 🤖 OpenCode (provider/model#high) using edcopilot-fleet-carrier-chatter@3.0.0")`.
 - `test_parse_attribution_round_trip` — state `"valid"` with prompted_by/model/thinking_level/skill/version as above.
 - `test_parse_attribution_model_containing_hash` — model `"opencode/flash#high"` + thinking `"high"` splits at last `#`.
 - `test_parse_attribution_rejects_malformed_pair` — one line, wrong order, missing suffix, different skill (`edcopilot-space-station-chatter`) -> `"invalid"`; non-attribution comment -> `"none"`.
@@ -813,7 +813,7 @@ Requirements:
 - [ ] **Step 2: Update the four template files identically and update README/CONTRIBUTING/backlog/CI.**
 - [ ] **Step 3: Run targeted tests** — `pytest tests/test_fleet_carrier_chatter tests/test_assets tests/test_space_chatter/test_assets.py tests/test_version_alignment.py -q -m "not integration"` PASS.
 - [ ] **Step 4: Full suite + skills-ref + smoke** — full hermetic suite:
-  `"F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/python.exe" -m pytest tests/ -q -m "not integration"` -> all pass (0 failures). Then `"F:/.../.venv/Scripts/skills-ref.exe" validate skills/edcopilot-fleet-carrier-chatter` -> exit 0; `python skills/edcopilot-fleet-carrier-chatter/scripts/edcfc.py version` prints `3.0.0`; `... edcfc.py --help` exit 0.
+  `"<skills-repo>/.venv/Scripts/python.exe" -m pytest tests/ -q -m "not integration"` -> all pass (0 failures). Then `"F:/.../.venv/Scripts/skills-ref.exe" validate skills/edcopilot-fleet-carrier-chatter` -> exit 0; `python skills/edcopilot-fleet-carrier-chatter/scripts/edcfc.py version` prints `3.0.0`; `... edcfc.py --help` exit 0.
 - [ ] **Step 5: Commit** `docs: document fleet carrier chatter skill and update shared template` (final commit; ensure full suite green before committing).
 
 ---
@@ -821,7 +821,7 @@ Requirements:
 ### Task 11: Skill dry-run evaluation (skill-creator) and fix pass
 
 **Files:**
-- Create outside repo: temp workspace `C:\Users\Ian\AppData\Local\Temp\opencode\edcopilot-fleet-carrier-chatter-workspace\` with isolated content roots and output directories.
+- Create outside repo: temp workspace `<temp>\edcopilot-fleet-carrier-chatter-workspace\` with isolated content roots and output directories.
 - Modify (if findings): skill files/tests per findings; no workspace artifacts committed.
 
 **Interfaces:**
@@ -840,7 +840,7 @@ Steps:
 ### Task 12: Whole-branch review, final verification and UAT install
 
 **Files:**
-- Modify (UAT install only, outside repo): copy `skills/edcopilot-fleet-carrier-chatter/` to `F:\Users\Ian\Development\EDCoPilot-customization\CMDR-Skyrunner42-EDCoPilot-Customization-Context\.agents\skills\edcopilot-fleet-carrier-chatter\` (uncommitted working-tree change).
+- Modify (UAT install only, outside repo): copy `skills/edcopilot-fleet-carrier-chatter/` to `<content-repo>\.agents\skills\edcopilot-fleet-carrier-chatter\` (uncommitted working-tree change).
 
 Steps:
 - [ ] **Step 1: Whole-branch review** — run a fresh-context reviewer on the branch diff against `main` per `requesting-code-review`; fix Critical/Important findings with tests; commit fixes.

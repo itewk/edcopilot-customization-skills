@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-15-status-sequencing-design.md`
 
-**Worktree note:** implementation happens in the alpha.3 worktree; run tests with the main repo's venv interpreter (`F:\Users\Ian\Development\EDCoPilot-customization\edcopilot-customization-skills\.venv\Scripts\python.exe`) from the worktree cwd; `skills-ref` likewise by absolute path.
+**Worktree note:** implementation happens in the alpha.3 worktree; run tests with the main repo's venv interpreter (`<skills-repo>\.venv\Scripts\python.exe`) from the worktree cwd; `skills-ref` likewise by absolute path.
 
 ## Global Constraints
 

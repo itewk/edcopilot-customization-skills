@@ -46,7 +46,7 @@ def paths(tmp_path):
 def prov():
     return {
         "prompted_by": "CMDR Example",
-        "model": "opencode/deepseek-v4.1-flash",
+        "model": "provider/model",
         "thinking_level": "high",
     }
 

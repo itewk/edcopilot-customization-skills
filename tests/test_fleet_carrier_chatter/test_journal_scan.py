@@ -135,7 +135,7 @@ def test_journal_without_carrier_stats_reports_not_found(tmp_path):
             {
                 "timestamp": "2026-12-29T00:00:00Z",
                 "event": "Location",
-                "StarSystem": "Sol",
+                "StarSystem": "Test System",
             }
         ],
     )

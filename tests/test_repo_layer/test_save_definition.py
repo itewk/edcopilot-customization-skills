@@ -38,12 +38,12 @@ Test tone.
 
 | Site | Build type | Body |
 |---|---|---|
-| Primary Improbable Discoveries (ii-42) | `prometheus` Scientific Outpost | `4 d` |
-| Infinite Redshirts (ii-42) | `nemesis` Military Outpost | star |
-| Cold Probabilities (ii-42) | `nona` Civilian Surface Outpost | `3 a` |
-| Refined Industrial Probabilities (ii-42) | `quad_truss` Coriolis Starport | `3 a` |
-| Plundered Probabilities (ii-42) | `dysnomia` Pirate Outpost | `5 d` |
-| Probably Redshirts (ii-42) | `nemesis` Military Outpost | `4 a` |
+| Primary Station (ab-1) | `prometheus` Scientific Outpost | `4 d` |
+| Secondary Station (ab-1) | `nemesis` Military Outpost | star |
+| Tertiary Station (ab-1) | `nona` Civilian Surface Outpost | `3 a` |
+| Quaternary Station (ab-1) | `quad_truss` Coriolis Starport | `3 a` |
+| Quinary Station (ab-1) | `dysnomia` Pirate Outpost | `5 d` |
+| Senary Station (ab-1) | `nemesis` Military Outpost | `4 a` |
 
 ## 5. Corrections log (do not reintroduce these)
 
@@ -51,8 +51,8 @@ Test tone.
 
 ## 7. Coverage
 
-Primary Improbable Discoveries · Infinite Redshirts · Cold Probabilities ·
-Refined Industrial Probabilities · Plundered Probabilities · Probably Redshirts
+Primary Station · Secondary Station · Tertiary Station ·
+Quaternary Station · Quinary Station · Senary Station
 
 ## 8. Writing rules
 
@@ -211,7 +211,7 @@ class TestSaveDefinitionTool:
         """Test that system name is properly slugified for filenames."""
         test_cases = [
             ("Test System", "test-system"),
-            ("Bleia Eohn SX-F c12", "bleia-eohn-sx-f-c12"),
+            ("Test System Alpha", "test-system-alpha"),
             ("System (With) Parentheses", "system-with-parentheses"),
             ("UPPER CASE", "upper-case"),
             ("Special@Chars!", "special-chars"),

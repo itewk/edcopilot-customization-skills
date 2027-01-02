@@ -19,32 +19,32 @@ class TestSpanshDataStructures:
     def test_spansh_system_creation(self):
         """Test SpanshSystem dataclass creation."""
         system = SpanshSystem(
-            id64=3382051836930,
-            name="Bleia Eohn SX-F c12",
-            coordinates=[-212.5625, -34.46875, 1514.21875],
-            population=373069,
+            id64=1234567890123,
+            name="Test System Alpha",
+            coordinates=[1.0, 2.0, 3.0],
+            population=123456,
             government="Feudal",
             allegiance="Independent",
             state="Expansion",
             security="Low",
             primary_economy="Refinery",
             secondary_economy="Industrial",
-            controlling_minor_faction="The Dukes of Mikunn",
+            controlling_minor_faction="Test Faction",
             stations=[],
             bodies=[],
             updated=datetime(2026, 10, 17, 2, 50, 47, tzinfo=timezone.utc),
         )
-        assert system.id64 == 3382051836930
-        assert system.name == "Bleia Eohn SX-F c12"
-        assert system.coordinates == [-212.5625, -34.46875, 1514.21875]
-        assert system.population == 373069
+        assert system.id64 == 1234567890123
+        assert system.name == "Test System Alpha"
+        assert system.coordinates == [1.0, 2.0, 3.0]
+        assert system.population == 123456
         assert system.government == "Feudal"
         assert system.allegiance == "Independent"
         assert system.state == "Expansion"
         assert system.security == "Low"
         assert system.primary_economy == "Refinery"
         assert system.secondary_economy == "Industrial"
-        assert system.controlling_minor_faction == "The Dukes of Mikunn"
+        assert system.controlling_minor_faction == "Test Faction"
         assert system.stations == []
         assert system.bodies == []
         assert system.updated == datetime(2026, 10, 17, 2, 50, 47, tzinfo=timezone.utc)
@@ -52,12 +52,12 @@ class TestSpanshDataStructures:
     def test_spansh_station_creation(self):
         """Test SpanshStation dataclass creation."""
         station = SpanshStation(
-            market_id=4394738435,
-            name="Cold Probabilities (ii42)",
+            market_id=1000000001,
+            name="Tertiary Station (ab1)",
             type="Planetary Outpost",
-            controlling_minor_faction="The Dukes of Mikunn",
+            controlling_minor_faction="Test Faction",
             controlling_minor_faction_state="Expansion",
-            distance_to_arrival=442.196384,
+            distance_to_arrival=100.0,
             has_large_pad=True,
             has_market=True,
             large_pads=4,
@@ -76,12 +76,12 @@ class TestSpanshDataStructures:
                 "Workshop",
             ],
         )
-        assert station.market_id == 4394738435
-        assert station.name == "Cold Probabilities (ii42)"
+        assert station.market_id == 1000000001
+        assert station.name == "Tertiary Station (ab1)"
         assert station.type == "Planetary Outpost"
-        assert station.controlling_minor_faction == "The Dukes of Mikunn"
+        assert station.controlling_minor_faction == "Test Faction"
         assert station.controlling_minor_faction_state == "Expansion"
-        assert station.distance_to_arrival == 442.196384
+        assert station.distance_to_arrival == 100.0
         assert station.has_large_pad is True
         assert station.has_market is True
         assert station.large_pads == 4
@@ -137,16 +137,16 @@ class TestSpanshClient:
         # First call: field_values lookup
         lookup_response = self._make_mock_response({
             "min_max": [
-                {"id64": 3382051836930, "name": "Bleia Eohn SX-F c12", "x": -212.5625, "y": -34.46875, "z": 1514.21875}
+                {"id64": 1234567890123, "name": "Test System Alpha", "x": 1.0, "y": 2.0, "z": 3.0}
             ]
         })
         # Second call: dump endpoint - controllingFaction is an object with 'name' field
         dump_response = self._make_mock_response({
             "system": {
-                "id64": 3382051836930,
-                "name": "Bleia Eohn SX-F c12",
-                "coords": {"x": -212.5625, "y": -34.46875, "z": 1514.21875},
-                "population": 373069,
+                "id64": 1234567890123,
+                "name": "Test System Alpha",
+                "coords": {"x": 1.0, "y": 2.0, "z": 3.0},
+                "population": 123456,
                 "government": "Feudal",
                 "allegiance": "Independent",
                 "state": "Expansion",
@@ -154,7 +154,7 @@ class TestSpanshClient:
                 "primaryEconomy": "Refinery",
                 "secondaryEconomy": "Industrial",
                 "controllingFaction": {
-                    "name": "The Dukes of Mikunn",
+                    "name": "Test Faction",
                     "allegiance": "Independent",
                     "government": "Feudal",
                     "state": "Expansion",
@@ -162,12 +162,12 @@ class TestSpanshClient:
                 },
                 "stations": [
                     {
-                        "id": 4394738435,
-                        "name": "Cold Probabilities (ii42)",
+                        "id": 1000000001,
+                        "name": "Tertiary Station (ab1)",
                         "type": "Planetary Outpost",
-                        "controllingFaction": "The Dukes of Mikunn",
+                        "controllingFaction": "Test Faction",
                         "controllingFactionState": "Expansion",
-                        "distanceToArrival": 442.196384,
+                        "distanceToArrival": 100.0,
                         "has_large_pad": True,
                         "has_market": True,
                         "landingPads": {"large": 4, "medium": 4, "small": 4},
@@ -175,8 +175,8 @@ class TestSpanshClient:
                     }
                 ],
                 "bodies": [
-                    {"name": "Bleia Eohn SX-F c12", "type": "Star", "subType": "K (Yellow-Orange) Star"},
-                    {"name": "Bleia Eohn SX-F c12 1", "type": "Planet", "subType": "Water world"},
+                    {"name": "Test System Alpha", "type": "Star", "subType": "K (Yellow-Orange) Star"},
+                    {"name": "Test System Alpha 1", "type": "Planet", "subType": "Water world"},
                 ],
                 "updateTime": "2026-10-17T02:50:47Z",
             }
@@ -185,23 +185,23 @@ class TestSpanshClient:
         # Mock request to return different responses for each call
         mock_httpx_client.request = AsyncMock(side_effect=[lookup_response, dump_response])
 
-        result = await client.get_system("Bleia Eohn SX-F c12")
+        result = await client.get_system("Test System Alpha")
 
         assert isinstance(result, SpanshSystem)
-        assert result.id64 == 3382051836930
-        assert result.name == "Bleia Eohn SX-F c12"
-        assert result.coordinates == [-212.5625, -34.46875, 1514.21875]
-        assert result.population == 373069
+        assert result.id64 == 1234567890123
+        assert result.name == "Test System Alpha"
+        assert result.coordinates == [1.0, 2.0, 3.0]
+        assert result.population == 123456
         assert result.government == "Feudal"
         assert result.allegiance == "Independent"
         assert result.state == "Expansion"
         assert result.security == "Low"
         assert result.primary_economy == "Refinery"
         assert result.secondary_economy == "Industrial"
-        assert result.controlling_minor_faction == "The Dukes of Mikunn"
+        assert result.controlling_minor_faction == "Test Faction"
         assert len(result.stations) == 1
-        assert result.stations[0].market_id == 4394738435
-        assert result.stations[0].name == "Cold Probabilities (ii42)"
+        assert result.stations[0].market_id == 1000000001
+        assert result.stations[0].name == "Tertiary Station (ab1)"
         assert len(result.bodies) == 2
         assert result.updated == datetime(2026, 10, 17, 2, 50, 47, tzinfo=timezone.utc)
         assert mock_httpx_client.request.call_count == 2
@@ -293,18 +293,24 @@ class TestSpanshClientIntegration:
 
     @pytest.mark.integration
     @pytest.mark.asyncio
-    async def test_real_api_bleia_eohn(self):
-        """Test real API call for Bleia Eohn SX-F c12 - verify station list."""
+    async def test_real_api_system_by_name(self):
+        """Test a real API call for the system named in EDCG_TEST_SYSTEM."""
+        import os
+        system_name = os.environ.get("EDCG_TEST_SYSTEM")
+        if not system_name:
+            pytest.skip("EDCG_TEST_SYSTEM not set")
         client = SpanshClient()
 
         try:
-            system = await client.get_system("Bleia Eohn SX-F c12")
-            assert system.name == "Bleia Eohn SX-F c12"
-            assert system.id64 == 3382051836930
-            assert system.population == 373069
-            assert system.government == "Feudal"
+            system = await client.get_system(system_name)
+            assert system.name == system_name
+            assert system.id64 is not None
+            assert isinstance(system.population, int)
+            assert isinstance(system.government, str)
             # controlling_minor_faction is now correctly parsed from controllingFaction
-            assert system.controlling_minor_faction == "The Dukes of Mikunn"
+            assert system.controlling_minor_faction is None or isinstance(
+                system.controlling_minor_faction, str
+            )
             assert len(system.stations) > 0
 
             # Verify the station payload parsed. Do not assert on specific

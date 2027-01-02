@@ -19,9 +19,9 @@
 - `carrier-services` CLI command exits 0 on found/not-found (usage 2); output formats pinned in the spec; never writes rules/journals.
 - No suggested plots/themes/tone content added; SKILL.md body < 500 lines, ten-section spine and contract phrases preserved; no identity strings; context repo content untouched; refresh only `.agents/skills/edcopilot-fleet-carrier-chatter/` after verification.
 - Tests hermetic (`tmp_path`); run with:
-  `"F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/python.exe" -m pytest <args> -q -m "not integration"`.
-  `skills-ref` is `F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/skills-ref.exe`.
-- Every commit ends with `Co-authored-by: 🤖 OpenCode (opencode/deepseek-v4.1-flash) <noreply@opencode.ai>`.
+  `"<skills-repo>/.venv/Scripts/python.exe" -m pytest <args> -q -m "not integration"`.
+  `skills-ref` is `<skills-repo>/.venv/Scripts/skills-ref.exe`.
+- Every commit ends with `Co-authored-by: 🤖 OpenCode (provider/model) <noreply@opencode.ai>`.
 
 ## Review Focus
 
@@ -137,7 +137,7 @@ Steps:
   - `test_end_to_end_carrier_services_flow`: synthetic journal dir env + content root; write journal with FleetCarrier CarrierStats + later CarrierCrewServices; run `carrier-services` CLI; persist confirmed `installed_services` via `rules list-set`; rules targets; write family using installed officer only; validate clean; a line using uninstalled officer token/voice fails validate (or payload refused write); clear installed_services -> allowed again; verify journal file unchanged and rules file unchanged by `carrier-services`.
   - Config/scanning edge tests already in Task 1.
 - [ ] Run full hermetic suite:
-  `"F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/python.exe" -m pytest tests/ -q -m "not integration"`; `skills-ref validate skills/edcopilot-fleet-carrier-chatter`; smoke `edcfc.py version` -> 3.0.0.
+  `"<skills-repo>/.venv/Scripts/python.exe" -m pytest tests/ -q -m "not integration"`; `skills-ref validate skills/edcopilot-fleet-carrier-chatter`; smoke `edcfc.py version` -> 3.0.0.
 - [ ] Commit `test: cover journal carrier services flow`.
 
 ---

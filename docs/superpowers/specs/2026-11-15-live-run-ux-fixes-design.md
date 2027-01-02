@@ -2,16 +2,16 @@
 
 **Date:** 2026-11-15
 **Status:** awaiting human approval
-**Evidence:** OpenCode session `ses_e200927cfffeiIMaDStr9VAEmU` (the OB-K b1-8
-experiment run), full-thread analysis; findings F1–F10 as catalogued in that
+**Evidence:** OpenCode session `<session-id>` (the Test System Beta
+trial run), full-thread analysis; findings F1–F10 as catalogued in that
 analysis. The content repository
-(`edcopilot-customization-skyrunner42`) has been reverted to `219b17f` and the
-experiment residue removed; the human will rerun the experiment in a fresh
+(`<content-repo>`) has been reverted to `<commit>` and the
+trial residue removed; the human will rerun the trial in a fresh
 session **after** these fixes land.
 
 ## Intent and why
 
-The first real use of the skill by an agent (gemma 4 26B via LM Studio) failed
+The first real use of the skill by an agent (a local model via LM Studio) failed
 at dossier authoring — not because the agent misunderstood the lore (the
 interview was good), but because the payload contract and the definition
 checklist lived in two places the agent never opened, the CLI answered wrong
@@ -21,7 +21,7 @@ schema → four turns of error-driven schema archaeology → retry loop → huma
 stops the session. All of it stung: wasted time, guesswork, and the fear it
 recurs on the next system.
 
-Success: a fresh-session rerun of the same experiment reaches
+Success: a fresh-session rerun of the same trial reaches
 `validate-definition` → `passed: true` → `save-definition` without the agent
 ever having to guess a payload shape, and a single wrong payload produces one
 complete diagnosis.
@@ -53,7 +53,7 @@ complete diagnosis.
   strings.
 - No new interview phases; the six-phase reference content itself is already
   sound — the failure was that it was never read.
-- No salvage of the OB-K b1-8 definition; the content repo stays reverted.
+- No salvage of the Test System Beta definition; the content repo stays reverted.
 
 ## Anti-goals (what would make this a failure)
 
@@ -75,9 +75,9 @@ complete diagnosis.
 
 ## Decisions made (with the human)
 
-- **D1 — No salvage in this session.** The experiment reruns fresh after the
+- **D1 — No salvage in this session.** The trial reruns fresh after the
   fixes; the fresh rerun is the live-run gate (human decision).
-- **D2 — Content repo reverted** to `219b17f`, temp files and empty
+- **D2 — Content repo reverted** to `<commit>`, temp files and empty
   `systems/` removed (done).
 - **D3 — JSON stdin stays canonical;** file flags are additive sugar
   (controller call, standing unless vetoed).

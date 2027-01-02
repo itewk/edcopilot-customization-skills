@@ -10,7 +10,7 @@ The manifest is one JSON document in ``context/space-chatter/``:
           "fingerprint": "<sha256 hex>",
           "provenance": {
             "prompted_by": "CMDR Example",
-            "model": "opencode/deepseek-v4.1-flash#high",
+            "model": "provider/model#high",
             "thinking_level": "high"
           }
         }

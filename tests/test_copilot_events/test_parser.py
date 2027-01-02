@@ -17,7 +17,7 @@ from edcpe.validate.checks import (
 PROMPTED_BY = "CMDR Example"
 MODEL = "opencode/flash"
 THINKING = "high"
-VERSION = "4.0.0"
+VERSION = "4.0.1"
 
 
 def _pair(
@@ -93,7 +93,7 @@ def test_unknown_and_fielded_tags_are_tag_unknown():
         "@NotATag\n"
         "nope line\n"
         "\n"
-        "@EventDropAtStation - Coriolis<~>Sol<~>Station\n"
+        "@EventDropAtStation - Coriolis<~>Test System<~>Station\n"
         "fielded line\n"
     )
 
@@ -175,7 +175,7 @@ def test_attribution_missing_and_invalid():
     invalid = (
         "<!-- Prompted-By: Other\n"
         "<!-- Authored-By: 🤖 OpenCode (model#high) using "
-        "other-skill@4.0.0\n"
+        "other-skill@4.0.1\n"
         "@MiningCoreDetected\n"
         "A line.\n"
     )

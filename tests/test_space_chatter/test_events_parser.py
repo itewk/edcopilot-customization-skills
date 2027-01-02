@@ -211,7 +211,7 @@ def test_parse_live_mode_is_quiet_about_foreign_blocks():
             "@RandomShipName",
             "Some ship name content.",
             "",
-            "@StationChatter<~>Sol<~>Abraham Lincoln",
+            "@StationChatter<~>Test System<~>Test Station",
             "Welcome to <stationname>.",
             "",
             "@Associate:Weather=1",

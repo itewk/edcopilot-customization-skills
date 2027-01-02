@@ -21,7 +21,7 @@
 - Do not modify generated content, the context repository, or live EDCoPilot files.
 - Commit subjects use conventional commits and every commit ends with exactly one trailer in the final paragraph, separated by one blank line:
   `Co-authored-by: 🤖 OpenCode (<models>) <noreply@opencode.ai>`.
-  For this branch use the actual contributing models, e.g. `(opencode/deepseek-v4.1-flash-free, lmstudio/qwen/qwen4-35b-a3b #high)`; never add a second trailer.
+  For this branch use the actual contributing models, e.g. `(provider/model-free, provider/model #high)`; never add a second trailer.
 
 ## Review Focus
 
@@ -70,7 +70,7 @@
   - Existing GUI-only tests keep passing unchanged; add an explicit only-GUI-source selection test through `check_logs`.
 
 - [ ] **Step 2: Run the focused tests to verify RED**
-  Run: `& 'F:\Users\Ian\Development\EDCoPilot-customization\edcopilot-customization-skills\.venv\Scripts\python.exe' -m pytest tests/test_repo_layer/test_logs.py -q`
+  Run: `& '<skills-repo>\.venv\Scripts\python.exe' -m pytest tests/test_repo_layer/test_logs.py -q`
   Expected: fail on missing new helpers/CoPilotLog discovery (not syntax/setup errors).
 
 - [ ] **Step 3: Implement `logs.py` minimally to satisfy the tests.**
@@ -103,7 +103,7 @@
   - GUI-only fallback remains: when only `EDCoPilotGUI.log.*.txt` exists, legacy behaviour still returns checked/ok as before.
 
 - [ ] **Step 2: Run focused CLI tests to verify RED** (CoPilotLog cases fail before Task 1 changes are present if run in isolation; in the branch they exercise the integrated Task 1 code and the new doc tests).
-  Run: `& 'F:\Users\Ian\Development\EDCoPilot-customization\edcopilot-customization-skills\.venv\Scripts\python.exe' -m pytest tests/test_cli/test_dispatch.py -q`
+  Run: `& '<skills-repo>\.venv\Scripts\python.exe' -m pytest tests/test_cli/test_dispatch.py -q`
 
 - [ ] **Step 3: Update `references/workflow-details.md`.**
   - In the env table row for `EDCG_EDCOPILOT_LOGS_DIR`, state it overrides the GUI-log directory; the real app log is always read from `<EDCoPilot root>/Session summaries/CoPilotLog.<timestamp>.txt`.
@@ -128,7 +128,7 @@
 
 - [ ] **Step 1: Bump all version pins to `2.3.0`** (the exact six locations above; grep `2.1.0` under `skills/edcopilot-system-content` and `tests/` to confirm none remain outside historical docs/plans).
 - [ ] **Step 2: Run the full hermetic suite**
-  `& 'F:\Users\Ian\Development\EDCoPilot-customization\edcopilot-customization-skills\.venv\Scripts\python.exe' -m pytest -q -m "not integration"`
+  `& '<skills-repo>\.venv\Scripts\python.exe' -m pytest -q -m "not integration"`
   Expected: all pass (integration tests deselected); record the summary line in the report/ledger.
 - [ ] **Step 3: Commit the release**
   Commit `chore(release): edcopilot-system-content 2.3.0` with trailer. (The controller creates and pushes the annotated `v2.3.0` tag after the final whole-branch review; do not push from this task.)

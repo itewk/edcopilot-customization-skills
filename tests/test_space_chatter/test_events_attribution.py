@@ -22,7 +22,7 @@ from edcsc.common.attribution import (
 def test_render_attribution_pair_exact():
     prompted, authored = render_attribution(
         "CMDR Example",
-        "opencode/deepseek-v4.1-flash",
+        "provider/model",
         "high",
         "2.0.0",
     )
@@ -30,7 +30,7 @@ def test_render_attribution_pair_exact():
     assert prompted == "<!-- Prompted-By: CMDR Example"
     assert authored == (
         "<!-- Authored-By: 🤖 OpenCode "
-        "(opencode/deepseek-v4.1-flash#high) "
+        "(provider/model#high) "
         "using edcopilot-space-station-chatter@2.0.0"
     )
     assert PROMPTED_BY_PREFIX == "<!-- Prompted-By:"
@@ -42,7 +42,7 @@ def test_parse_attribution_round_trip():
     pair = list(
         render_attribution(
             "CMDR Example",
-            "opencode/deepseek-v4.1-flash",
+            "provider/model",
             "high",
             "2.0.0",
         )
@@ -53,7 +53,7 @@ def test_parse_attribution_round_trip():
     assert state == "valid"
     assert attribution == Attribution(
         prompted_by="CMDR Example",
-        model="opencode/deepseek-v4.1-flash",
+        model="provider/model",
         thinking_level="high",
         skill="edcopilot-space-station-chatter",
         version="2.0.0",

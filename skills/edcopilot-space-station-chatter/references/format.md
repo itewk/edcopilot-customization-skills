@@ -168,7 +168,7 @@ case-insensitive matches, the error `banned_word`.
         "fingerprint": "<sha256 hex>",
         "provenance": {
           "prompted_by": "CMDR Example",
-          "model": "opencode/deepseek-v4.1-flash#high",
+          "model": "provider/model#high",
           "thinking_level": "high"
         }
       }

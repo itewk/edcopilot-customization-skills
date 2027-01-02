@@ -19,11 +19,11 @@
 - Events rules file: `context/station-events/edcopilot-space-station-chatter.events.rules.json`; events family file: `generated/EdCoPilot.SpeechExtensions.Custom/Station-Events.txt`; live: `<EDCoPilot root>/User custom files/EDCoPilot.SpeechExtensions.Custom.txt`; master (read-only): `<EDCoPilot root>/working/EDCoPilot.SpeechExtensions.txt`; non-git backups: `<state_dir>/backups/EDCoPilot.SpeechExtensions.Custom.<YYYYMMDDTHHMMSS>.txt`.
 - Events file output UTF-8 without BOM, dominant newline preserved; reads `utf-8-sig`; content lines printable ASCII 0x20–0x7E; attribution comment lines may carry 🤖; writes atomic (temp sibling + `os.replace`); rules JSON LF UTF-8 no BOM in schema order, indent 2.
 - 34 owned tags, shapes, per-event tokens/voices, filters, `{N}` and `REPLACE` rules exactly as the spec and Task 4's registry data.
-- No author identity strings (`skyrunner`, `ii-42`, case-insensitive) anywhere in the skill folder. SKILL.md body < 500 lines, every reference/asset linked, every relative link resolves.
+- No personal commander names or system-specific identifiers (case-insensitive) anywhere in the skill folder. SKILL.md body < 500 lines, every reference/asset linked, every relative link resolves.
 - Tests hermetic (no network, no real EDCoPilot folders, `tmp_path` only). Run them with the repo venv interpreter (system `python` is not on PATH here):
-  `"F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/python.exe" -m pytest <args> -q -m "not integration"`.
-  `skills-ref` is `F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/skills-ref.exe`.
-- Every commit ends with the trailer `Co-authored-by: 🤖 OpenCode (opencode/deepseek-v4.1-flash) <noreply@opencode.ai>` (blank line before it; never add twice).
+  `"<skills-repo>/.venv/Scripts/python.exe" -m pytest <args> -q -m "not integration"`.
+  `skills-ref` is `<skills-repo>/.venv/Scripts/skills-ref.exe`.
+- Every commit ends with the trailer `Co-authored-by: 🤖 OpenCode (provider/model) <noreply@opencode.ai>` (blank line before it; never add twice).
 - Sibling skills (edcg, edcph) behaviour unchanged; the only shared edits are the identical `assets/generated-readme.md` template and its tests.
 
 ## Review Focus
@@ -72,7 +72,7 @@ Leave the rules/manifest filenames `edcopilot-space-chatter.rules.json` and `edc
 
 - [ ] **Step 4: Run the targeted suite**
 
-Run: `"F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/python.exe" -m pytest tests/test_space_chatter tests/test_assets tests/test_skill -q -m "not integration"`
+Run: `"<skills-repo>/.venv/Scripts/python.exe" -m pytest tests/test_space_chatter tests/test_assets tests/test_skill -q -m "not integration"`
 Expected: all pass (no failures; same count as before).
 
 - [ ] **Step 5: Commit**
@@ -413,8 +413,8 @@ SNAPSHOT_VOICES = {
 - [ ] **Step 1: Write the failing tests**
 
 `test_events_attribution.py`:
-- `test_render_attribution_pair_exact` — `render_attribution("CMDR Example", "opencode/deepseek-v4.1-flash", "high", "2.0.0") == ("<!-- Prompted-By: CMDR Example", "<!-- Authored-By: 🤖 OpenCode (opencode/deepseek-v4.1-flash#high) using edcopilot-space-station-chatter@2.0.0")`.
-- `test_parse_attribution_round_trip` — parse the above pair returns state `"valid"`, `prompted_by "CMDR Example"`, `model "opencode/deepseek-v4.1-flash"`, `thinking_level "high"`, `skill "edcopilot-space-station-chatter"`, `version "2.0.0"`.
+- `test_render_attribution_pair_exact` — `render_attribution("CMDR Example", "provider/model", "high", "2.0.0") == ("<!-- Prompted-By: CMDR Example", "<!-- Authored-By: 🤖 OpenCode (provider/model#high) using edcopilot-space-station-chatter@2.0.0")`.
+- `test_parse_attribution_round_trip` — parse the above pair returns state `"valid"`, `prompted_by "CMDR Example"`, `model "provider/model"`, `thinking_level "high"`, `skill "edcopilot-space-station-chatter"`, `version "2.0.0"`.
 - `test_parse_attribution_model_containing_hash` — model `"opencode/flash#high"`, thinking `"high"` → parses `model == "opencode/flash#high"`, `thinking_level == "high"`.
 - `test_parse_attribution_rejects_malformed_pair` — only one line, wrong order, missing `using …@…` suffix, or a different skill → `"invalid"`; non-attribution comment → `"none"`.
 
@@ -576,7 +576,7 @@ Pinned behaviour:
 - [ ] **Step 1: Write the failing tests** (`test_events_push.py`, hermetic; real-git tests using the existing `support.run_git` helper if available in tests, otherwise `subprocess` with env-isolated repo in `tmp_path`):
 
 Fixtures: a helper building a family file with 2 blocks (`@StationChatterDockingRequest`, `@SocialSpaceChatterAds`) and a live file containing:
-header comment lines, `@RandomShipName` user token block, an edcg block (`<!-- Prompted-By: CMDR X` / `<!-- Authored-By: 🤖 OpenCode (lmstudio/qwen/qwen4-35b-a3b#unknown) using edcopilot-system-content@2.0.0` / `@StationGreeting<~>Sys<~>Sta` / lines), an edcph block (`@Associate:...` + `@Tag`), and an old attributed events block for `@StationChatterDockingRequest`.
+header comment lines, `@RandomShipName` user token block, an edcg block (`<!-- Prompted-By: CMDR X` / `<!-- Authored-By: 🤖 OpenCode (provider/model#unknown) using edcopilot-system-content@2.0.0` / `@StationGreeting<~>Sys<~>Sta` / lines), an edcph block (`@Associate:...` + `@Tag`), and an old attributed events block for `@StationChatterDockingRequest`.
 
 Tests:
 - `test_push_replaces_attributed_block_and_appends_missing_tag` — output live has our new `@StationChatterDockingRequest` block in place, new `@SocialSpaceChatterAds` block appended with a blank separator, and every header/user/edcg/edcph line byte-identical.
@@ -722,7 +722,7 @@ Repo docs:
 - [ ] **Step 2: Rewrite SKILL.md, update the three templates identically, update README/CONTRIBUTING/backlog/CI.**
 - [ ] **Step 3: Run targeted tests** — `pytest tests/test_space_chatter tests/test_assets tests/test_skill -q -m "not integration"` PASS.
 - [ ] **Step 4: Full suite + skills-ref** — run the full hermetic suite:
-  `"F:/Users/Ian/Development/EDCoPilot-customization/edcopilot-customization-skills/.venv/Scripts/python.exe" -m pytest tests/ -q -m "not integration"`
+  `"<skills-repo>/.venv/Scripts/python.exe" -m pytest tests/ -q -m "not integration"`
   Expected: all pass (0 failures). Then `"F:/.../.venv/Scripts/skills-ref.exe" validate skills/edcopilot-space-station-chatter` expected exit 0; smoke `... edcsc.py version` prints `2.0.0`; `... edcsc.py --help`; `... edcsc.py events --help`.
 - [ ] **Step 5: Commit** `docs: document the renamed skill and station-events family` (final commit includes tests; ensure full suite green before committing).
 
